@@ -140,6 +140,7 @@ module calibration_types
   type(mf6_param_info),        allocatable :: mf6_params(:)   ! MODFLOW 6 parameters searched with SUMMA's
   integer(i4b)                   :: n_samples      = 1000        ! number of parameter samples to evaluate
   integer(i4b)                   :: seed           = 42          ! random-number seed of the first independent run
+  integer(i4b)                   :: spinup_days    = 0           ! days of shared baseline spin-up before the start; 0 is one year
   real(rkind)                    :: default_metric = 9999._rkind ! default objective function
   character(len=16)              :: algorithm      = 'dds'       ! dds (on the scalarized targets) or nsga2 (on each)
   type(nsga2_info)               :: nsga2                        ! NSGA-II settings
