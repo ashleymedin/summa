@@ -1037,6 +1037,7 @@ MODULE var_lookup
   integer(i4b)    :: surface_elev            = integerMissing ! surface elevation (m)
   integer(i4b)    :: debris_thick            = integerMissing ! debris thickness (m)
   integer(i4b)    :: wetlandMask             = integerMissing ! cells a wetland can fill once free of ice (-)
+  integer(i4b)    :: reachDist               = integerMissing ! distance of a reach cell from the reach outlet, 0 off the reach (m)
  endtype iLook_grid
 
  ! ***********************************************************************************************************
@@ -1202,7 +1203,7 @@ MODULE var_lookup
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
                                                                          31)
  ! named variables: basin-grid variables
- type(iLook_grid),    public,parameter :: iLookGRID     =iLook_grid    (  1,  2,  3,  4,  5,  6)
+ type(iLook_grid),    public,parameter :: iLookGRID     =iLook_grid    (  1,  2,  3,  4,  5,  6,  7)
  ! named variables in variable type structure
  type(iLook_varType), public,parameter :: iLookVarType  =iLook_varType (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18)

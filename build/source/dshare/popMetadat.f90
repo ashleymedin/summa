@@ -880,6 +880,7 @@ subroutine popMetadat(err,message)
   grid_meta(iLookGRID%surface_elev)           = var_info('surface_elev'            , 'glacier surface elevation'                                 , 'm'     , get_ixVarType('gridvar'), iMissVec, iMissVec, .false.)
   grid_meta(iLookGRID%debris_thick)           = var_info('debris_thick'            , 'debris thickness'                                          , 'm'     , get_ixVarType('gridvar'), iMissVec, iMissVec, .false.)
   grid_meta(iLookGRID%wetlandMask)            = var_info('wetlandMask'             , 'binary mask of cells a wetland can fill once free of ice' , '-'     , get_ixVarType('gridvar'), iMissVec, iMissVec, .false.)
+  grid_meta(iLookGRID%reachDist)              = var_info('reachDist'               , 'distance of a reach cell from the reach outlet, 0 off it'  , 'm'     , get_ixVarType('gridvar'), iMissVec, iMissVec, .false.)
   ! -----
   ! * temperature and enthalpy lookup tables...
   ! -------------------------------------------
