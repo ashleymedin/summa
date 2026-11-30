@@ -189,6 +189,15 @@ contains
             endif
             nsga2%initial_population=trim(cvalue)
           endif
+        case('resume')
+          call get_value(nsga2_table, trim(keys(i)%key), cvalue, stat=istat)
+          if(istat==0 .and. allocated(cvalue))then
+            if(len_trim(cvalue)>len(nsga2%resume))then
+              message=trim(message)//'calibration.nsga2.resume exceeds maximum length'
+              ierr=20; return
+            endif
+            nsga2%resume=trim(cvalue)
+          endif
         case default
           message=trim(message)//'unexpected entry: calibration.nsga2.'//trim(keys(i)%key)
           ierr=20; return
