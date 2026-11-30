@@ -1212,6 +1212,7 @@ contains
     case('surface_elev'          ); get_ixGrid = iLookGRID%surface_elev             ! glacier surface elevation (m)
     case('debris_thick'          ); get_ixGrid = iLookGRID%debris_thick             ! debris thickness (m)
     case('wetlandMask'           ); get_ixGrid = iLookGRID%wetlandMask              ! cells a wetland can fill once free of ice (-)
+    case('reachDist'             ); get_ixGrid = iLookGRID%reachDist                ! distance of a reach cell from the reach outlet (m)
     ! get to here if cannot find the variable
     case default
      get_ixGrid = integerMissing

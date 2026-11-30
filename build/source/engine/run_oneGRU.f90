@@ -151,6 +151,7 @@ subroutine run_oneGRU(&
   USE glacAreaChange_module,only:startGlacDomain              ! start a glacier domain that has just gained area
   USE wetlandArea_module,only:wetlandFullArea                 ! area of a wetland filled to its outlet
   USE wetlandArea_module,only:wetlandUpdateArea               ! set the area of a wetland from the water it holds
+  USE wetlandArea_module,only:reachOpenFraction               ! part of a reach the glacier has left
   USE wetlandArea_module,only:wetlandInfill                   ! full area and depth of a wetland whose basin holds sediment
   USE wetlandArea_module,only:terminusElev                    ! surface elevation of the lowest glacier ice
   USE mDecisions_module,only:enthalpyForm                     ! enthalpy with soil temperature-enthalpy lookup tables
@@ -218,6 +219,7 @@ subroutine run_oneGRU(&
   ! glacier area update
   logical(lgt)                        :: updateGlacArea                 ! flag to update glacier area this time step
   logical(lgt)                        :: updateLakeArea                 ! flag to update wetland area this time step
+  real(rkind)                         :: openFrac                       ! part of the reach the glacier has left (-)
   logical(lgt)                        :: wetChanged                     ! flag that a wetland changed its area
   logical(lgt)                        :: wetOpen                        ! flag that a wetland with area takes the glacier runoff
   real(rkind)                         :: availArea                      ! HRU area a wetland can take (m2)
@@ -954,6 +956,24 @@ subroutine run_oneGRU(&
       end associate
     enddo
   enddo
+
+  ! ----- set the area of the reach to the part of its HRU the glacier has left, the rest staying with the HRU's upland --------
+  if(allocated(gridData%grid))then
+    openFrac = reachOpenFraction(gruInfo%gridInfo, gridData)
+    if(openFrac > 0._rkind)then
+      do iHRU=1,gruInfo%hruCount
+        do iDOM = 1, gruInfo%hruInfo(iHRU)%domCount
+          if(gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=stream) cycle
+          associate(DOMarea => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1))
+            if(abs(openFrac*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea) - DOMarea) > 1.e-6_rkind*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea))then
+              DOMarea = openFrac*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea)
+              updateLakeArea = .true.
+            endif
+          end associate
+        enddo
+      enddo
+    endif
+  endif
 
   ! give the upland domain of each HRU the area, elevation, slope and aspect not taken by the other domains
   ! NOTE: contour length is not updated as we do not know how much of the HRU contour length belongs to the glacier/lake

@@ -183,6 +183,11 @@ covers the user-facing highlights.
   applies to the vertical conductivity, with the matching derivatives. Before this, a frozen
   layer still drained laterally at its full rate, since the transmissivity profile is built from
   the saturated conductivity alone. Affects `groundwatr = qTopmodl` runs with frozen soil.
+- A stream domain's reach grows as the glacier leaves it: the new optional grid attribute `reachDist`
+  gives each glacier-grid cell on the reach path its distance from the reach outlet, and after each
+  glacier update the stream domain takes the part of its HRU up to the lowest of those cells that
+  holds ice, the rest of the HRU staying with its upland domain. The routing length is unchanged.
+  Without `reachDist` the reach keeps its area.
 - The wetland domain now runs: a water column over soil inside an HRU, its water a linear reservoir updated once
   per data step (`wetlandStorageK`, `wetlandMinDepth`), with the column's energy solved like a stream's. A GRU's routed
   glacier runoff passes through its wetland, entering at the freezing point, and the wetland's outflow reaches the
