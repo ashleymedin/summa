@@ -183,6 +183,15 @@ covers the user-facing highlights.
   applies to the vertical conductivity, with the matching derivatives. Before this, a frozen
   layer still drained laterally at its full rate, since the transmissivity profile is built from
   the saturated conductivity alone. Affects `groundwatr = qTopmodl` runs with frozen soil.
+- New `gwTemp` decision sets the temperature of the groundwater reaching the channel, apart from
+  `deepTherml`, which now only sets what lies below the soil (`none` or `bedrockLyrs`), so bedrock
+  layers can carry permafrost whatever the groundwater temperature. `soilBase` (the default) is the
+  deepest soil layer that carries water, floored at freezing; `aquiferTemp` is the well-mixed aquifer
+  store, now recharged at the temperature the soil drainage leaves with, which mixes new water at its
+  infiltration temperature into the drainage of an upland column in proportion to the two rates, and
+  mixing with only the top `gwMixDepth` (m, new parameter; 0, the default, for the whole store) of the
+  aquifer; `airTemp` is Wade et al. (2024). `deepTherml = aquiferTemp` and `airTempGW` still read, as
+  `none` with that `gwTemp`. New output `scalarRechargeNrgFlux`.
 - The wetland domain now runs: a water column over soil inside an HRU, its water a linear reservoir updated once
   per data step (`wetlandStorageK`, `wetlandMinDepth`), with the column's energy solved like a stream's. A GRU's routed
   glacier runoff passes through its wetland, entering at the freezing point, and the wetland's outflow reaches the

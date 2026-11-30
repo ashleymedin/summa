@@ -104,6 +104,7 @@ contains
   case('write_buff'      ); get_ixdecisions=iLookDECISIONS%write_buff  ! method used to buffer writing of model output (none, full)
   case('deepTherml'      ); get_ixdecisions=iLookDECISIONS%deepTherml  ! choice of deep thermal state below the hydrologically active soil column
   case('hyporhTdyn'      ); get_ixdecisions=iLookDECISIONS%hyporhTdyn  ! choice of hyporheic exchange treatment in a stream domain
+  case('gwTemp'          ); get_ixdecisions=iLookDECISIONS%gwTemp      ! choice of the temperature of the groundwater reaching the channel
   ! get to here if cannot find the variable
   case default
    get_ixdecisions = integerMissing
@@ -461,6 +462,7 @@ contains
   case('lakeWhiteIceDensity'      ); get_ixParam = iLookPARAM%lakeWhiteIceDensity    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
   case('lakeSnowDensity'          ); get_ixParam = iLookPARAM%lakeSnowDensity        ! least density of new snow on a wetland or stream, wind-packed (kg m-3)
   case('wetlandPoolCooling'       ); get_ixParam = iLookPARAM%wetlandPoolCooling     ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
+  case('gwMixDepth'               ); get_ixParam = iLookPARAM%gwMixDepth             ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
   case('wetlandStorageK'          ); get_ixParam = iLookPARAM%wetlandStorageK        ! storage time constant of the wetland outflow (s)
   case('wetlandMinDepth'          ); get_ixParam = iLookPARAM%wetlandMinDepth        ! mean liquid depth of a wetland filled to its outlet (m)
   ! lower boundary condition for thermodynamics
@@ -858,6 +860,7 @@ contains
   case('mLayerColumnInflowNrg'          ); get_ixFlux = iLookFLUX%mLayerColumnInflowNrg            ! heat the lateral inflow carries into each soil layer, above freezing (W)
   case('mLayerLatInflowNrgFlux'         ); get_ixFlux = iLookFLUX%mLayerLatInflowNrgFlux           ! energy source in each soil layer from the lateral inflow (J m-3 s-1)
   case('mLayerSoilAdvNrgFlux'           ); get_ixFlux = iLookFLUX%mLayerSoilAdvNrgFlux             ! energy source in each soil layer from water entering from above and below (J m-3 s-1)
+  case('scalarRechargeNrgFlux'          ); get_ixFlux = iLookFLUX%scalarRechargeNrgFlux            ! heat the soil drainage carries out of the base of the soil (W m-2)
   ! return missing if variable not found
   case default
    get_ixFlux = integerMissing

@@ -36,6 +36,7 @@ USE multiconst,only:&
                     LH_sub,       & ! latent heat of sublimation           (J kg-1)
                     iden_ice,     & ! intrinsic density of ice             (kg m-3)
                     iden_water,   & ! intrinsic density of liquid water    (kg m-3)
+                    Cp_water,     & ! specific heat of liquid water        (J kg-1 K-1)
                     secprday,     & ! number of seconds in a day           (s)
                     secprhour       ! number of seconds in an hour         (s)
 USE globalData,only: verySmall      ! a small number
@@ -255,6 +256,7 @@ subroutine coupled_em(&
   logical(lgt)                         :: computeVegFluxOld        ! flag to indicate if we are computing fluxes over vegetation on the previous sub step
   logical(lgt)                         :: includeAquifer           ! flag to denote that an aquifer is included
   real(rkind)                          :: rechargeTemp             ! temperature of the water recharging the aquifer (K)
+  real(rkind)                          :: mixStorage               ! water of the aquifer the recharge mixes with (m)
   real(rkind)                          :: wghtWindow               ! weight of this step in the running mean over gwTempWindow (-)
   real(rkind)                          :: wghtAnnual               ! weight of this step in the running mean over a year (-)
   integer(i4b)                         :: nHyp                     ! number of past steps in the hyporheic residence time (-)
@@ -2146,16 +2148,22 @@ subroutine coupled_em(&
       ! * temperature of the water in the aquifer...
       ! --------------------------------------------
       ! a well-mixed store: S*dT/dt = R*(T_rech - T), integrated exactly over the step
-      if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState .and. includeAquifer .and. nSoil>0)then
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. includeAquifer .and. nSoil>0)then
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
+          averageRechargeNrg    => flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarRechargeNrgFlux))%dat(1), & ! heat the soil drainage carries (W m-2)
+          gwMixDepth            => mpar_data%var(iLookPARAM%gwMixDepth)%dat(1)          ,& ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
-          ! the recharge is liquid water
+          ! the recharge is liquid water at the temperature the soil gave its drainage
           rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil), Tfreeze)
+          if(averageAquiferRecharge > 0._rkind) &
+            rechargeTemp = max(Tfreeze + averageRechargeNrg/(iden_water*Cp_water*averageAquiferRecharge), Tfreeze)
+          mixStorage = scalarAquiferStorage
+          if(gwMixDepth > 0._rkind) mixStorage = min(scalarAquiferStorage, gwMixDepth)
           if(averageAquiferRecharge > 0._rkind)then
-            if(scalarAquiferStorage > verySmall)then
-              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/scalarAquiferStorage)
+            if(mixStorage > verySmall)then
+              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/mixStorage)
             else
               scalarAquiferTemp = rechargeTemp ! an empty store mixes within the step
             endif
@@ -2167,7 +2175,7 @@ subroutine coupled_em(&
       ! * running means of the air temperature...
       ! -----------------------------------------
       ! the two bounds of Wade et al. (2024, EMS, eq. 9), as exponential running means weighted by the step
-      if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == airTempGW)then
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW)then
         associate(&
           scalarAirTempWindow => prog_data%var(iLookPROG%scalarAirTempWindow)%dat(1) ,& ! running mean of the air temperature over gwTempWindow (K)
           scalarAirTempAnnual => prog_data%var(iLookPROG%scalarAirTempAnnual)%dat(1) ,& ! running mean of the air temperature over a year (K)

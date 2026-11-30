@@ -341,6 +341,7 @@ subroutine popMetadat(err,message)
   mpar_meta(iLookPARAM%lakeWhiteIceDensity)            = var_info('lakeWhiteIceDensity'            , 'density of white ice, frozen slush of flooded snow and lake water', 'kg m-3'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%lakeSnowDensity)                = var_info('lakeSnowDensity'                , 'least density of new snow on a wetland or stream, wind-packed'    , 'kg m-3'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandPoolCooling)             = var_info('wetlandPoolCooling'             , 'cold-air pooling over a wetland while its HRU upland holds snow'  , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  mpar_meta(iLookPARAM%gwMixDepth)                     = var_info('gwMixDepth'                     , 'water depth of the aquifer the recharge mixes with, 0 for all'   , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandStorageK)                = var_info('wetlandStorageK'                , 'storage time constant of the wetland outflow'                     , 's'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandMinDepth)                = var_info('wetlandMinDepth'                , 'mean liquid depth of a wetland filled to its outlet'              , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! lower boundary condition for thermodynamics
@@ -717,6 +718,7 @@ subroutine popMetadat(err,message)
   flux_meta(iLookFLUX%mLayerColumnInflowNrg)           = var_info('mLayerColumnInflowNrg'          , 'heat the lateral inflow carries into each soil layer, above freezing', 'W'          , get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%mLayerLatInflowNrgFlux)          = var_info('mLayerLatInflowNrgFlux'         , 'energy source in each soil layer from the lateral inflow, at its own temperature', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%mLayerSoilAdvNrgFlux)            = var_info('mLayerSoilAdvNrgFlux'           , 'energy source in each soil layer from the water entering it from above and below', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
+  flux_meta(iLookFLUX%scalarRechargeNrgFlux)           = var_info('scalarRechargeNrgFlux'          , 'heat the soil drainage carries out of the base of the soil, above freezing', 'W m-2', get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! -----
   ! * local flux derivatives...
   ! ---------------------------

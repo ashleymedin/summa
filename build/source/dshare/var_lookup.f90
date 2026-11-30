@@ -82,6 +82,7 @@ MODULE var_lookup
   integer(i4b)    :: write_buff = integerMissing     ! method used to buffer model write (none, per file)
   integer(i4b)    :: deepTherml = integerMissing     ! choice of deep thermal state below the hydrologically active soil column
   integer(i4b)    :: hyporhTdyn = integerMissing     ! choice of hyporheic exchange treatment in a stream domain
+  integer(i4b)    :: gwTemp     = integerMissing     ! choice of the temperature of the groundwater reaching the channel
 
  endtype iLook_decision
 
@@ -400,6 +401,7 @@ MODULE var_lookup
   integer(i4b)    :: lakeWhiteIceDensity   = integerMissing    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
   integer(i4b)    :: lakeSnowDensity       = integerMissing    ! least density of new snow on a wetland or stream, packed by the wind over open ice (kg m-3)
   integer(i4b)    :: wetlandPoolCooling    = integerMissing    ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
+  integer(i4b)    :: gwMixDepth            = integerMissing    ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
  endtype iLook_param
 
  ! ***********************************************************************************************************
@@ -734,6 +736,7 @@ MODULE var_lookup
   integer(i4b)    :: mLayerColumnInflowNrg           = integerMissing ! heat the lateral inflow carries into each soil layer, above freezing (W)
   integer(i4b)    :: mLayerLatInflowNrgFlux          = integerMissing ! energy source in each soil layer from the lateral inflow, at its own temperature (J m-3 s-1)
   integer(i4b)    :: mLayerSoilAdvNrgFlux            = integerMissing ! energy source in each soil layer from the water entering it from the layers above and below (J m-3 s-1)
+  integer(i4b)    :: scalarRechargeNrgFlux           = integerMissing ! heat the soil drainage carries out of the base of the soil, above freezing (W m-2)
  endtype iLook_flux
 
  ! ***********************************************************************************************************
@@ -1107,7 +1110,7 @@ MODULE var_lookup
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
                                                                          31, 32, 33, 34, 35, 36, 37, 38, 39, 40,&
-                                                                         41, 42, 43, 44, 45, 46)
+                                                                         41, 42, 43, 44, 45, 46, 47)
  ! named variables: model time
  type(iLook_time),    public,parameter :: iLookTIME     =iLook_time    (  1,  2,  3,  4,  5,  6,  7)
  ! named variables: model forcing data
@@ -1141,7 +1144,7 @@ MODULE var_lookup
                                                                         191,192,193,194,195,196,197,198,199,200,&
                                                                         201,202,203,204,205,206,207,208,209,210,&
                                                                         211,212,213,214,215,216,217,218,219,220,&
-                                                                        221,222,223,224,225)
+                                                                        221,222,223,224,225,226)
  ! named variables: model prognostic (state) variables
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1172,7 +1175,7 @@ MODULE var_lookup
                                                                          71, 72, 73, 74, 75, 76, 77, 78, 79, 80,&
                                                                          81, 82, 83, 84, 85, 86, 87, 88, 89, 90,&
                                                                          91, 92, 93, 94, 95, 96, 97, 98, 99,100,&
-                                                                        101,102,103,104,105,106,107,108)
+                                                                        101,102,103,104,105,106,107,108,109)
  ! named variables: derivatives in model fluxes w.r.t. relevant state variables
  type(iLook_deriv),   public,parameter :: iLookDERIV    =iLook_deriv   (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&

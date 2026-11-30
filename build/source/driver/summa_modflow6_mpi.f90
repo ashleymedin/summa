@@ -86,7 +86,7 @@ program summa_modflow6_mpi
   type(mf6_coupler_type) :: coupler
   logical                :: feedback = .true., have_sy = .false., have_bflow = .false., have_base = .false., restarted = .false.
   logical                :: have_surfdis = .false., have_gwet = .false., have_evt = .false., have_gwe = .false., have_esl = .false.
-  logical                :: gwe_feedback     ! deepTherml = aquiferTemp: GWE sets SUMMA's aquifer temperature
+  logical                :: gwe_feedback     ! gwTemp = aquiferTemp: GWE sets SUMMA's aquifer temperature
   logical                :: atemp_known      ! atemp_hru holds a GWE temperature, from a restart or a step
   integer                :: err
   character(len=1024)    :: message
@@ -184,7 +184,7 @@ contains
       write(*,*) 'summa_modflow6_mpi: SUMMA model decision bcLowrSoiH must be "presHead" for the coupler'
       call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
     end if
-    gwe_feedback = model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState
+    gwe_feedback = model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState
 
     ! -- this rank's local HRU count and geometry (BMI grid 0 = HRU points, local to this rank) --
     istat = summa%get_grid_size(0, nHRU_local)
@@ -266,12 +266,12 @@ contains
       have_gwe     = coupler%have_gwe
       have_esl     = coupler%have_esl
       if (gwe_feedback .and. .not. have_gwe) then
-        write(*,'(a)') 'summa_modflow6_mpi: deepTherml = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
+        write(*,'(a)') 'summa_modflow6_mpi: gwTemp = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
           trim(config_file)
         call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
       end if
       if (have_gwe .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6_mpi: NOTE - GWE receives '// &
-        'the recharge temperature, but deepTherml = none so SUMMA keeps the soil-base temperature for groundwater'
+        'the recharge temperature, but gwTemp = soilBase so SUMMA keeps the soil-base temperature for groundwater'
       call coupler%restart_state(head_hru, stor_hru, gwet_lim_hru, atemp_hru, infil_lim_hru)
       atemp_known = any(atemp_hru > 0.0)
 

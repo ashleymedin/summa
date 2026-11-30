@@ -179,10 +179,12 @@ integer(i4b),parameter,public :: readFullSeries       = 362    ! read full forci
 integer(i4b),parameter,public :: writePerStep         = 371    ! write data per time step (default)
 integer(i4b),parameter,public :: writeFullSeries      = 372    ! write all data for a given output file
 ! look-up values for the choice of deep thermal state below the hydrologically active soil column
-integer(i4b),parameter,public :: noDeepTherml         = 381    ! none: the base of the soil column itself, floored at freezing
-integer(i4b),parameter,public :: aquiferTempState     = 382    ! a well-mixed temperature carried by the big-bucket aquifer store
-integer(i4b),parameter,public :: airTempGW            = 383    ! groundwater temperature scaled from the air temperature (Wade et al., 2024)
+integer(i4b),parameter,public :: noDeepTherml         = 381    ! none: the soil column ends at its base
 integer(i4b),parameter,public :: bedrockLayers        = 384    ! thermal-only bedrock layers at the base of the soil column
+! look-up values for the choice of the temperature of the groundwater reaching the channel
+integer(i4b),parameter,public :: soilBaseGW           = 385    ! the deepest soil layer that carries water, floored at freezing
+integer(i4b),parameter,public :: aquiferTempState     = 382    ! a well-mixed temperature carried by the aquifer store
+integer(i4b),parameter,public :: airTempGW            = 383    ! groundwater temperature scaled from the air temperature (Wade et al., 2024)
 ! look-up values for the choice of hyporheic exchange treatment in a stream domain
 integer(i4b),parameter,public :: noHyporheic          = 391    ! none: no exchange with the bed
 integer(i4b),parameter,public :: hyporheicProxy       = 392    ! a lagged return of a fraction of the flow (Wade et al., 2024)
@@ -757,13 +759,27 @@ subroutine mDecisions(err,message)
       err=10; message=trim(message)//"unknown option for method used to write model output [option="//trim(model_decisions(iLookDECISIONS%write_buff)%cDecision)//"]"; return
   end select
 
-  ! the deep thermal state below the hydrologically active soil column, which sets the temperature of the water it hands to the channel
-  ! NOTE: none is the default, so an existing configuration keeps the behaviour it had
+  ! the temperature of the groundwater reaching the channel
+  ! NOTE: soilBase is the default, so an existing configuration keeps the behaviour it had
+  select case(trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision))
+    case('soilBase','notPopulatedYet'); model_decisions(iLookDECISIONS%gwTemp)%iDecision = soilBaseGW       ! the deepest soil layer that carries water (default)
+    case('aquiferTemp'               ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
+    case('airTemp'                   ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = airTempGW        ! scaled air temperature, Wade et al. (2024)
+    case default
+      err=10; message=trim(message)//"unknown option for the groundwater temperature [option="//trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision)//"]"; return
+  end select
+
+  ! the deep thermal state below the hydrologically active soil column
+  ! NOTE: none is the default; aquiferTemp and airTempGW here mean none with that gwTemp
   select case(trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision))
-    case('none','notPopulatedYet'); model_decisions(iLookDECISIONS%deepTherml)%iDecision = noDeepTherml     ! the base of the soil column (default)
-    case('aquiferTemp'           ); model_decisions(iLookDECISIONS%deepTherml)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
-    case('airTempGW'             ); model_decisions(iLookDECISIONS%deepTherml)%iDecision = airTempGW        ! scaled air temperature, Wade et al. (2024)
+    case('none','notPopulatedYet'); model_decisions(iLookDECISIONS%deepTherml)%iDecision = noDeepTherml     ! the soil column ends at its base (default)
     case('bedrockLyrs'           ); model_decisions(iLookDECISIONS%deepTherml)%iDecision = bedrockLayers    ! thermal-only bedrock below the soil
+    case('aquiferTemp','airTempGW')
+      model_decisions(iLookDECISIONS%deepTherml)%iDecision = noDeepTherml
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision /= soilBaseGW)then
+        err=10; message=trim(message)//"deepTherml = "//trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)//" is a groundwater temperature: give it as gwTemp only"; return
+      end if
+      model_decisions(iLookDECISIONS%gwTemp)%iDecision = merge(aquiferTempState, airTempGW, trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)=='aquiferTemp')
     case default
       err=10; message=trim(message)//"unknown option for the deep thermal state [option="//trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)//"]"; return
   end select
@@ -799,17 +815,15 @@ subroutine mDecisions(err,message)
   ! a MODFLOW aquifer has one temperature source: GWE through the coupler (aquiferTemp), or none at all
   if(model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl .or. &
      model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow)then
-    if(model_decisions(iLookDECISIONS%deepTherml)%iDecision /= aquiferTempState .and. &
-       model_decisions(iLookDECISIONS%deepTherml)%iDecision /= noDeepTherml)then
-      message=trim(message)//'expect "deepTherml" decision to equal aquiferTemp (MODFLOW GWE) or none with "groundwatr" = '// &
-        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': deepTherml = '// &
-        trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)//' would give the aquifer a second temperature'
+    if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW)then
+      message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp (MODFLOW GWE) or soilBase with "groundwatr" = '// &
+        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': gwTemp = airTemp would give the aquifer a second temperature'
       err=20; return
     endif
   ! the aquifer temperature is a state of the big-bucket store, so there is nothing for it to attach to without one
-  else if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState .and. &
+  else if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. &
           model_decisions(iLookDECISIONS%groundwatr)%iDecision /= bigBucket)then
-    message=trim(message)//'expect "groundwatr" decision to equal bigBuckt with the aquiferTemp option for deepTherml: there is no aquifer store to carry a temperature'
+    message=trim(message)//'expect "groundwatr" decision to equal bigBuckt with gwTemp = aquiferTemp: there is no aquifer store to carry a temperature'
     err=20; return
   endif
 

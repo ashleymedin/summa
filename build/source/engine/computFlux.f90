@@ -506,9 +506,14 @@ contains
   real(rkind)  :: dTBelow     ! derivative of tBelow w.r.t. the layer below (-)
   real(rkind)  :: sfcWater    ! water arriving at the surface (kg m-2 s-1)
   real(rkind)  :: netWater    ! net water source of the layer (s-1)
+  real(rkind)  :: tInfil,qInfil ! temperature (K) and rate (m s-1) of the water infiltrating the top of the soil
+  real(rkind)  :: qDrain      ! drainage from the base of the water-carrying soil (m s-1)
+  real(rkind)  :: wNew        ! share of the drainage that is new water, passed through without exchanging heat (-)
+  real(rkind)  :: tOut        ! temperature of the drainage (K)
+  logical(lgt) :: youngWater  ! drainage carries new water at its infiltration temperature
   associate(&
    ixSoilOnlyHyd        => indx_data%var(iLookINDEX%ixSoilOnlyHyd)%dat,       & ! intent(in):    [i4b(:)] index in the state subset for hydrology state variables in the soil
-   ix_deepTherml        => model_decisions(iLookDECISIONS%deepTherml)%iDecision, & ! intent(in): [i4b] deep thermal state below the soil column
+   ix_gwTemp            => model_decisions(iLookDECISIONS%gwTemp)%iDecision,     & ! intent(in): [i4b] temperature of the groundwater reaching the channel
    ixVegHyd             => indx_data%var(iLookINDEX%ixVegHyd)%dat(1),         & ! intent(in):    [i4b] index of canopy hydrology state variable (mass)
    scalarSoilControl    => diag_data%var(iLookDIAG%scalarSoilControl)%dat(1), & ! intent(in):    [dp] soil control on infiltration for derivative
    scalarThroughfallRainDeriv  => deriv_data%var(iLookDERIV%scalarThroughfallRainDeriv)%dat(1),   & ! intent(in): [dp] derivative in throughfall w.r.t. canopy liquid water (s-1)
@@ -533,7 +538,10 @@ contains
    dSoilAdv_dqAbove     => deriv_data%var(iLookDERIV%dSoilAdv_dqAbove)%dat,    & ! intent(out):   [dp(:)] derivative w.r.t. the water flux through the top of the layer
    dSoilAdv_dqBelow     => deriv_data%var(iLookDERIV%dSoilAdv_dqBelow)%dat,    & ! intent(out):   [dp(:)] derivative w.r.t. the water flux through the base of the layer
    dSoilAdv_dCanLiq     => deriv_data%var(iLookDERIV%dSoilAdv_dCanLiq)%dat(1), & ! intent(out):   [dp] derivative of the top layer w.r.t. canopy liquid water, through the canopy drip
+   scalarRechargeNrgFlux=> flux_data%var(iLookFLUX%scalarRechargeNrgFlux)%dat(1), & ! intent(out):   [dp] heat the soil drainage carries out of the base of the soil (W m-2)
    mLayerDepth          => prog_data%var(iLookPROG%mLayerDepth)%dat            ) ! intent(in):    [dp(:)] depth of each layer (m)
+   youngWater = ix_gwTemp==aquiferTempState .and. local_ixGroundwater==bigBucket .and. domType==upland .and. nGlce==0
+   tInfil = Tfreeze; qInfil = 0._rkind; scalarRechargeNrgFlux = 0._rkind
    dSoilAdv_dCanLiq = 0._rkind
    mLayerSoilAdvNrgFlux(:) = 0._rkind; dSoilAdv_dTemp(:) = 0._rkind; dSoilAdv_dTempAbove(:) = 0._rkind; dSoilAdv_dTempBelow(:) = 0._rkind
    dSoilAdv_dNet(:) = 0._rkind; dSoilAdv_dqAbove(:) = 0._rkind; dSoilAdv_dqBelow(:) = 0._rkind
@@ -556,6 +564,7 @@ contains
              if(scalarCanopyTempTrial>Tfreeze) dTAbove = scalarCanopyLiqDrainage/sfcWater
            end if
          end if
+         tInfil = tAbove; qInfil = qDown
        end if
        ! water entering from below, at the base from an aquifer that carries a temperature or from melting glacier ice
        qUp = max(-iLayerLiqFluxSoil(kLayer), 0._rkind)
@@ -563,7 +572,7 @@ contains
          tBelow = mLayerTempTrial(nSnow+nLake+kLayer+1); dTBelow = 1._rkind
        else if(nGlce>0)then
          tBelow = Tfreeze
-       else if(ix_deepTherml==aquiferTempState)then
+       else if(ix_gwTemp==aquiferTempState)then
          tBelow = max(scalarAquiferTemp, Tfreeze)
        end if
        if(kLayer==1) iLayerAdvectiveFlux(nSnow+nLake) = iden_water*Cp_water*(qDown*(tAbove - Tfreeze) + (iLayerLiqFluxSoil(0) - qDown)*(T - Tfreeze))
@@ -586,6 +595,19 @@ contains
          dSoilAdv_dNet(kLayer)        = iden_water*Cp_water*(T - Tfreeze)
          mLayerSoilAdvNrgFlux(kLayer) = mLayerSoilAdvNrgFlux(kLayer) + dSoilAdv_dNet(kLayer)*netWater
          dSoilAdv_dTemp(kLayer)       = dSoilAdv_dTemp(kLayer) + iden_water*Cp_water*netWater
+       end if
+       ! the drainage mixes old water at the layer temperature with new water at its infiltration temperature, in proportion to the two rates
+       if(kLayer==nSoilHyd)then
+         qDrain = max(iLayerLiqFluxSoil(kLayer), 0._rkind); tOut = T
+         if(youngWater .and. qDrain>0._rkind .and. qInfil>0._rkind)then
+           wNew = qInfil/(qInfil + qDrain)
+           tOut = wNew*tInfil + (1._rkind - wNew)*T
+           mLayerSoilAdvNrgFlux(kLayer) = mLayerSoilAdvNrgFlux(kLayer) + scale*qDrain*(T - tOut)
+           dSoilAdv_dTemp(kLayer)       = dSoilAdv_dTemp(kLayer) + scale*qDrain*wNew
+           dSoilAdv_dqBelow(kLayer)     = dSoilAdv_dqBelow(kLayer) + scale*(T - tInfil)*wNew**2
+           iLayerAdvectiveFlux(nSnow+nLake+kLayer) = iLayerAdvectiveFlux(nSnow+nLake+kLayer) + iden_water*Cp_water*qDrain*(tOut - T)
+         end if
+         scalarRechargeNrgFlux = iden_water*Cp_water*qDrain*(tOut - Tfreeze)
        end if
      end associate
      mLayerNrgFlux(nSnow+nLake+kLayer) = mLayerNrgFlux(nSnow+nLake+kLayer) + mLayerSoilAdvNrgFlux(kLayer)
