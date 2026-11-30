@@ -70,8 +70,8 @@ module mf6_coupling
   ! confined-storage head above the top swings each step.
   !
   ! Roles are summed when several packages share one, and are how SUMMA consumes a returned flux:
-  ! baseflow reaches routing, surface_discharge is added to surface runoff, gw_et is groundwater
-  ! evapotranspiration.  Restart paths resolve against the process working directory, not run_dir.
+  ! baseflow reaches routing, surface_discharge enters the top soil layer under modLatflow and joins
+  ! surface runoff otherwise, gw_et is groundwater evapotranspiration.  Restart paths resolve against the process working directory, not run_dir.
   !
   ! With gwe_model_name set, SUMMA's drainage temperature goes into RCH's one auxiliary variable,
   ! which GWE's SSM names as the recharge temperature, and into UZE's infiltration temperature
@@ -102,8 +102,8 @@ module mf6_coupling
   integer, parameter :: BMI_OK = 0
 
   ! Boundary-package roles: how SUMMA consumes a returned flux, independent of which package
-  ! supplied it.  baseflow reaches routing, surface_discharge is added to surface runoff, gw_et is
-  ! groundwater evapotranspiration.
+  ! supplied it.  baseflow reaches routing, surface_discharge enters the top soil layer under
+  ! modLatflow and joins surface runoff otherwise, gw_et is groundwater evapotranspiration.
   integer, parameter :: ROLE_BASEFLOW      = 1
   integer, parameter :: ROLE_SURFACE_DISCH = 2
   integer, parameter :: ROLE_GW_ET         = 3

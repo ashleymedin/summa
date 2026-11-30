@@ -215,6 +215,7 @@ subroutine run_oneGRU(&
   real(rkind)                         :: tempTop                        ! temperature of the water leaving the surface of a domain (K)
   real(rkind)                         :: tempBot                        ! temperature of the water draining from the bottom of a domain (K)
   real(rkind)                         :: tempGW                         ! temperature of the groundwater reaching the channel (K)
+  logical(lgt)                        :: seepToSoil                     ! MODFLOW's land-surface seepage enters the top soil layer
   ! glacier area update
   logical(lgt)                        :: updateGlacArea                 ! flag to update glacier area this time step
   logical(lgt)                        :: updateLakeArea                 ! flag to update wetland area this time step
@@ -260,6 +261,8 @@ subroutine run_oneGRU(&
   ! ----------------------------------------------------------------------------------------------------------------------------------------------
   ! initialize error control
   err=0; write(message, '(A21,I0,A10,I0,A2)' ) 'run_oneGRU (gru_nc = ',gruInfo%gru_nc,', gruId = ',gruInfo%gru_id,')/'
+  seepToSoil = allocated(mfSurfaceDischarge) .and. model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow &
+               .and. model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn
 
   if(model_decisions(iLookDECISIONS%spatial_gw)%iDecision == singleBasin)then
     message=trim(message)//'multi_driver/bigBucket groundwater code not transferred from old code base yet'
@@ -322,6 +325,7 @@ subroutine run_oneGRU(&
         if(typeDOM==stream .and. DOMarea>0._rkind) ixStreamHRU = iHRU ! the reach water column, run in the network pass (at most one per GRU)
         fluxHRU%hru(iHRU)%dom(iDOM)%var(iLookFLUX%mLayerColumnInflow)%dat(:) = 0._rkind
         fluxHRU%hru(iHRU)%dom(iDOM)%var(iLookFLUX%mLayerColumnInflowNrg)%dat(:) = 0._rkind
+        if(typeDOM==upland .and. DOMarea>0._rkind .and. seepToSoil) call seepIntoSoil(iHRU, iDOM, DOMarea)
         if(typeDOM/=glacCln1 .and. typeDOM/=glacCln2 .and. typeDOM/=glacDbr) cycle
         nglacDOM = nglacDOM + 1
         if(.not.hasGlacier) nglacHRU = nglacHRU + 1
@@ -575,10 +579,10 @@ subroutine run_oneGRU(&
               flux(iLookFLUX%scalarAquiferBaseflow)%dat(1)  = mfAquiferBaseflow(gruInfo%hruInfo(iHRU)%hru_ix)
               bvar(iLookBVAR%basin__AquiferBaseflow)%dat(1) = bvar(iLookBVAR%basin__AquiferBaseflow)%dat(1) + mfAquiferBaseflow(gruInfo%hruInfo(iHRU)%hru_ix)*fracDOM
             end if
-            ! groundwater seepage at land surface, reported separately from SUMMA's own saturation excess
+            ! groundwater seepage at land surface: into the top soil layer with lateral flow, else surface runoff
             if(allocated(mfSurfaceDischarge))then
               fluxHRU%hru(iHRU)%dom(iDOM)%var(iLookFLUX%scalarAquiferSeepage)%dat(1) = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)
-              bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) &
+              if(.not.seepToSoil) bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) &
                                                                   + mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*fracDOM
             end if
             ! Groundwater ET that MODFLOW actually supplied (EVT, role = gw_et).  Reported only:
@@ -615,7 +619,7 @@ subroutine run_oneGRU(&
             if(model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn) &
               basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarAquiferBaseflow)%dat(1)*tempGW
             ! MODFLOW's land-surface seepage joined the surface runoff above, but it is groundwater
-            if(model_decisions(iLookDECISIONS%groundwatr)%iDecision /= bigBucket .and. &
+            if(model_decisions(iLookDECISIONS%groundwatr)%iDecision /= bigBucket .and. .not.seepToSoil .and. &
                model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn .and. allocated(mfSurfaceDischarge)) &
               basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*tempGW
           else
@@ -1041,6 +1045,26 @@ subroutine run_oneGRU(&
   end associate
 
   deallocate(downIdx,inDegree,hruOrder)
+
+contains
+
+  ! MODFLOW's land-surface seepage on an upland domain, as inflow to its top soil layer (m3 s-1) with its heat above freezing (W)
+  subroutine seepIntoSoil(iHRU, iDOM, area)
+    integer(i4b), intent(in) :: iHRU, iDOM  ! HRU and domain
+    real(rkind),  intent(in) :: area        ! domain area (m2)
+    real(rkind)              :: q, temp     ! seepage (m3 s-1) and its temperature (K)
+    q = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*area
+    if(q <= 0._rkind) return
+    associate(prog => progHRU%hru(iHRU)%dom(iDOM)%var, flux => fluxHRU%hru(iHRU)%dom(iDOM)%var)
+      if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState)then
+        temp = prog(iLookPROG%scalarAquiferTemp)%dat(1)
+      else
+        temp = prog(iLookPROG%mLayerTemp)%dat(size(prog(iLookPROG%mLayerTemp)%dat)) ! the bottom soil layer it rises through
+      endif
+      flux(iLookFLUX%mLayerColumnInflow)%dat(1)    = flux(iLookFLUX%mLayerColumnInflow)%dat(1) + q
+      flux(iLookFLUX%mLayerColumnInflowNrg)%dat(1) = flux(iLookFLUX%mLayerColumnInflowNrg)%dat(1) + iden_water*Cp_water*q*(max(temp,Tfreeze) - Tfreeze)
+    end associate
+  end subroutine seepIntoSoil
 
 end subroutine run_oneGRU
 
