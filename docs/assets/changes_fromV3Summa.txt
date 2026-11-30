@@ -329,6 +329,7 @@ AFTER tag of v4.0.0-exp-Sundials
      calibration.start_date and end_date required when targets are configured (Martyn Clark), commit 243a8155 Nov 25, 2026
      calibration.spinup_days sets the length of the shared spin-up before the start, default one year, commit f8d7e55c Nov 26, 2026
      calibration.nsga2.resume continues an NSGA-II search in a new job, and the calibration file is synced after every trial, commit bd8be7d1 Nov 30, 2026
+     calibration.resume continues a DDS search too, from the earlier file's finished trials, commit fdb63071 Nov 30, 2026
  68) Stream temperature on the coupled river network (stream HRUs, lake layers as a mixed column), commits 035d1efd to ea384f4a Sep 21, 2026
      A GRU may hold one stream HRU: its reach's water column (lake layers over soil/aquifer, linked via streamSegId). mizuRoute returns reach discharge, 
       volume and lateral inflow; new streamTemp.f90 solves the column energy balance upstream to downstream each step, advecting heat from upstream 
