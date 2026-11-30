@@ -210,6 +210,6 @@ gwTemp                          soilBase        ! (35) temperature of the ground
 ! -----------------------------------------------------------------------------------------------
 ! (35) temperature of the groundwater reaching the channel
 ! soilBase    ! the deepest soil layer that carries water, floored at freezing (default)
-! aquiferTemp ! a well-mixed temperature carried by the aquifer, recharged at the drainage temperature
+! aquiferTemp ! a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature
 ! airTemp     ! groundwater temperature scaled from the air temperature, Wade et al. (2024)
 ! ***********************************************************************************************

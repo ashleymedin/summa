@@ -36,7 +36,6 @@ USE multiconst,only:&
                     LH_sub,       & ! latent heat of sublimation           (J kg-1)
                     iden_ice,     & ! intrinsic density of ice             (kg m-3)
                     iden_water,   & ! intrinsic density of liquid water    (kg m-3)
-                    Cp_water,     & ! specific heat of liquid water        (J kg-1 K-1)
                     secprday,     & ! number of seconds in a day           (s)
                     secprhour       ! number of seconds in an hour         (s)
 USE globalData,only: verySmall      ! a small number
@@ -2152,13 +2151,10 @@ subroutine coupled_em(&
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
-          averageRechargeNrg    => flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarRechargeNrgFlux))%dat(1), & ! heat the soil drainage carries (W m-2)
           gwMixDepth            => mpar_data%var(iLookPARAM%gwMixDepth)%dat(1)          ,& ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
-          ! the recharge is liquid water at the temperature the soil gave its drainage
-          rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil), Tfreeze)
-          if(averageAquiferRecharge > 0._rkind) &
-            rechargeTemp = max(Tfreeze + averageRechargeNrg/(iden_water*Cp_water*averageAquiferRecharge), Tfreeze)
+          ! the recharge is liquid water at the temperature of the deepest soil layer that carries it
+          rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1)), Tfreeze)
           mixStorage = scalarAquiferStorage
           if(gwMixDepth > 0._rkind) mixStorage = min(scalarAquiferStorage, gwMixDepth)
           if(averageAquiferRecharge > 0._rkind)then

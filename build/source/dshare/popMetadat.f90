@@ -718,7 +718,6 @@ subroutine popMetadat(err,message)
   flux_meta(iLookFLUX%mLayerColumnInflowNrg)           = var_info('mLayerColumnInflowNrg'          , 'heat the lateral inflow carries into each soil layer, above freezing', 'W'          , get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%mLayerLatInflowNrgFlux)          = var_info('mLayerLatInflowNrgFlux'         , 'energy source in each soil layer from the lateral inflow, at its own temperature', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%mLayerSoilAdvNrgFlux)            = var_info('mLayerSoilAdvNrgFlux'           , 'energy source in each soil layer from the water entering it from above and below', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
-  flux_meta(iLookFLUX%scalarRechargeNrgFlux)           = var_info('scalarRechargeNrgFlux'          , 'heat the soil drainage carries out of the base of the soil, above freezing', 'W m-2', get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! -----
   ! * local flux derivatives...
   ! ---------------------------

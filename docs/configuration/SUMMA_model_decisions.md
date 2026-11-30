@@ -604,8 +604,9 @@ months, against 1.36 K for the same column with every layer hydrologically activ
 uniform.
 
 `bedrockLyrs` composes with every [`gwTemp`](#gwtemp) option. Water leaves the column at the
-base of the active layers, so `soilBase` takes the deepest layer that carries water, never the
-bedrock base.
+base of the active layers, so `soilBase` and the recharge of `aquiferTemp` take the deepest layer
+that carries water, never the bedrock base. It is not allowed with a MODFLOW aquifer, which lies
+where the bedrock layers would.
 
 <a id="hyporhtdyn"></a>
 ## 46. hyporhTdyn — hyporheic exchange in a stream domain
@@ -648,7 +649,7 @@ empirical fit rather than derived SUMMA physics, which is why this is opt-in and
 | Option | Description |
 |---|---|
 | soilBase | the deepest soil layer that carries water, floored at freezing (default; also selected by `notPopulatedYet`) |
-| aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the drainage temperature |
+| aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature |
 | airTemp | groundwater temperature scaled from the air temperature, after Wade et al. (2024) |
 
 `soilBase` is the deepest soil layer that carries water, floored at freezing: the water leaving the
@@ -656,8 +657,8 @@ column is liquid even where the layer it left is frozen. With `bedrockLyrs` that
 active layers, not of the bedrock.
 
 `aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
-variable). Recharge arrives at the temperature the soil drainage leaves with and mixes into the
-store, while baseflow and transpiration leave at the store's own temperature
+variable). Recharge arrives at the temperature of the deepest soil layer that carries water and
+mixes into the store, while baseflow and transpiration leave at the store's own temperature
 and so do not change it:
 
 ```latex
@@ -672,22 +673,10 @@ the drainage. `gwMixDepth` (m, **local**, default 0 for the whole store) limits 
 top of the aquifer, the water that moves; the store's time constant is then that depth over the
 recharge.
 
-The drainage of an upland column without ice is not all old water at the temperature of the layer
-it leaves: water that infiltrated within the step passes through without exchanging heat. With
-`aquiferTemp` the drainage mixes the two in proportion to their rates, the infiltration `q_i` at
-its arrival temperature and the drainage `q_d` at the layer's,
-
-```latex
-T_{drain} = \frac{q_i\,T_{infil} + q_d\,T_{layer}}{q_i + q_d}
-```
-
-and the layer gives up only the heat that water carries, so the column's energy balance closes.
-The heat is written as `scalarRechargeNrgFlux` (W m-2 above freezing).
-
 It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integrates the store, or
 `modflow` and `modLatflow`, where MODFLOW 6 GWE carries the aquifer temperature instead and hands
-it back as `scalarAquiferTemp`. GWE takes its recharge at the drainage temperature, averaged over
-the HRU by flow. It is rejected at start-up with `qTopmodl` or `noXplict`.
+it back as `scalarAquiferTemp`; GWE takes its recharge at the temperature of the base of the soil
+column. It is rejected at start-up with `qTopmodl` or `noXplict`.
 
 `airTemp` is the cheap alternative of Wade et al. (2024, *Environmental Modelling and
 Software* 171:105866, eq. 9). The groundwater temperature is bounded below by deep groundwater,

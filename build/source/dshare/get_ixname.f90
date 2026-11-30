@@ -860,7 +860,6 @@ contains
   case('mLayerColumnInflowNrg'          ); get_ixFlux = iLookFLUX%mLayerColumnInflowNrg            ! heat the lateral inflow carries into each soil layer, above freezing (W)
   case('mLayerLatInflowNrgFlux'         ); get_ixFlux = iLookFLUX%mLayerLatInflowNrgFlux           ! energy source in each soil layer from the lateral inflow (J m-3 s-1)
   case('mLayerSoilAdvNrgFlux'           ); get_ixFlux = iLookFLUX%mLayerSoilAdvNrgFlux             ! energy source in each soil layer from water entering from above and below (J m-3 s-1)
-  case('scalarRechargeNrgFlux'          ); get_ixFlux = iLookFLUX%scalarRechargeNrgFlux            ! heat the soil drainage carries out of the base of the soil (W m-2)
   ! return missing if variable not found
   case default
    get_ixFlux = integerMissing

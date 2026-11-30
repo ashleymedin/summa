@@ -510,43 +510,32 @@ contains
   end subroutine mf6x_get_aquifer_transpire
 
   ! **************************************************************************************************
-  ! Temperature of the soil drainage (K), the recharge temperature for GWE: the heat the drainage carries out of the
-  ! base of the water-carrying soil (scalarRechargeNrgFlux) over its flow, averaged over the HRU's soil domains by flow;
-  ! with no drainage, the deepest layer that carries water, floored at freezing, averaged by area.
+  ! Temperature of the soil drainage (K): the lowest soil layer, floored at freezing since the water
+  ! leaves as liquid, averaged over the HRU's soil domains by area.  The recharge temperature for GWE.
   ! **************************************************************************************************
   subroutine mf6x_get_drainage_temp(summa_struct, temp)
-    USE multiconst, only: Cp_water       ! specific heat of liquid water (J kg-1 K-1)
     type(summa1_type_dec), intent(in)  :: summa_struct
     real,                  intent(out) :: temp(:)
-    integer(i4b) :: iGRU, jHRU, iDOM, i, ixBase
-    real(rkind)  :: qsum, nsum, tsum, asum, areaDOM, drain
+    integer(i4b) :: iGRU, jHRU, iDOM, i, nLyr
+    real(rkind)  :: tsum, asum, areaDOM
     associate(progStruct => summa_struct%progStruct, &
               fluxStruct => summa_struct%fluxStruct, &
               indxStruct => summa_struct%indxStruct)
       do iGRU = 1, summa_struct%nGRU_local
         do jHRU = 1, gru_struc(iGRU)%hruCount
           i = gru_struc(iGRU)%hruInfo(jHRU)%hru_ix
-          qsum = 0._rkind; nsum = 0._rkind; tsum = 0._rkind; asum = 0._rkind
+          tsum = 0._rkind; asum = 0._rkind
           do iDOM = 1, gru_struc(iGRU)%hruInfo(jHRU)%domCount
-            associate(flux => fluxStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var, indx => indxStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var)
-              ! a stream reach drains nothing to the aquifer, as in mf6x_get_drainage
-              if(flux(iLookFLUX%scalarSoilDrainage)%dat(1) <= realMissing) cycle
-              if(indx(iLookINDEX%nSoil)%dat(1) < 1) cycle
-              areaDOM = progStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
-              if(areaDOM <= 0._rkind) cycle
-              drain = max(flux(iLookFLUX%scalarSoilDrainage)%dat(1), 0._rkind)
-              qsum = qsum + areaDOM*drain
-              nsum = nsum + areaDOM*flux(iLookFLUX%scalarRechargeNrgFlux)%dat(1)
-              ixBase = indx(iLookINDEX%nLayers)%dat(1) - gru_struc(iGRU)%hruInfo(jHRU)%domInfo(iDOM)%nBedrock
-              tsum = tsum + areaDOM*max(progStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookPROG%mLayerTemp)%dat(ixBase), Tfreeze)
-              asum = asum + areaDOM
-            end associate
+            ! a stream reach drains nothing to the aquifer, as in mf6x_get_drainage
+            if(fluxStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookFLUX%scalarSoilDrainage)%dat(1) <= realMissing) cycle
+            if(indxStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookINDEX%nSoil)%dat(1) < 1) cycle
+            areaDOM = progStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
+            if(areaDOM <= 0._rkind) cycle
+            nLyr = indxStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookINDEX%nLayers)%dat(1)
+            tsum = tsum + areaDOM*max(progStruct%gru(iGRU)%hru(jHRU)%dom(iDOM)%var(iLookPROG%mLayerTemp)%dat(nLyr), Tfreeze)
+            asum = asum + areaDOM
           end do
-          if(qsum > 0._rkind)then
-            temp(i) = real(max(Tfreeze + nsum/(iden_water*Cp_water*qsum), Tfreeze))
-          else
-            temp(i) = real(merge(tsum/asum, Tfreeze, asum > 0._rkind))
-          end if
+          temp(i) = real(merge(tsum/asum, Tfreeze, asum > 0._rkind))
         end do
       end do
     end associate

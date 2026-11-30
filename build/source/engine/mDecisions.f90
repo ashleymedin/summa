@@ -809,9 +809,10 @@ subroutine mDecisions(err,message)
   ! a MODFLOW aquifer has one temperature source: GWE through the coupler (aquiferTemp), or none at all
   if(model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl .or. &
      model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow)then
-    if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW)then
-      message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp (MODFLOW GWE) or soilBase with "groundwatr" = '// &
-        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': gwTemp = airTemp would give the aquifer a second temperature'
+    if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW .or. &
+       model_decisions(iLookDECISIONS%deepTherml)%iDecision == bedrockLayers)then
+      message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp (MODFLOW GWE) or soilBase, and "deepTherml" none, with "groundwatr" = '// &
+        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': airTemp or bedrock layers would give the aquifer a second temperature'
       err=20; return
     endif
   ! the aquifer temperature is a state of the big-bucket store, so there is nothing for it to attach to without one
