@@ -50,7 +50,7 @@ program summa_modflow6
   !     lowerBoundHead          prescribed head at the base of the soil column (enters the solver)
   !     scalarAquiferStorage    Sy * (MODFLOW water table - soil-column base), diagnostic
   !     scalarAquiferBaseflow   role=baseflow package outflow over the HRU footprint
-  !     mfSurfaceDischarge      role=surface_discharge outflow, added to SUMMA's surface runoff
+  !     mfSurfaceDischarge      role=surface_discharge outflow, into the top soil layer
   !     scalarAquiferTranspire  role=gw_et extraction, against the demand SUMMA sent
   !     scalarTranspireLimAqfr  aquifer transpiration limiting factor, evaluated per MODFLOW cell
   !     scalarInfilLimAqfr      aquifer control on the infiltrating area, evaluated per MODFLOW cell
@@ -126,7 +126,7 @@ program summa_modflow6
   real, allocatable      :: drain_hru(:)     ! per-HRU soil drainage        (m s-1)
   real, allocatable      :: head_hru(:)      ! per-HRU prescribed head      (m, matric head at soil base)
   real, allocatable      :: bflow_hru(:)     ! per-HRU aquifer baseflow     (m s-1, + = out of aquifer)  -> scalarAquiferBaseflow
-  real, allocatable      :: surfdis_hru(:)   ! per-HRU groundwater discharge at land surface (m s-1) -> surface runoff
+  real, allocatable      :: surfdis_hru(:)   ! per-HRU groundwater discharge at land surface (m s-1) -> top soil layer
   real, allocatable      :: gwet_dem_hru(:)  ! per-HRU aquifer transpiration DEMAND from SUMMA (m s-1) -> MODFLOW EVT
   real, allocatable      :: gwet_hru(:)      ! per-HRU groundwater ET actually taken by MODFLOW (m s-1)
   real, allocatable      :: gwet_lim_hru(:)  ! per-HRU aquifer transpiration limiting factor (-), cell-wise mean
