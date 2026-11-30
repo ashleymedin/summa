@@ -50,6 +50,7 @@ module mf6_coupling
   !     map_file           = ''        ! HRU->cell weights; blank builds a nearest-cell map
   !     mf6_epsg           = 0         ! WGS84 UTM code for reprojecting HRU lon/lat; 0 = none
   !     feedback           = .true.    ! .false. => one-way (SUMMA drainage -> MODFLOW only)
+  !     diverged_head      = 100.0     ! m above its cell top a non-converged head may reach before the run stops
   !   /
   !
   ! DIS/TOP must be the base of SUMMA's soil column, so the two models share no pore space:
@@ -213,6 +214,8 @@ module mf6_coupling
     character(len=1024) :: head_restart_read  = ''    ! read the initial head field from here, overriding IC/STRT
     character(len=1024) :: head_restart_write = ''    ! write the final head field here, for a later restart
     integer             :: mf6_epsg           = 0
+    double precision    :: diverged_head      = 100.d0   ! m above its cell top a non-converged head may reach before the run stops
+    integer             :: n_noconv           = 0        ! MODFLOW steps that did not converge in this run
     character(len=1024) :: run_dir            = '.'      ! directory holding mfsim.nam ('.' = process cwd)
     character(len=1024) :: saved_dir          = ''       ! cwd to return to, while inside run_dir
 
@@ -370,6 +373,7 @@ module mf6_coupling
     procedure, private :: scatter_nrg_to_esl    => mf6_scatter_nrg_to_esl
     procedure, private :: nearest_hru           => mf6_nearest_hru
     procedure, private :: top_active_node       => mf6_top_active_node
+    procedure, private :: check_diverged        => mf6_check_diverged
     procedure, private :: to_reduced            => mf6_to_reduced
   end type mf6_coupler_type
 
@@ -716,9 +720,14 @@ contains
       if (err /= 0) then; call this%leave_run_dir(); return; end if
     end if
 
-    ! 4f. solve
+    ! 4f. solve; a step that did not converge is kept unless its heads have run away
     istat = mf6_do_time_step()
     istat = mf6_finalize_time_step()
+    if (istat /= BMI_OK) then
+      this%n_noconv = this%n_noconv + 1
+      call this%check_diverged(istep, err, message)
+      if (err /= 0) then; call this%leave_run_dir(); return; end if
+    end if
 
     ! 5. read the new MODFLOW state, aggregate per HRU for the next iteration
     if (this%feedback) then
@@ -760,6 +769,9 @@ contains
     err = 0; message = ''
 
     ! report before tearing anything down, so a failed finalize still leaves the budget visible
+    if (this%n_noconv > 0) write(*,'(a,i0,a)') 'summa_modflow6: MODFLOW did not converge in ', this%n_noconv, &
+          ' step(s); its listing file has each one'
+    this%n_noconv = 0
     call this%budget_report
 
     call this%enter_run_dir(err, message)
@@ -915,11 +927,13 @@ contains
     character(len=32)  :: bnd_package_roles(MAXBND)
     integer            :: mf6_epsg
     logical            :: feedback
+    double precision   :: diverged_head
     namelist /coupler/ mf6_model_name, rch_package_name, uzf_package_name, uze_package_name, &
                        base_ghb_package_name, base_drn_package_name, uzf_hold_days, &
                        bflow_package_name, evt_package_name, &
                        bnd_package_names, bnd_package_roles, map_file, mf6_epsg, feedback, &
-                       head_restart_read, head_restart_write, gwe_model_name, esl_package_name
+                       head_restart_read, head_restart_write, gwe_model_name, esl_package_name, &
+                       diverged_head
 
     err = 0; message = ''
 
@@ -942,6 +956,7 @@ contains
     map_file           = ''
     mf6_epsg           = 0
     feedback           = .true.
+    diverged_head      = 100.d0
 
     open(action='read', file=trim(config_file), iostat=rc, newunit=fu)
     if (rc /= 0) then
@@ -972,6 +987,7 @@ contains
     this%map_file           = map_file
     this%mf6_epsg           = mf6_epsg
     this%feedback           = feedback
+    this%diverged_head      = diverged_head
 
     call to_upper(this%mf6_model_name)
     call to_upper(this%rch_package_name)
@@ -1715,6 +1731,32 @@ contains
       if (wden > 0.0_c_double) this%sy_hru(i) = real(wnum / wden)
     end do
   end subroutine mf6_build_sy_hru
+
+  ! After a step MODFLOW did not converge in: err=20 if any column's top active head is more than
+  ! diverged_head above its cell top, a solution that has run away rather than one slightly off.
+  subroutine mf6_check_diverged(this, istep, err, message)
+    class(mf6_coupler_type), intent(in)  :: this
+    integer,                 intent(in)  :: istep     ! coupling step MODFLOW did not converge in
+    integer,                 intent(out) :: err
+    character(len=*),        intent(out) :: message
+    integer :: c, node, cmax
+    real(c_double) :: rise, rmax
+    err = 0; message = ''
+    if (.not. associated(this%mf6_top)) return
+    rmax = -huge(1._c_double); cmax = 0
+    do c = 1, this%nrow*this%ncol
+      node = this%top_active_node(c)
+      if (node < 1 .or. node > size(this%mf6_top)) cycle
+      rise = this%mf6_head(node) - this%mf6_top(node)
+      if (rise > rmax) then; rmax = rise; cmax = c; end if
+    end do
+    if (cmax > 0 .and. rmax > this%diverged_head) then
+      write(message,'(a,i0,a,i0,a,i0,a,es10.3,a)') 'MODFLOW did not converge at coupling step ', istep, &
+            ' and its head in row ', (cmax-1)/this%ncol+1, ', column ', mod(cmax-1,this%ncol)+1, ' is ', rmax, &
+            ' m above the cell top (diverged_head in the &coupler namelist); run stopped'
+      err = 20
+    end if
+  end subroutine mf6_check_diverged
 
   ! Walk down horizontal column choriz and return the REDUCED (solution) node number
   ! of the first layer with a usable head, or -1 if inactive/dry everywhere.
