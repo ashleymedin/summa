@@ -351,20 +351,23 @@ AFTER tag of v4.0.0-exp-Sundials
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
-      3) The aquifer carries its own temperature, new prognostic scalarAquiferTemp, a well-mixed store, S*dT/dt = R*(T_rech - T); runoff temperatures floored at Tfreeze.
-      4) The deep thermal state below the soil column, deepTherml
-          ! none        ! the base of the soil column itself, floored at freezing
-          ! aquiferTemp ! a well-mixed temperature carried by the big-bucket aquifer store
-          ! airTempGW   ! groundwater temperature scaled from the air temperature, Wade et al. (2024)
-          ! bedrockLyrs ! the deepest soil layers carry heat alone, extending the column into bedrock      
+      3) The aquifer can carry its own temperature, new prognostic scalarAquiferTemp, a well-mixed store, S*dT/dt = R*(T_rech - T), recharged at the deepest soil layer that carries water; runoff temperatures floored at Tfreeze.
+      4) The deep thermal state below the soil column, deepTherml, and the temperature of the groundwater reaching the channel, gwTemp, commit 9e1e6603 Dec 1, 2026
+          deepTherml
+          ! none        ! the soil column ends at the base of its hydrologically active layers
+          ! bedrockLyrs ! the deepest soil layers carry heat alone, extending the column into bedrock
+          gwTemp
+          ! soilBase    ! the deepest soil layer that carries water, floored at freezing (default)
+          ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp)
+          ! airTemp     ! groundwater temperature scaled from the air temperature, Wade et al. (2024)
       5) Thermal-only bedrock layers below the soil are built (5 layers to 30 m) if bedrockLyrs is chosen
          check_icond starts them on the steady gradient the geothermal flux holds, T(z) = T_active_base + q*(z - z_base)/thCond_soil, so the column begins in equilibrium with bcLowrTdyn = presFlux
          nBedrock is an index variable written to the restart, so a restart keeps the layers it already carries instead of
          building more. The parameter file still holds only the soil layers the user set up; the bedrock entries of the
          depth-varying parameters take the deepest soil value and are then overwritten with thCond_bedrock (2.5 W m-1 K-1)
          and theta_sat_bedrock (0.05), the bedrock starting saturated at zero matric head.
-      6) MODFLOW coupling: deepTherml = aquiferTemp means baseflow contribution to channel heat comes from its baseflow and seepage at the groundwater temperature using GWE package, commit 3543a39b Sep 29, 2026
-      7) MODFLOW coupling: bcLowrTdyn = presTemp with deepTherml = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026
+      6) MODFLOW coupling: gwTemp = aquiferTemp means baseflow contribution to channel heat comes from its baseflow and seepage at the groundwater temperature using GWE package, commit 3543a39b Sep 29, 2026
+      7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs and gwTemp = airTemp are not allowed with a MODFLOW aquifer
  70) Hyporheic exchange in a stream domain, after Wade et al. (2024, EMS 171:105866, eqs. 11-12), commit bce126cb Sep 24, 2026
      New decision hyporhTdyn (none | proxy, default none), parameters hypFrac and hypLag, restart variable hypTempPast.
 -71) Cap the lateral outflow of a soil layer at the drainable water it holds over the data step, commit 17bebd8d Sep 24, 2026
