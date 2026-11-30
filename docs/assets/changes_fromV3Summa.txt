@@ -327,6 +327,8 @@ AFTER tag of v4.0.0-exp-Sundials
      NSGA-II starts from a Latin hypercube sample (calibration.nsga2.initial_population = "random" for the old start), commit 6e72e27e Nov 24, 2026
      DDS reflects a perturbation off the parameter bounds instead of rejecting the candidate (Martyn Clark), commit a728d9c0 Nov 25, 2026
      calibration.start_date and end_date required when targets are configured (Martyn Clark), commit 243a8155 Nov 25, 2026
+     calibration.spinup_days sets the length of the shared spin-up before the start, default one year, commit f8d7e55c Nov 26, 2026
+     calibration.nsga2.resume continues an NSGA-II search in a new job, and the calibration file is synced after every trial, commit bd8be7d1 Nov 30, 2026
  68) Stream temperature on the coupled river network (stream HRUs, lake layers as a mixed column), commits 035d1efd to ea384f4a Sep 21, 2026
      A GRU may hold one stream HRU: its reach's water column (lake layers over soil/aquifer, linked via streamSegId). mizuRoute returns reach discharge, 
       volume and lateral inflow; new streamTemp.f90 solves the column energy balance upstream to downstream each step, advecting heat from upstream 
@@ -414,5 +416,5 @@ AFTER tag of v4.0.0-exp-Sundials
  94) A --param override sets the configured remainder from its sources, so rerun.sh replays a trial with silt the remainder, commit d0c63136 Nov 19, 2026
 -95) New snow mixed into the top snow layer by enthalpy, not by depth-weighted temperature that refroze liquid without its latent heat, commit 192e9789 Nov 25, 2026
 -96) Heat of precipitation: rain on snow or ice is relative to freezing, snowfall on snow and rain on open reach or wetland water counted once, commit a1feeddc Nov 25, 2026
- 97) calibration.spinup_days sets the length of the shared spin-up before the start, default one year, commit f8d7e55c Nov 26, 2026
- 98) calibration.nsga2.resume continues an NSGA-II search in a new job, and the calibration file is synced after every trial, commit bd8be7d1 Nov 30, 2026
+-97) Groundwater reaches the channel at the temperature of the deepest soil layer that carries water, not of the bedrock base, commit e856ed0a Nov 26, 2026
+-98) Lateral soil flow perches on an ice-held soil base (permafrost), not only on a wet one; unfrozen and glacier columns unchanged, commit d17918f8 Nov 26, 2026
