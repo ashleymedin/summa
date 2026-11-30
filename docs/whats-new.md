@@ -153,22 +153,24 @@ covers the user-facing highlights.
   water draining from it. The flux is applied only where the bottom layer is soil; glacier and
   lake columns keep zero flux. Existing parameter files need no change (the parameter has a
   default).
-- New `deepTherml` decision sets the deep thermal state below the hydrologically active soil
-  column, which is what fixes the temperature of the water groundwater hands to the channel.
-  `none` (the default) is the previous behaviour, the base of the soil column, now floored at
-  freezing since the water leaving is liquid even where the layer it left is frozen.
-  `aquiferTemp` gives the big-bucket aquifer its own temperature `scalarAquiferTemp` (a new,
-  optional restart variable): recharge arrives at the soil-base temperature and mixes in while
-  the outflows leave at the store's temperature, so the store relaxes towards the recharge
-  temperature with a time constant of storage over recharge, damping and lagging the seasonal
-  cycle as a real aquifer does. It requires `groundwatr = bigBuckt`. `airTempGW` is the
+- New `gwTemp` decision sets the temperature of the water groundwater hands to the channel.
+  `soilBase` (the default) is the previous behaviour, the deepest soil layer that carries water,
+  now floored at freezing since the water leaving is liquid even where the layer it left is frozen.
+  `aquiferTemp` gives the aquifer its own temperature `scalarAquiferTemp` (a new, optional restart
+  variable): recharge arrives at the temperature the soil drainage leaves with and mixes into the
+  top `gwMixDepth` of the store (new parameter, m; 0, the default, for all of it) while the outflows
+  leave at the store's temperature, so the store damps and lags the seasonal cycle. The drainage of
+  an upland column mixes the water that infiltrated within the step, at its arrival temperature,
+  with the old water at the layer's, in proportion to the two rates (new output
+  `scalarRechargeNrgFlux`). It needs `groundwatr = bigBuckt`, or a MODFLOW aquifer, where GWE
+  carries the temperature and takes its recharge at the drainage temperature. `airTemp` is the
   coefficient of Wade et al. (2024), which scales the air temperature between its annual mean
   (deep groundwater) and a smoothed daily mean (the ground surface), with the new basin
   parameter `C_ATGW`, the new parameter `gwTempWindow`, and new optional restart variables
-  `scalarAirTempWindow` and `scalarAirTempAnnual`. In permafrost `airTempGW` needs care: its
+  `scalarAirTempWindow` and `scalarAirTempAnnual`. In permafrost `airTemp` needs care: its
   deep-groundwater bound is the mean annual air temperature, which is below freezing in the
-  colder zones, so the result is mostly clipped at 0 C. Existing configurations get `none` and
-  are unchanged except for the freezing floor.
+  colder zones, so the result is mostly clipped at 0 C. Existing configurations get `soilBase`
+  and are unchanged except for the freezing floor.
 - Fixed: writing a restart file failed with "String match to name in use" for any run with more
   than one GRU and a glacier grid, because the grid write was called once per GRU when it
   already loops over every GRU itself.
@@ -183,15 +185,6 @@ covers the user-facing highlights.
   applies to the vertical conductivity, with the matching derivatives. Before this, a frozen
   layer still drained laterally at its full rate, since the transmissivity profile is built from
   the saturated conductivity alone. Affects `groundwatr = qTopmodl` runs with frozen soil.
-- New `gwTemp` decision sets the temperature of the groundwater reaching the channel, apart from
-  `deepTherml`, which now only sets what lies below the soil (`none` or `bedrockLyrs`), so bedrock
-  layers can carry permafrost whatever the groundwater temperature. `soilBase` (the default) is the
-  deepest soil layer that carries water, floored at freezing; `aquiferTemp` is the well-mixed aquifer
-  store, now recharged at the temperature the soil drainage leaves with, which mixes new water at its
-  infiltration temperature into the drainage of an upland column in proportion to the two rates, and
-  mixing with only the top `gwMixDepth` (m, new parameter; 0, the default, for the whole store) of the
-  aquifer; `airTemp` is Wade et al. (2024). `deepTherml = aquiferTemp` and `airTempGW` still read, as
-  `none` with that `gwTemp`. New output `scalarRechargeNrgFlux`.
 - The wetland domain now runs: a water column over soil inside an HRU, its water a linear reservoir updated once
   per data step (`wetlandStorageK`, `wetlandMinDepth`), with the column's energy solved like a stream's. A GRU's routed
   glacier runoff passes through its wetland, entering at the freezing point, and the wetland's outflow reaches the
@@ -206,7 +199,7 @@ covers the user-facing highlights.
   `hypLag` 12 h the outlet's mean daily range falls from 0.76 K to 0.35 K. New parameters
   `hypFrac` and `hypLag`, new restart variable `hypTempPast`, and the diagnostic
   `scalarHypTemp`. The default `none` is the previous zero-exchange behaviour.
-- New `deepTherml` option `bedrockLyrs` extends the soil column into bedrock: the deepest
+- New `deepTherml` decision sets what lies below the soil column; `bedrockLyrs` extends it into bedrock: the deepest
   `nBedrock` soil layers carry heat but no water, as the layers at the base of a glacier column
   do. `nBedrock` is a new optional initial-conditions variable. With `bcLowrTdyn = presFlux` the
   bedrock starts on the steady geothermal gradient, so the deep column needs no spin-up.

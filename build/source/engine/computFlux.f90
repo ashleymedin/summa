@@ -77,6 +77,7 @@ USE mDecisions_module,only:       &
 ! look-up values for the choice of groundwater parameterization
 USE mDecisions_module,only:       &
  qbaseTopmodel,                   & ! TOPMODEL-ish baseflow parameterization
+ modflowCpl,                      & ! MODFLOW 6 aquifer below the soil
  modLatflow,                      & ! as modflowCpl, plus lateral flow in the soil above
  bigBucket,                       & ! a big bucket (lumped aquifer model)
  noExplicit                         ! no explicit groundwater parameterization
@@ -540,7 +541,8 @@ contains
    dSoilAdv_dCanLiq     => deriv_data%var(iLookDERIV%dSoilAdv_dCanLiq)%dat(1), & ! intent(out):   [dp] derivative of the top layer w.r.t. canopy liquid water, through the canopy drip
    scalarRechargeNrgFlux=> flux_data%var(iLookFLUX%scalarRechargeNrgFlux)%dat(1), & ! intent(out):   [dp] heat the soil drainage carries out of the base of the soil (W m-2)
    mLayerDepth          => prog_data%var(iLookPROG%mLayerDepth)%dat            ) ! intent(in):    [dp(:)] depth of each layer (m)
-   youngWater = ix_gwTemp==aquiferTempState .and. local_ixGroundwater==bigBucket .and. domType==upland .and. nGlce==0
+   youngWater = ix_gwTemp==aquiferTempState .and. domType==upland .and. nGlce==0 .and. &
+                (local_ixGroundwater==bigBucket .or. local_ixGroundwater==modflowCpl .or. local_ixGroundwater==modLatflow)
    tInfil = Tfreeze; qInfil = 0._rkind; scalarRechargeNrgFlux = 0._rkind
    dSoilAdv_dCanLiq = 0._rkind
    mLayerSoilAdvNrgFlux(:) = 0._rkind; dSoilAdv_dTemp(:) = 0._rkind; dSoilAdv_dTempAbove(:) = 0._rkind; dSoilAdv_dTempBelow(:) = 0._rkind

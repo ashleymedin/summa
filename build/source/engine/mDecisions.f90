@@ -770,16 +770,10 @@ subroutine mDecisions(err,message)
   end select
 
   ! the deep thermal state below the hydrologically active soil column
-  ! NOTE: none is the default; aquiferTemp and airTempGW here mean none with that gwTemp
+  ! NOTE: none is the default, so an existing configuration keeps the behaviour it had
   select case(trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision))
     case('none','notPopulatedYet'); model_decisions(iLookDECISIONS%deepTherml)%iDecision = noDeepTherml     ! the soil column ends at its base (default)
     case('bedrockLyrs'           ); model_decisions(iLookDECISIONS%deepTherml)%iDecision = bedrockLayers    ! thermal-only bedrock below the soil
-    case('aquiferTemp','airTempGW')
-      model_decisions(iLookDECISIONS%deepTherml)%iDecision = noDeepTherml
-      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision /= soilBaseGW)then
-        err=10; message=trim(message)//"deepTherml = "//trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)//" is a groundwater temperature: give it as gwTemp only"; return
-      end if
-      model_decisions(iLookDECISIONS%gwTemp)%iDecision = merge(aquiferTempState, airTempGW, trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)=='aquiferTemp')
     case default
       err=10; message=trim(message)//"unknown option for the deep thermal state [option="//trim(model_decisions(iLookDECISIONS%deepTherml)%cDecision)//"]"; return
   end select
