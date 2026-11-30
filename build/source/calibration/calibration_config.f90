@@ -96,6 +96,16 @@ contains
         case('seed')
           call get_value(calib_table,trim(keys(i)%key),calib%seed,stat=istat)
 
+        case('resume')
+          call get_value(calib_table,trim(keys(i)%key),cvalue,stat=istat)
+          if(istat==0 .and. allocated(cvalue))then
+            if(len_trim(cvalue)>len(calib%resume))then
+              message=trim(message)//'calibration.resume exceeds maximum length'
+              ierr=20; return
+            endif
+            calib%resume=trim(cvalue)
+          endif
+
         case('spinup_days')
           call get_value(calib_table,trim(keys(i)%key),calib%spinup_days,stat=istat)
           if(istat==0 .and. calib%spinup_days<0)then
