@@ -55,11 +55,11 @@ program summa_modflow6
   !     scalarTranspireLimAqfr  aquifer transpiration limiting factor, evaluated per MODFLOW cell
   !     scalarInfilLimAqfr      aquifer control on the infiltrating area, evaluated per MODFLOW cell
   !     scalarAquiferReject     recharge UZF rejected, returned to the base of the soil column
-  !     scalarAquiferTemp       GWE temperature at the water table, with deepTherml = aquiferTemp
+  !     scalarAquiferTemp       GWE temperature at the water table, with gwTemp = aquiferTemp
   ! (scalarAquiferRecharge is not exchanged - SUMMA sets it to its own soil drainage.)
   !
   ! With a GWE model (gwe_model_name) SUMMA's drainage temperature is also sent, as the recharge
-  ! temperature.  deepTherml = aquiferTemp requires one; deepTherml = none leaves GWE uncoupled on return.
+  ! temperature.  gwTemp = aquiferTemp requires one; gwTemp = soilBase leaves GWE uncoupled on return.
   ! With an ESL package too (esl_package_name), conduction out the soil base (bcLowrTdyn = presTemp)
   ! is sent to it, so the heat SUMMA loses below the column is the heat GWE gains.
   !
@@ -137,7 +137,7 @@ program summa_modflow6
   real, allocatable      :: atemp_hru(:)     ! per-HRU aquifer temperature at the water table (K, <= 0 unknown) -> scalarAquiferTemp
   real, allocatable      :: bnrg_hru(:)      ! per-HRU conduction out the soil base (W m-2, + = down)     -> GWE ESL loading
   real, allocatable      :: cond_hru(:)      ! per-HRU base conductance (s-1)                             -> base exchange GHB/DRN
-  logical                :: gwe_feedback     ! deepTherml = aquiferTemp: GWE sets SUMMA's aquifer temperature
+  logical                :: gwe_feedback     ! gwTemp = aquiferTemp: GWE sets SUMMA's aquifer temperature
   logical                :: atemp_known      ! atemp_hru holds a GWE temperature, from a restart or a step
   double precision, allocatable :: hru_x(:), hru_y(:), hru_z(:)  ! HRU centroid lon/lat and surface elevation
   double precision, allocatable :: soil_thk(:)   ! per-HRU SUMMA soil-column thickness (m), read from SUMMA
@@ -226,15 +226,15 @@ contains
                       restart_read=trim(head_read), restart_write=trim(head_write))
     if (err /= 0) then; write(*,'(a)') 'summa_modflow6: '//trim(message); error stop 1; end if
 
-    ! -- deepTherml = aquiferTemp takes the aquifer temperature from GWE, so there must be one --
-    gwe_feedback = model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState
+    ! -- gwTemp = aquiferTemp takes the aquifer temperature from GWE, so there must be one --
+    gwe_feedback = model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState
     if (gwe_feedback .and. .not. coupler%have_gwe) then
-      write(*,'(a)') 'summa_modflow6: deepTherml = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
+      write(*,'(a)') 'summa_modflow6: gwTemp = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
         trim(config_file)
       error stop 1
     end if
     if (coupler%have_gwe .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6: NOTE - GWE receives '// &
-      'the recharge temperature, but deepTherml = none so SUMMA keeps the soil-base temperature for groundwater'
+      'the recharge temperature, but gwTemp = soilBase so SUMMA keeps the soil-base temperature for groundwater'
 
     ! -- a coupled restart is both halves: the aquifer heads and SUMMA's own state --
     if (coupler%writes_restart) istat = summa%write_restart_at_end()

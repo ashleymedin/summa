@@ -600,7 +600,7 @@ subroutine run_oneGRU(&
           tempBot = max(mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock), Tfreeze) ! deepest soil layer that carries water
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarSurfaceRunoff)%dat(1)*tempTop
           ! the deep thermal state sets the temperature of the groundwater reaching the channel
-          select case(model_decisions(iLookDECISIONS%deepTherml)%iDecision)
+          select case(model_decisions(iLookDECISIONS%gwTemp)%iDecision)
             case(aquiferTempState)
               tempGW = max(prog(iLookPROG%scalarAquiferTemp)%dat(1), Tfreeze) ! lags and damps the soil column
             case(airTempGW)

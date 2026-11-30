@@ -66,8 +66,9 @@ There are 44 model decisions. Defaults (used for `notPopulatedYet` where accepte
 | 42 | [surfRun_SE](#surfrun_se) | **homegrown_SE**, FUSEPRMS, FUSEAVIC, FUSETOPM, zero_SE | saturation-excess surface runoff |
 | 43 | [read_force](#read_force) | **readPerStep**, readFullSeries | how forcing data are read |
 | 44 | [write_buff](#write_buff) | **writePerStep**, writeFullSeries | how model output is buffered before writing |
-| 45 | [deepTherml](#deeptherml) | **none**, aquiferTemp, airTempGW, bedrockLyrs | deep thermal state below the hydrologically active soil column |
+| 45 | [deepTherml](#deeptherml) | **none**, bedrockLyrs | deep thermal state below the hydrologically active soil column |
 | 46 | [hyporhTdyn](#hyporhtdyn) | **none**, proxy | hyporheic exchange in a stream domain |
+| 47 | [gwTemp](#gwtemp) | **soilBase**, aquiferTemp, airTemp | temperature of the groundwater reaching the channel |
 
 ---
 
@@ -321,7 +322,7 @@ base stays zero flux, since the impermeable ice at the base of a glacier column 
 drain the melt the flux would produce.
 
 Under MODFLOW coupling ([`groundwatr`](#groundwatr) `modflow` or `modLatflow`) with
-[`deepTherml`](#deeptherml) `aquiferTemp`, `presTemp` conducts to the GWE aquifer temperature,
+[`gwTemp`](#gwtemp) `aquiferTemp`, `presTemp` conducts to the GWE aquifer temperature,
 `scalarAquiferTemp`, instead of `lowerBoundTemp`. The conduction path runs from the middle of
 the bottom layer to the water table, so it lengthens by the depth of the water table below the
 column base (the negative of `lowerBoundHead`). The flux is written as
@@ -567,62 +568,14 @@ Renamed from `writeOutput` in earlier versions.
 <a id="deeptherml"></a>
 ## 45. deepTherml — deep thermal state below the soil column
 
-The temperature of the water that groundwater hands to the channel. The choices are whichever
-mechanisms exist in the code, not a fixed set decided up front.
+What lies below the hydrologically active soil column. It sets the thermal memory and the frozen
+ground of the column; the temperature of the groundwater the column hands to the channel is
+[`gwTemp`](#gwtemp), a separate choice, so bedrock layers can carry permafrost whatever that is.
 
 | Option | Description |
 |---|---|
-| none | the base of the hydrologically active soil column itself, floored at freezing (default; also selected by `notPopulatedYet`) |
-| aquiferTemp | a well-mixed temperature carried by the big-bucket aquifer store |
-| airTempGW | groundwater temperature scaled from the air temperature, after Wade et al. (2024) |
+| none | the column ends at the base of the hydrologically active soil (default; also selected by `notPopulatedYet`) |
 | bedrockLyrs | the deepest soil layers carry heat alone, extending the column into bedrock |
-
-`none` is what SUMMA did before this decision existed, so an existing configuration keeps its
-behaviour on upgrade. The only change is that the temperature is floored at freezing: the water
-leaving the column is liquid even where the layer it left is frozen.
-
-`aquiferTemp` gives the big-bucket aquifer its own temperature, `scalarAquiferTemp` (a new,
-optional restart variable). Recharge arrives at the temperature of the base of the soil column
-and mixes into the store, while baseflow and transpiration leave at the store's own temperature
-and so do not change it:
-
-```latex
-S \frac{dT}{dt} = R\,(T_{rech} - T)
-```
-
-so the store relaxes towards the recharge temperature with a time constant of storage over
-recharge, which for a real aquifer is months to years. That damping is the point. How much you
-get depends on how much water the store holds: with `aquiferScaleFactor` and
-`aquiferBaseflowRate` set so the bucket is nearly empty, the aquifer temperature simply tracks
-the base of the soil column. It requires [`groundwatr`](#groundwatr) `= bigBuckt`, since there
-is no store to carry a temperature otherwise, and is rejected at start-up with `qTopmodl` or
-`noXplict`.
-
-`airTempGW` is the cheap alternative of Wade et al. (2024, *Environmental Modelling and
-Software* 171:105866, eq. 9). The groundwater temperature is bounded below by deep groundwater,
-approximated by the mean annual air temperature, and above by the ground surface, approximated
-by a smoothed daily air temperature, and one coefficient picks the effective sourcing depth:
-
-```latex
-T_{GW} = C_{ATGW}\,(AT_D - AT) + AT
-```
-
-`C_ATGW` (0-1) is a **basin** parameter, in `basinParamInfo.txt`, since Wade et al. tune it per
-stream order; `AT_D` is the air temperature averaged over `gwTempWindow` days (2-14 in Wade et
-al.) and `AT` its annual mean. `C_ATGW = 0` is deep, temporally invariant groundwater and
-`C_ATGW = 1` is shallow groundwater that follows the ground surface; the 0.5 default is a
-neutral starting point for a calibration, not a recommendation. Both means are kept as running
-means of the forcing, so no extra input is needed, but the annual mean starts at the first air
-temperature the run sees and needs a year of spin-up before it means what its name says. They
-are written to the restart file (`scalarAirTempWindow`, `scalarAirTempAnnual`), so a spun-up run
-carries them forward.
-
-In permafrost `airTempGW` needs care: its lower bound is the mean annual air temperature, which
-is below freezing in the colder interior and northern zones, while real sub-permafrost or talik
-groundwater is at or above 0 C. The result is floored at freezing, so the formula there mostly
-returns 0 C rather than anything physical. That is why it is a per-basin opt-in rather than a
-default: it is useful in parts of Alaska, not all of it. `aquiferTemp` with a geothermal lower
-boundary ([`bcLowrTdyn`](#bclowrtdyn) `presFlux`) is the process-based cold-region path.
 
 `bedrockLyrs` extends the soil column downward into bedrock. The deepest `nBedrock` soil layers
 keep their energy state but carry no hydrology, the way the `noThetaChange` layers at the base
@@ -650,8 +603,10 @@ gulkana, eight active layers over seven bedrock layers, drifts 0.09 K at its bas
 months, against 1.36 K for the same column with every layer hydrologically active and started
 uniform.
 
-`bedrockLyrs` is mutually exclusive with `aquiferTemp` and `airTempGW`: `deepTherml` is a single
-choice, so nothing needs to guard against combining them.
+`bedrockLyrs` composes with every [`gwTemp`](#gwtemp) option. Water leaves the column at the
+base of the active layers, so `soilBase` and the recharge of `aquiferTemp` take the deepest layer
+that carries water, never the bedrock base. It is not allowed with a MODFLOW aquifer, which lies
+where the bedrock layers would.
 
 <a id="hyporhtdyn"></a>
 ## 46. hyporhTdyn — hyporheic exchange in a stream domain
@@ -686,5 +641,65 @@ the exchange out of the energy balance until it has some.
 The mechanism is not blocked by permafrost, since streams usually keep an unfrozen talik even
 under continuous permafrost, but it has not been validated there. `hypFrac` and `hypLag` are an
 empirical fit rather than derived SUMMA physics, which is why this is opt-in and separate from
-[`deepTherml`](#deeptherml): the two compose, and either can be used without the other.
+[`gwTemp`](#gwtemp): the two compose, and either can be used without the other.
 
+<a id="gwtemp"></a>
+## 47. gwTemp — temperature of the groundwater reaching the channel
+
+| Option | Description |
+|---|---|
+| soilBase | the deepest soil layer that carries water, floored at freezing (default; also selected by `notPopulatedYet`) |
+| aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature |
+| airTemp | groundwater temperature scaled from the air temperature, after Wade et al. (2024) |
+
+`soilBase` is the deepest soil layer that carries water, floored at freezing: the water leaving the
+column is liquid even where the layer it left is frozen. With `bedrockLyrs` that is the base of the
+active layers, not of the bedrock.
+
+`aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
+variable). Recharge arrives at the temperature of the deepest soil layer that carries water and
+mixes into the store, while baseflow and transpiration leave at the store's own temperature
+and so do not change it:
+
+```latex
+S \frac{dT}{dt} = R\,(T_{rech} - T)
+```
+
+so the store relaxes towards the recharge temperature with a time constant of storage over
+recharge, which for a real aquifer is months to years. That damping is the point. How much you
+get depends on how much water the store holds: with `aquiferScaleFactor` and
+`aquiferBaseflowRate` set so the bucket is nearly empty, the aquifer temperature simply tracks
+the drainage. `gwMixDepth` (m, **local**, default 0 for the whole store) limits the mixing to the
+top of the aquifer, the water that moves; the store's time constant is then that depth over the
+recharge.
+
+It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integrates the store, or
+`modflow` and `modLatflow`, where MODFLOW 6 GWE carries the aquifer temperature instead and hands
+it back as `scalarAquiferTemp`; GWE takes its recharge at the temperature of the base of the soil
+column. It is rejected at start-up with `qTopmodl` or `noXplict`.
+
+`airTemp` is the cheap alternative of Wade et al. (2024, *Environmental Modelling and
+Software* 171:105866, eq. 9). The groundwater temperature is bounded below by deep groundwater,
+approximated by the mean annual air temperature, and above by the ground surface, approximated
+by a smoothed daily air temperature, and one coefficient picks the effective sourcing depth:
+
+```latex
+T_{GW} = C_{ATGW}\,(AT_D - AT) + AT
+```
+
+`C_ATGW` (0-1) is a **basin** parameter, in `basinParamInfo.txt`, since Wade et al. tune it per
+stream order; `AT_D` is the air temperature averaged over `gwTempWindow` days (2-14 in Wade et
+al.) and `AT` its annual mean. `C_ATGW = 0` is deep, temporally invariant groundwater and
+`C_ATGW = 1` is shallow groundwater that follows the ground surface; the 0.5 default is a
+neutral starting point for a calibration, not a recommendation. Both means are kept as running
+means of the forcing, so no extra input is needed, but the annual mean starts at the first air
+temperature the run sees and needs a year of spin-up before it means what its name says. They
+are written to the restart file (`scalarAirTempWindow`, `scalarAirTempAnnual`), so a spun-up run
+carries them forward.
+
+In permafrost `airTemp` needs care: its lower bound is the mean annual air temperature, which
+is below freezing in the colder interior and northern zones, while real sub-permafrost or talik
+groundwater is at or above 0 C. The result is floored at freezing, so the formula there mostly
+returns 0 C rather than anything physical. That is why it is a per-basin opt-in rather than a
+default: it is useful in parts of Alaska, not all of it. It is not allowed with a MODFLOW aquifer,
+which carries its own temperature.

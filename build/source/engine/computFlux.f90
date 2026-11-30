@@ -508,7 +508,7 @@ contains
   real(rkind)  :: netWater    ! net water source of the layer (s-1)
   associate(&
    ixSoilOnlyHyd        => indx_data%var(iLookINDEX%ixSoilOnlyHyd)%dat,       & ! intent(in):    [i4b(:)] index in the state subset for hydrology state variables in the soil
-   ix_deepTherml        => model_decisions(iLookDECISIONS%deepTherml)%iDecision, & ! intent(in): [i4b] deep thermal state below the soil column
+   ix_gwTemp            => model_decisions(iLookDECISIONS%gwTemp)%iDecision,     & ! intent(in): [i4b] temperature of the groundwater reaching the channel
    ixVegHyd             => indx_data%var(iLookINDEX%ixVegHyd)%dat(1),         & ! intent(in):    [i4b] index of canopy hydrology state variable (mass)
    scalarSoilControl    => diag_data%var(iLookDIAG%scalarSoilControl)%dat(1), & ! intent(in):    [dp] soil control on infiltration for derivative
    scalarThroughfallRainDeriv  => deriv_data%var(iLookDERIV%scalarThroughfallRainDeriv)%dat(1),   & ! intent(in): [dp] derivative in throughfall w.r.t. canopy liquid water (s-1)
@@ -563,7 +563,7 @@ contains
          tBelow = mLayerTempTrial(nSnow+nLake+kLayer+1); dTBelow = 1._rkind
        else if(nGlce>0)then
          tBelow = Tfreeze
-       else if(ix_deepTherml==aquiferTempState)then
+       else if(ix_gwTemp==aquiferTempState)then
          tBelow = max(scalarAquiferTemp, Tfreeze)
        end if
        if(kLayer==1) iLayerAdvectiveFlux(nSnow+nLake) = iden_water*Cp_water*(qDown*(tAbove - Tfreeze) + (iLayerLiqFluxSoil(0) - qDown)*(T - Tfreeze))

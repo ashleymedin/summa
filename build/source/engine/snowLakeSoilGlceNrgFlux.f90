@@ -184,7 +184,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
     ix_bcLowrTdyn           => model_decisions(iLookDECISIONS%bcLowrTdyn)%iDecision, & ! intent(in):  method used to calculate the lower boundary condition for thermodynamics
     ix_hyporhTdyn           => model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision, & ! intent(in):  treatment of hyporheic exchange in a stream domain
     ix_groundwatr           => model_decisions(iLookDECISIONS%groundwatr)%iDecision, & ! intent(in):  groundwater parameterization
-    ix_deepTherml           => model_decisions(iLookDECISIONS%deepTherml)%iDecision, & ! intent(in):  deep thermal state below the soil column
+    ix_gwTemp               => model_decisions(iLookDECISIONS%gwTemp)%iDecision    , & ! intent(in):  temperature of the groundwater reaching the channel
     ! input: coordinate variables
     nSnow                   => indx_data%var(iLookINDEX%nSnow)%dat(1),               & ! intent(in):  number of snow layers
     nLake                   => indx_data%var(iLookINDEX%nLake)%dat(1),               & ! intent(in):  number of lake layers
@@ -240,7 +240,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
     end if
 
     ! a prescribed temperature under MODFLOW GWE is the aquifer's, reached at the water table when it lies below the column
-    aquiferBase = ix_bcLowrTdyn==prescribedTemp .and. ix_deepTherml==aquiferTempState .and. &
+    aquiferBase = ix_bcLowrTdyn==prescribedTemp .and. ix_gwTemp==aquiferTempState .and. &
                   (ix_groundwatr==modflowCpl .or. ix_groundwatr==modLatflow)
     baseTemp = lowerBoundTemp
     baseDz   = mLayerDepth(nLayers)*0.5_rkind
