@@ -596,7 +596,7 @@ contains
     real, allocatable                          :: rtemp_hru(:)     ! per-HRU drainage temperature (K), SUMMA -> GWE
     real, allocatable                          :: atemp_hru(:)     ! per-HRU aquifer temperature (K, <= 0 unknown), GWE -> SUMMA
     real, allocatable                          :: bnrg_hru(:)      ! per-HRU conduction out the soil base (W m-2), SUMMA -> GWE
-    logical(lgt)                               :: gwe_feedback  ! deepTherml = aquiferTemp: GWE sets SUMMA's aquifer temperature
+    logical(lgt)                               :: gwe_feedback  ! gwTemp = aquiferTemp: GWE sets SUMMA's aquifer temperature
     logical(lgt)                               :: atemp_known   ! atemp_hru holds a GWE temperature
     integer(i4b)                               :: errFinal      ! error code of the MODFLOW 6 shutdown
 #endif
@@ -740,7 +740,7 @@ contains
     type(mf6_coupler_type), intent(inout) :: coupler
     real, allocatable,      intent(out)   :: drain_hru(:), head_hru(:), stor_hru(:), bflow_hru(:)
     real, allocatable,      intent(out)   :: gwet_lim_hru(:), infil_lim_hru(:), atemp_hru(:)
-    logical(lgt),           intent(out)   :: gwe_feedback   ! deepTherml = aquiferTemp: GWE sets the aquifer temperature
+    logical(lgt),           intent(out)   :: gwe_feedback   ! gwTemp = aquiferTemp: GWE sets the aquifer temperature
     integer(i4b),           intent(out)   :: err
     character(*),           intent(out)   :: message
     ! locals
@@ -811,10 +811,10 @@ contains
     endif
     if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
 
-    ! deepTherml = aquiferTemp takes the aquifer temperature from GWE, so there must be one
-    gwe_feedback = model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState
+    ! gwTemp = aquiferTemp takes the aquifer temperature from GWE, so there must be one
+    gwe_feedback = model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState
     if(gwe_feedback .and. .not. coupler%have_gwe)then
-      message=trim(message)//'deepTherml = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
+      message=trim(message)//'gwTemp = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
                              trim(summa_struct%config%modflow_config)
       err=20; return
     endif

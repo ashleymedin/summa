@@ -38,6 +38,7 @@ implicit none
 private
 public::lakeImposeLiquid
 public::wetlandFullArea
+public::reachOpenFraction
 public::wetlandInfill
 public::terminusElev
 public::wetlandUpdateArea
@@ -124,6 +125,36 @@ function wetlandFullArea(ixHRU,maxArea,useMask,gridInfo,gridData) result(fullAre
   end do
   if(nBasin > 0) fullArea = min(maxArea, freeArea)
 end function wetlandFullArea
+
+! ************************************************************************************************
+! public function reachOpenFraction: part of a reach the glacier has left (-)
+! ************************************************************************************************
+! The reach runs up its reachDist cells from its outlet to the lowest of them that holds ice; the fraction is that
+! distance over the distance of its highest cell, 1 with no ice on it, and realMissing when the GRU has no reach cells
+function reachOpenFraction(gridInfo,gridData) result(frac)
+  USE globalData,only:realMissing                    ! missing real number
+  implicit none
+  type(grid_info),intent(in)       :: gridInfo(:) ! size and spacing of each grid of the GRU
+  type(grid_double),intent(in)     :: gridData    ! grids of the GRU
+  real(rkind)                      :: frac        ! fraction of the reach free of ice (-)
+  integer(i4b)                     :: iGrid       ! grid index
+  real(rkind)                      :: distTop     ! distance of the highest reach cell from the outlet (m)
+  real(rkind)                      :: distIce     ! distance of the lowest reach cell with ice (m)
+  frac = realMissing
+  if(.not.allocated(gridData%grid)) return
+  distTop = 0._rkind; distIce = huge(1._rkind)
+  do iGrid=1,size(gridInfo)
+    associate(nx => gridInfo(iGrid)%nx, ny => gridInfo(iGrid)%ny, var => gridData%grid(iGrid)%var)
+      associate(dist     => var(iLookGRID%reachDist)%dat2(1:nx,1:ny), &
+                iceThick => var(iLookGRID%surface_elev)%dat2(1:nx,1:ny) - var(iLookGRID%debris_thick)%dat2(1:nx,1:ny) - var(iLookGRID%bed_elev)%dat2(1:nx,1:ny))
+        if(.not.any(dist > 0._rkind)) cycle
+        distTop = max(distTop, maxval(dist, mask=dist > 0._rkind))
+        if(any(dist > 0._rkind .and. iceThick > thick4area)) distIce = min(distIce, minval(dist, mask=dist > 0._rkind .and. iceThick > thick4area))
+      end associate
+    end associate
+  end do
+  if(distTop > 0._rkind) frac = min(distIce, distTop)/distTop
+end function reachOpenFraction
 
 ! ************************************************************************************************
 ! public function terminusElev: surface elevation of the lowest ice of a GRU's largest glacier, where its meltwater leaves the ice (m)
