@@ -349,6 +349,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Stream column gains the heat friction dissipates down the reach, new flux scalarStreamFrictionHeat, commit 5e9f4ef6 Oct 1, 2026
      simulation.stream_temp = false skips the stream columns, routing only their precipitation; calibration sets it off without a T_reach target unless the config says, commits 145cb32a, b7dcda37 Nov 4, 2026
      White ice: snow that sinks a lake or stream cover floods into slush above the black ice, frozen at lakeWhiteIceDensity (output scalarLakeWhiteIceThick), commits cdcd1d9b and 5e428c6f Nov 23, 2026
+     White ice flooded before a failed substep stays out of the snow balance once the layers change, commit 38c1bbbe Dec 1, 2026
      Snow on a wetland or stream falls at least at lakeSnowDensity, packed by the wind over open ice, commit 3bc8b2d1 Nov 23, 2026
      Reach water gives its heat above freezing to the base of the ice or snow over it, h = 1622 U^0.8/D^0.2 (Ashton 1986), commits c1fd4411, 68728d52 Dec 1, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
@@ -406,6 +407,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Share of the sediment that settles from the overflow rate (wetlandSettleVel), commit a7554df2 Nov 12, 2026
      Open-water roughness from wind, fetch and depth with its own heat roughness (lakeFetch, Subin et al. 2012), commits 3d315a05 and f339ac5f Nov 12, 2026
      Wetlands in series: a head wetland takes the glacier runoff and drains to the next open wetland (wetlandFeedsNext, wetlandUseMask), commits 217dfa93, fb5b1009 and c9486b2c Nov 13, 2026
+     Wetlands in series of any length: each open one with wetlandFeedsNext drains to the next, commit deafd88b Dec 1, 2026
      Reach friction heat from the fall between the glacier front (lowest ice of the largest connected body) and the reach outlet (reachOutletElev), commits c9d6214f and dc31d832 Nov 13, 2026
      A wetland takes its HRU's precipitation rather than the elevation gradient to its own elevation, commit 0c154554 Nov 20, 2026
      Cold air pools over a wetland while its HRU's upland holds snow (wetlandPoolCooling, K), commit 10f7cc3a Nov 24, 2026

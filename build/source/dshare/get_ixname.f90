@@ -1186,8 +1186,6 @@ contains
   case('hypTempPast'                   ); get_ixBvar = iLookBVAR%hypTempPast                     ! reach outlet temperature in past time steps (K)
   case('averageRoutedRunoffTemp'       ); get_ixBvar = iLookBVAR%averageRoutedRunoffTemp         ! temperature of the routed runoff (K)
   case('basin__GlacierMassChange'      ); get_ixBvar = iLookBVAR%basin__GlacierMassChange        ! glacier mass change per unit glacier area (kg m-2 s-1)
-  case('wetlandChainFlow'              ); get_ixBvar = iLookBVAR%wetlandChainFlow                ! outflow the head wetland hands to the next one (m3 s-1)
-  case('wetlandChainTemp'              ); get_ixBvar = iLookBVAR%wetlandChainTemp                ! temperature of that outflow (K)
   case('basin__TerminusElev'           ); get_ixBvar = iLookBVAR%basin__TerminusElev             ! surface elevation of the lowest glacier ice (m)
   ! get to here if cannot find the variable
   case default
