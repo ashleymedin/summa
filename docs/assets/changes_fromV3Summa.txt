@@ -289,6 +289,7 @@ AFTER tag of v4.0.0-exp-Sundials
       10) A step MODFLOW does not converge in ends the run if its heads run more than diverged_head (default 100 m) above the cell top; unconverged steps are counted, commit 1c5aa553 Nov 30, 2026
       11) Under modLatflow, land-surface seepage (surface_discharge) enters the top soil layer as lateral inflow, as GSFLOW's soil zone, not surface runoff, commit ea7f0a34 Nov 30, 2026
       12) Under modflow too, seepage enters the top soil layer; no lateral conductivity, so a full column exfiltrates the surplus, commit 93e9a778 Dec 1, 2026
+      13) If libmf6 exits the run on an input or run error, the coupler prints its error report from mfsim.stdout, commit eeb1e636 Dec 1, 2026
      Also added bbLatflow groundwatr option: big bucket plus lateral flow from upland soil at each layer's temperature, commits bf439af4 Oct 17 and 0618f5ac Oct 20, 2026
  64) Domain-parallel MPI: GRUs distributed across ranks, PR #631 -DUSE_MPI=ON 
      Builds a second executable (summa[_sundials]_mpi.exe); each rank reads/writes only its own GRUs.
