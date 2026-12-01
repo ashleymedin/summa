@@ -186,6 +186,7 @@ subroutine coupled_em(&
   USE snowLakeGlceDepth_module,only:snowIceDepth                ! compute snow/ice depth
   USE wetlandArea_module,only:lakeImposeLiquid                  ! set the liquid depth of the water layers of a stream or wetland
   USE wetlandArea_module,only:wetMinLiquid                      ! water depth a wetland keeps, liquid or ice (m)
+  USE wetlandArea_module,only:wetlandSill                       ! mean depth of a wetland's water at its outlet (m)
   USE lakeIceCover_module,only:lakeIceCover                     ! grow or break up the ice cover of the lake layers
   USE snow_utils_module,only:isWhiteIce                         ! a lake ice cover layer with air in it is white ice
   USE convertEnthalpyTemp_module,only:T2enthTemp_veg            ! convert temperature to enthalpy for vegetation
@@ -418,10 +419,7 @@ subroutine coupled_em(&
       else
         associate(kStore => mpar_data%var(iLookPARAM%wetlandStorageK)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1), &
                   outflow => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1))
-          ! the outlet depth is that of the full area, so it is deeper over a wetland that has shrunk
-          wetSill = mpar_data%var(iLookPARAM%wetlandMinDepth)%dat(1)
-          if(mpar_data%var(iLookPARAM%wetlandMaxArea)%dat(1) > 0._rkind) wetSill = diag_data%var(iLookDIAG%scalarWetlandFullDepth)%dat(1) &
-                                                                                *diag_data%var(iLookDIAG%scalarWetlandFullArea)%dat(1)/DOMarea
+          wetSill   = wetlandSill(mpar_data,prog_data,diag_data)
           wetDepth  = sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracLiq(nSnow+nLakeFrz+1:nSnow+nLake))
           wetInflow = max(flux_data%var(iLookFLUX%scalarStreamLatInflow)%dat(1), 0._rkind)/DOMarea
           if(wetDepth + wetInflow*data_step <= wetSill)then

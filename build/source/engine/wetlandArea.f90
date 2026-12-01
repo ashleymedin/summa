@@ -42,6 +42,7 @@ public::reachOpenFraction
 public::wetlandInfill
 public::terminusElev
 public::wetlandUpdateArea
+public::wetlandSill
 real(rkind),parameter,public :: wetMinLiquid=0.01_rkind ! water depth a wetland keeps, liquid or ice (m)
 real(rkind),parameter        :: minAreaFrac=0.01_rkind  ! smallest area of an open wetland, as a fraction of wetlandMaxArea (-)
 real(rkind),parameter        :: areaTol=0.01_rkind      ! relative change of area that resizes the wetland (-)
@@ -208,6 +209,22 @@ function terminusElev(gridInfo,gridData) result(elev)
     end associate
   end do
 end function terminusElev
+
+! ************************************************************************************************
+! public function wetlandSill: mean depth of a wetland's water at its outlet (m)
+! ************************************************************************************************
+! The outlet depth is that of the full area, so it is deeper over a wetland that has shrunk
+function wetlandSill(mpar_data,prog_data,diag_data) result(sill)
+  implicit none
+  type(var_dlength),intent(in)     :: mpar_data  ! model parameters
+  type(var_dlength),intent(in)     :: prog_data  ! prognostic variables
+  type(var_dlength),intent(in)     :: diag_data  ! diagnostic variables
+  real(rkind)                      :: sill       ! mean depth at the outlet (m)
+  sill = mpar_data%var(iLookPARAM%wetlandMinDepth)%dat(1)
+  if(mpar_data%var(iLookPARAM%wetlandMaxArea)%dat(1) > 0._rkind .and. prog_data%var(iLookPROG%DOMarea)%dat(1) > 0._rkind) &
+    sill = diag_data%var(iLookDIAG%scalarWetlandFullDepth)%dat(1)*diag_data%var(iLookDIAG%scalarWetlandFullArea)%dat(1) &
+           /prog_data%var(iLookPROG%DOMarea)%dat(1)
+end function wetlandSill
 
 ! ************************************************************************************************
 ! public subroutine wetlandInfill: full area and depth of a wetland whose basin holds sediment
