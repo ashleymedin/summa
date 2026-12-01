@@ -120,6 +120,9 @@ subroutine snowLakeSoilGlceNrgFlux(&
   integer(i4b)                        :: ixBot                      ! bottom layer in subroutine call
   real(rkind)                         :: qFlux                      ! liquid flux at layer interfaces (m s-1)
   real(rkind)                         :: dz                         ! height difference (m)
+  integer(i4b)                        :: iceBase                    ! the interface between the ice or snow over a reach and the water beneath it
+  real(rkind)                         :: hIceWater                  ! turbulent heat transfer coefficient from the flowing water to the ice or snow base (W m-2 K-1)
+  real(rkind),parameter               :: C_wi=1622._rkind           ! Ashton (1986) water-ice coefficient (W s0.8 m-2.6 K-1)
   logical(lgt)                        :: zeroFlux_noThetaBdry       ! flag to denote if zero flux at noThetaChange boundary
   logical(lgt)                        :: aquiferBase                ! prescribed lower temperature is the coupled aquifer's
   real(rkind)                         :: baseTemp                   ! temperature the lower boundary conducts to (K)
@@ -171,6 +174,8 @@ subroutine snowLakeSoilGlceNrgFlux(&
     scalarStreamLatInflowTemp  => flux_data%var(iLookFLUX%scalarStreamLatInflowTemp)%dat(1),&! intent(in):    temperature of the lateral inflow (K)
     scalarStreamSfcInflow      => flux_data%var(iLookFLUX%scalarStreamSfcInflow)%dat(1),   & ! intent(in):    rain plus melt entering the open water column (m s-1)
     scalarStreamSfcInflowTemp  => diag_data%var(iLookDIAG%scalarStreamSfcInflowTemp)%dat(1),&! intent(in):    temperature of the rain plus melt (K)
+    scalarStreamDepth          => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1),        & ! intent(in):    mean depth of the reach water (m)
+    scalarStreamVelocity       => diag_data%var(iLookDIAG%scalarStreamVelocity)%dat(1),     & ! intent(in):    reach mean velocity (m s-1)
     scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic return flow (K)
     scalarStreamFrictionHeat   => flux_data%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1),& ! intent(in):    heat the reach flow dissipates falling through the reach (W m-2)
     hypFrac                    => mpar_data%var(iLookPARAM%hypFrac)%dat(1),                & ! intent(in):    fraction of the reach flow returned as hyporheic flow (-)
@@ -256,6 +261,12 @@ subroutine snowLakeSoilGlceNrgFlux(&
     if(nGlce>0)then ! check if liquid flux at the top of glacier ice (m s-1) for melting ice
       if (scalarGlceMelt < 0._rkind) zeroFlux_noThetaBdry = .true.
     end if
+    ! under ice or snow the flowing water gives its heat above freezing to the base, which melts, h = C_wi*U^0.8/D^0.2 (Ashton, 1986)
+    iceBase = integerMissing; hIceWater = 0._rkind
+    if(domType==stream .and. nSnow+nLakeFrz>0 .and. nLakeFrz<nLake .and. scalarStreamDepth>0._rkind .and. scalarStreamVelocity>0._rkind)then
+      iceBase   = nSnow + nLakeFrz
+      hIceWater = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind
+    end if
     do iLayer=ixTop,ixBot
       if(iLayer==nLayers-noThetaChange .and. zeroFlux_noThetaBdry)then
         iLayerConductiveFlux(iLayer) = 0._rkind ! all melt energy absorbed in top layers of glacier ice, note the flux is from the end of the previous time step
@@ -280,6 +291,8 @@ subroutine snowLakeSoilGlceNrgFlux(&
       else ! domain boundary fluxes -- positive downwards
         iLayerConductiveFlux(iLayer)  = -iLayerThermalC(iLayer)*(mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer)) / &
                                         (mLayerHeight(iLayer+1) - mLayerHeight(iLayer))
+        if(iLayer==iceBase .and. mLayerTempTrial(iLayer+1)>Tfreeze) &
+          iLayerConductiveFlux(iLayer) = iLayerConductiveFlux(iLayer) - hIceWater*(mLayerTempTrial(iLayer+1) - Tfreeze)
       end if ! the type of layer
     end do  ! end looping through layers
     if(ixBot==nLayers) scalarLowerBoundNrgFlux = iLayerConductiveFlux(nLayers)
@@ -395,6 +408,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
         dFlux_dWatBelow(iLayer)  = -dThermalC_dWatBelow(iLayer) * ( mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer) )/dz
         dFlux_dTempAbove(iLayer) = -dThermalC_dTempAbove(iLayer) * ( mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer) )/dz + iLayerThermalC(iLayer)/dz
         dFlux_dTempBelow(iLayer) = -dThermalC_dTempBelow(iLayer) * ( mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer) )/dz - iLayerThermalC(iLayer)/dz
+        if(iLayer==iceBase .and. mLayerTempTrial(iLayer+1)>Tfreeze) dFlux_dTempBelow(iLayer) = dFlux_dTempBelow(iLayer) - hIceWater
       end if  ! type of layer (upper, internal, or lower)
     end do  ! end looping through layers
 
