@@ -551,6 +551,8 @@ contains
     integer(i4b), allocatable :: ixStreamDOM(:)   ! per GRU: index of the stream domain within that HRU
     real(rkind),  allocatable :: domArea(:)       ! per GRU: planform area of the stream domain (m2)
     real(rkind),  allocatable :: widthMultip(:)   ! per GRU: multiplier on the width of the reach of its stream domain (-)
+    real(rkind),  allocatable :: widthExp(:)      ! per GRU: exponent of discharge its reach's wetted width follows (-)
+    real(rkind),  allocatable :: refRunoff(:)     ! per GRU: runoff per upstream area at which its reach fills its width (m s-1)
     integer(i4b)              :: nStream          ! number of stream HRUs
     integer(i4b)              :: iGRU             ! GRU index
     character(len=256)        :: cmessage
@@ -559,13 +561,16 @@ contains
     message = 'summa_initStreamNetwork/'
 
     allocate(streamSegId(summa1_struc%nGRU_local), ixStreamHRU(summa1_struc%nGRU_local), &
-             ixStreamDOM(summa1_struc%nGRU_local), domArea(summa1_struc%nGRU_local), widthMultip(summa1_struc%nGRU_local))
+             ixStreamDOM(summa1_struc%nGRU_local), domArea(summa1_struc%nGRU_local), widthMultip(summa1_struc%nGRU_local), &
+             widthExp(summa1_struc%nGRU_local), refRunoff(summa1_struc%nGRU_local))
     call stream_domain_map(summa1_struc%nGRU_local, gru_struc, summa1_struc%typeStruct, &
                            streamSegId, ixStreamHRU, ixStreamDOM, nStream)
     domArea(:) = 0._rkind
     do iGRU=1,summa1_struc%nGRU_local
       if(ixStreamHRU(iGRU) > 0) domArea(iGRU) = summa1_struc%progStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookPROG%DOMarea)%dat(1)
       widthMultip(iGRU) = summa1_struc%bparStruct%gru(iGRU)%var(iLookBPAR%streamWidthMultip)
+      widthExp(iGRU)    = summa1_struc%bparStruct%gru(iGRU)%var(iLookBPAR%streamWidthExp)
+      refRunoff(iGRU)   = summa1_struc%bparStruct%gru(iGRU)%var(iLookBPAR%streamRefRunoff)
     end do
     ! a stream domain is solved in the network pass, so without the river network it keeps the
     ! temperature it started at: that is what an unrouted control run of a routed domain wants
@@ -588,11 +593,11 @@ contains
     endif
 #ifdef MIZUROUTE_ACTIVE
     if(summa1_struc%config%use_mizuroute)then
-      call init_stream_network_from_summa(summa1_struc, streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip, err, cmessage)
+      call init_stream_network_from_summa(summa1_struc, streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip, widthExp, refRunoff, err, cmessage)
       if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
     endif
 #endif
-    deallocate(streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip)
+    deallocate(streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip, widthExp, refRunoff)
 
   end subroutine summa_initStreamNetwork
 

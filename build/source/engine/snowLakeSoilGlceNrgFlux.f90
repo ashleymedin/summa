@@ -130,6 +130,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
   real(rkind)                         :: hypFlow                    ! hyporheic return flow (m3 s-1)
   real(rkind)                         :: lakeLiqDepth               ! total liquid depth of the lake layers (m)
   real(rkind)                         :: advScale                   ! rho*Cp/(area*liquid depth): converts m3 s-1 K to J m-3 s-1 of water (J m-6 K-1)
+  real(rkind)                         :: wetArea                    ! area the inflows of a stream or wetland column spread over (m2)
   real(rkind)                         :: srcPerLiq                  ! energy source per unit volumetric liquid water of a layer (J m-3 s-1)
   ! ------------------------------------------------------------------------------------------------------------------------------------------------------
   ! allocate intent(out) data structure components, reused unless the number of layers changed
@@ -176,6 +177,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
     scalarStreamSfcInflowTemp  => diag_data%var(iLookDIAG%scalarStreamSfcInflowTemp)%dat(1),&! intent(in):    temperature of the rain plus melt (K)
     scalarStreamDepth          => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1),        & ! intent(in):    mean depth of the reach water (m)
     scalarStreamVelocity       => diag_data%var(iLookDIAG%scalarStreamVelocity)%dat(1),     & ! intent(in):    reach mean velocity (m s-1)
+    scalarStreamWetFrac        => diag_data%var(iLookDIAG%scalarStreamWetFrac)%dat(1),      & ! intent(in):    wetted width of the reach over its full width (-)
     scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic return flow (K)
     scalarStreamFrictionHeat   => flux_data%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1),& ! intent(in):    heat the reach flow dissipates falling through the reach (W m-2)
     hypFrac                    => mpar_data%var(iLookPARAM%hypFrac)%dat(1),                & ! intent(in):    fraction of the reach flow returned as hyporheic flow (-)
@@ -320,17 +322,20 @@ subroutine snowLakeSoilGlceNrgFlux(&
         hypFlow = 0._rkind
         if(domType==stream .and. ix_hyporhTdyn==hyporheicProxy .and. scalarHypTemp > 0._rkind) hypFlow = hypFrac*(scalarStreamInflow + scalarStreamLatInflow)
         lakeLiqDepth = sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracLiqTrial(nSnow+nLakeFrz+1:nSnow+nLake))
-        if(lakeLiqDepth > verySmall .and. DOMarea > 0._rkind)then
-          advScale = Cp_water*iden_water/(DOMarea*lakeLiqDepth)
+        ! a reach's inflows spread over its wetted width only, the water it has at that flow
+        wetArea = DOMarea
+        if(domType==stream .and. scalarStreamWetFrac > 0._rkind .and. scalarStreamWetFrac < 1._rkind) wetArea = DOMarea*scalarStreamWetFrac
+        if(lakeLiqDepth > verySmall .and. wetArea > 0._rkind)then
+          advScale = Cp_water*iden_water/(wetArea*lakeLiqDepth)
           do iLayer=nSnow+nLakeFrz+1,nSnow+nLake
             if(iLayer<ixTop .or. iLayer>ixBot) cycle ! scalar solution: only the layer being solved
             srcPerLiq = advScale*( scalarStreamInflow   *(scalarStreamInflowTemp    - mLayerTempTrial(iLayer)) &
                                  + scalarStreamLatInflow*(scalarStreamLatInflowTemp - mLayerTempTrial(iLayer)) &
-                                 + scalarStreamSfcInflow*DOMarea*(scalarStreamSfcInflowTemp - mLayerTempTrial(iLayer)) &
+                                 + scalarStreamSfcInflow*wetArea*(scalarStreamSfcInflowTemp - mLayerTempTrial(iLayer)) &
                                  + hypFlow*(scalarHypTemp - mLayerTempTrial(iLayer)) ) &
                       + scalarStreamFrictionHeat/lakeLiqDepth
             mLayerLakeAdvNrgFlux(iLayer-nSnow)   = mLayerVolFracLiqTrial(iLayer)*srcPerLiq
-            dLakeAdvNrgFlux_dTemp(iLayer-nSnow)  = -mLayerVolFracLiqTrial(iLayer)*advScale*(scalarStreamInflow + scalarStreamLatInflow + scalarStreamSfcInflow*DOMarea &
+            dLakeAdvNrgFlux_dTemp(iLayer-nSnow)  = -mLayerVolFracLiqTrial(iLayer)*advScale*(scalarStreamInflow + scalarStreamLatInflow + scalarStreamSfcInflow*wetArea &
                                                    + hypFlow)
             ! the source also depends on the liquid water, directly and through the liquid depth it is spread over
             dLakeAdvNrgFlux_dLiq(iLayer-nSnow)   = srcPerLiq

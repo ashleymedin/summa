@@ -707,6 +707,7 @@ contains
   ! stream and lake column
   case('scalarStreamDepth'              ); get_ixDiag = iLookDIAG%scalarStreamDepth                ! liquid depth of the stream water column (m)
   case('scalarStreamVelocity'           ); get_ixDiag = iLookDIAG%scalarStreamVelocity             ! reach mean velocity (m s-1)
+  case('scalarStreamWetFrac'            ); get_ixDiag = iLookDIAG%scalarStreamWetFrac              ! wetted width of the reach over its full width (-)
   case('scalarStreamTemp'               ); get_ixDiag = iLookDIAG%scalarStreamTemp                 ! reach outlet temperature (K)
   ! frozen ground
   case('scalarFrostTableDepth'          ); get_ixDiag = iLookDIAG%scalarFrostTableDepth            ! depth to the top of the shallowest frozen soil layer (m)
@@ -1133,6 +1134,8 @@ contains
   case('C_ATGW'                   ); get_ixBpar = iLookBPAR%C_ATGW                    ! air temperature to groundwater temperature coefficient (-)
   ! geometry of the reach a stream domain stands for
   case('streamWidthMultip'        ); get_ixBpar = iLookBPAR%streamWidthMultip         ! multiplier on the reach width and the stream domain area (-)
+  case('streamWidthExp'           ); get_ixBpar = iLookBPAR%streamWidthExp            ! exponent of discharge the wetted width follows (-)
+  case('streamRefRunoff'          ); get_ixBpar = iLookBPAR%streamRefRunoff           ! runoff per upstream area at which the reach fills its width (m s-1)
   case('glenAFactor'              ); get_ixBpar = iLookBPAR%glenAFactor               ! multiplier on Glen's rate factor A (-)
   case('mbGradAbove'              ); get_ixBpar = iLookBPAR%mbGradAbove               ! mass balance gradient above the highest glacier domain (mm w.e. m-1 yr-1)
   case('mbGradBelow'              ); get_ixBpar = iLookBPAR%mbGradBelow               ! mass balance gradient below the lowest glacier domain (mm w.e. m-1 yr-1)

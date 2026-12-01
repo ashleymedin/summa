@@ -513,6 +513,17 @@ contains
     parFallback(iLookBPAR%streamWidthMultip)%lower_limit = 0.5_rkind
     parFallback(iLookBPAR%streamWidthMultip)%upper_limit = 2._rkind
   endif
+  ! wetted width of a reach, w = W*min(1, (Q/Q_ref)^b), Q_ref = streamRefRunoff times the reach's upstream area
+  if (parFallback(iLookBPAR%streamWidthExp)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookBPAR%streamWidthExp)%default_val = 0._rkind ! the full width at every flow (-)
+    parFallback(iLookBPAR%streamWidthExp)%lower_limit = 0._rkind
+    parFallback(iLookBPAR%streamWidthExp)%upper_limit = 0.6_rkind
+  endif
+  if (parFallback(iLookBPAR%streamRefRunoff)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookBPAR%streamRefRunoff)%default_val = 3.e-8_rkind ! about 1 m of runoff a year (m s-1)
+    parFallback(iLookBPAR%streamRefRunoff)%lower_limit = 1.e-9_rkind
+    parFallback(iLookBPAR%streamRefRunoff)%upper_limit = 1.e-6_rkind
+  endif
   ! glacier flow, A = glenAFactor*2.4e-24 Pa-3 s-1 (Le Meur and Vincent, 2003; Maussion et al., 2019); default from ITS_LIVE speeds at Wolverine and Gulkana
   if (parFallback(iLookBPAR%glenAFactor)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookBPAR%glenAFactor)%default_val = 0.36_rkind

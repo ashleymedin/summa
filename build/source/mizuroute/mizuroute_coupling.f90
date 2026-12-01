@@ -487,7 +487,7 @@ contains
   ! The SUMMA side supplies, per GRU, the reach id its stream HRU stands for
   ! (0 = the reach the GRU drains to) and where that stream domain lives.
   ! Everything else comes from the mizuRoute topology.
-  subroutine init_stream_network_from_summa(summaStruct, streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip, ierr, message)
+  subroutine init_stream_network_from_summa(summaStruct, streamSegId, ixStreamHRU, ixStreamDOM, domArea, widthMultip, widthExp, refRunoff, ierr, message)
   USE var_lookup, only: ixNTOPO, ixHRU2SEG
   USE public_var, only: realMissing, iulog
   type(summa1_type_dec), intent(inout) :: summaStruct
@@ -496,6 +496,8 @@ contains
   integer(i4b),          intent(in)    :: ixStreamDOM(:)   ! per GRU: index of the stream domain within that HRU
   real(rkind),           intent(in)    :: domArea(:)       ! per GRU: planform area of the stream domain (m2)
   real(rkind),           intent(in)    :: widthMultip(:)   ! per GRU: multiplier on the width of the reach of its stream domain (-)
+  real(rkind),           intent(in)    :: widthExp(:)      ! per GRU: exponent of discharge its reach's wetted width follows (-)
+  real(rkind),           intent(in)    :: refRunoff(:)     ! per GRU: runoff per upstream area at which its reach fills its width (m s-1)
   integer(i4b),          intent(out)   :: ierr
   character(*),          intent(out)   :: message
   integer(i4b)                         :: iGRU, iSeg, iHRU, jSeg, nUps, maxUps
@@ -514,12 +516,13 @@ contains
   allocate(net%segId(net%nSeg), net%rchOrder(net%nSeg), net%nUps(net%nSeg), net%ixUps(max(maxUps,1),net%nSeg), &
            net%ixGRU(net%nSeg), net%ixHRU(net%nSeg), net%ixDOM(net%nSeg), net%length(net%nSeg), net%slope(net%nSeg), &
            net%qUp(net%nSeg), net%qLat(net%nSeg), net%qOut(net%nSeg), net%vol(net%nSeg), net%depth(net%nSeg),     &
-           net%velocity(net%nSeg), net%eLat(net%nSeg), net%tLat(net%nSeg), net%tUp(net%nSeg), net%tOut(net%nSeg),   &
+           net%velocity(net%nSeg), net%wetFrac(net%nSeg), net%widthExp(net%nSeg), net%refFlow(net%nSeg), net%eLat(net%nSeg), net%tLat(net%nSeg), net%tUp(net%nSeg), net%tOut(net%nSeg),   &
            net%manN(net%nSeg), net%manNeff(net%nSeg), net%liqDepth(net%nSeg), net%iceThick(net%nSeg),               &
            net%tOutHist(net%nSeg,summaStruct%n_write), net%velHist(net%nSeg,summaStruct%n_write),                   &
            net%manNHist(net%nSeg,summaStruct%n_write), net%iceHist(net%nSeg,summaStruct%n_write), stat=ierr)
   if(ierr/=0)then; message=trim(message)//'problem allocating the stream network'; return; endif
   net%tOutHist(:,:) = Tfreeze; net%velHist(:,:) = 0._rkind; net%manNHist(:,:) = 0._rkind; net%iceHist(:,:) = 0._rkind
+  net%wetFrac(:) = 1._rkind; net%widthExp(:) = 0._rkind; net%refFlow(:) = 0._rkind
 
   ! topology
   net%ixUps(:,:) = 0
@@ -560,6 +563,8 @@ contains
     net%ixHRU(jSeg) = ixStreamHRU(iGRU)
     net%ixDOM(jSeg) = ixStreamDOM(iGRU)
     core%param(jSeg)%R_WIDTH = core%param(jSeg)%R_WIDTH*widthMultip(iGRU)
+    net%widthExp(jSeg) = widthExp(iGRU)
+    net%refFlow(jSeg)  = refRunoff(iGRU)*core%param(jSeg)%TOTAREA
     ! the column is the reach: its area should be the reach planform area, or the residence time is off by the ratio
     reachArea = core%param(jSeg)%RLENGTH*core%param(jSeg)%R_WIDTH
     if(abs(domArea(iGRU) - reachArea) > 0.1_rkind*reachArea) &
@@ -592,7 +597,8 @@ contains
   integer(i4b),          intent(out)   :: ierr
   character(*),          intent(out)   :: message
   integer(i4b)                         :: iSeg
-  real(rkind)                          :: yNorm, aFlow, reachArea
+  real(rkind)                          :: yNorm, aFlow, reachArea, wetWidth
+  real(rkind), parameter               :: wetFracMin = 0.05_rkind  ! narrowest wetted width, over the full width (-)
   real(rkind), parameter               :: minVol = 1.e-6_rkind
 
   ierr = 0
@@ -604,12 +610,17 @@ contains
     net%qUp(iSeg)  = core%flux(iSeg)%ROUTE(1)%REACH_INFLOW
     net%qLat(iSeg) = core%flux(iSeg)%BASIN_QR(1)
     net%vol(iSeg)  = core%flux(iSeg)%ROUTE(1)%REACH_VOL(1)
-    reachArea = net%length(iSeg)*core%param(iSeg)%R_WIDTH
+    ! the wetted width follows the discharge below the reference flow, w = W*min(1, (Q/Q_ref)^b)
+    net%wetFrac(iSeg) = 1._rkind
+    if(net%widthExp(iSeg) > 0._rkind .and. net%refFlow(iSeg) > 0._rkind) &
+      net%wetFrac(iSeg) = max(min((max(net%qOut(iSeg), 0._rkind)/net%refFlow(iSeg))**net%widthExp(iSeg), 1._rkind), wetFracMin)
+    wetWidth  = core%param(iSeg)%R_WIDTH*net%wetFrac(iSeg)
+    reachArea = net%length(iSeg)*wetWidth
     ! Manning normal depth for the discharge: the depth where the routing method carries no volume, and the
     ! floor for the velocity (a reach whose volume has not caught up with its discharge is not moving at Q L/V)
     yNorm = 0._rkind
     if(net%qOut(iSeg) > 0._rkind) &
-      yNorm = flow_depth(net%qOut(iSeg), core%param(iSeg)%R_WIDTH, core%param(iSeg)%SIDE_SLOPE, &
+      yNorm = flow_depth(net%qOut(iSeg), wetWidth, core%param(iSeg)%SIDE_SLOPE, &
                          core%param(iSeg)%R_SLOPE, core%param(iSeg)%R_MAN_N, &
                          zf=core%param(iSeg)%FLDP_SLOPE, bankDepth=core%param(iSeg)%R_DEPTH)
     if(net%vol(iSeg) > minVol .and. reachArea > 0._rkind)then
@@ -619,7 +630,7 @@ contains
       net%depth(iSeg) = yNorm
     endif
     if(net%qOut(iSeg) > 0._rkind)then
-      aFlow = flow_area(max(net%depth(iSeg),yNorm), core%param(iSeg)%R_WIDTH, core%param(iSeg)%SIDE_SLOPE, &
+      aFlow = flow_area(max(net%depth(iSeg),yNorm), wetWidth, core%param(iSeg)%SIDE_SLOPE, &
                         zf=core%param(iSeg)%FLDP_SLOPE, bankDepth=core%param(iSeg)%R_DEPTH)
       net%velocity(iSeg) = net%qOut(iSeg)/max(aFlow, minVol)
     else

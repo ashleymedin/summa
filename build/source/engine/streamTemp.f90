@@ -188,6 +188,7 @@ subroutine run_streamNetwork(&
         fluxDOM%var(iLookFLUX%scalarStreamOutflow)%dat(1)       = net%qOut(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamDepth)%dat(1)         = net%depth(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamVelocity)%dat(1)      = net%velocity(iSeg)
+        diagDOM%var(iLookDIAG%scalarStreamWetFrac)%dat(1)       = net%wetFrac(iSeg)
         ! the flow leaving the reach has fallen its length, or from the glacier front to the reach outlet when that is given,
         ! and friction turns that drop into heat
         drop = net%slope(iSeg)*net%length(iSeg)
@@ -196,7 +197,7 @@ subroutine run_streamNetwork(&
           if(outletElev > 0._rkind .and. frontElev > outletElev) drop = frontElev - outletElev
         end associate
         fluxDOM%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1)  = iden_water*gravity*net%qOut(iSeg)*drop &
-                                                                  /progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
+                                                                  /(progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)*net%wetFrac(iSeg))
       end associate
       computeVegFluxFlag = (computeVegFlux%gru(iGRU)%hru(iHRU) == yes)
       call run_oneHRU(&

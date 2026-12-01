@@ -251,6 +251,9 @@ MODULE data_types
    real(rkind), allocatable              :: vol(:)                        ! water volume in the reach (m3), realMissing if the routing method has none
    real(rkind), allocatable              :: depth(:)                      ! mean liquid depth of the reach (m)
    real(rkind), allocatable              :: velocity(:)                   ! mean velocity of the reach (m s-1)
+   real(rkind), allocatable              :: wetFrac(:)                    ! wetted width of the reach over its full width (-)
+   real(rkind), allocatable              :: widthExp(:)                   ! exponent of discharge the wetted width follows, 0 for the full width (-)
+   real(rkind), allocatable              :: refFlow(:)                    ! discharge at which the reach fills its width (m3 s-1)
    real(rkind), allocatable              :: manN(:)                       ! Manning roughness of the channel bed, from the routing parameters (s m-1/3)
    real(rkind), allocatable              :: manNeff(:)                    ! Manning roughness the routing uses, raised by the ice cover of the stream column (s m-1/3)
    real(rkind), allocatable              :: liqDepth(:)                   ! liquid depth of the stream column beneath its ice, after the network pass (m)
