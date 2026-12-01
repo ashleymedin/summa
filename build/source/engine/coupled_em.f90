@@ -1033,6 +1033,9 @@ subroutine coupled_em(&
         ! NOTE: resizeData(meta, old, new, ..)
         if(modifiedVegState .or. modifiedLayers)then
 
+          ! the snow flooded into white ice so far goes with the state a failed step returns to
+          floodSnowSave = floodSnowTotal
+
           ! create temporary data structures for prognostic variables
           call resizeData(prog_meta(:),prog_data,prog_temp,copy=.true.,err=err,message=cmessage)
           if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; endif
