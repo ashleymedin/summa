@@ -208,8 +208,9 @@ subroutine run_oneGRU(&
   ! stream temperature
   integer(i4b)                        :: ixStreamHRU                    ! index of the HRU holding the stream domain (0 = none)
   integer(i4b)                        :: ixWetHRU,ixWetDOM              ! HRU and domain of the wetland that takes the glacier runoff (0 = none)
-  integer(i4b)                        :: ixHeadHRU,ixHeadDOM            ! first open wetland that drains to the next one (0 = none)
-  integer(i4b)                        :: ixNextHRU,ixNextDOM            ! open wetland the head drains to (0 = none, the head drains to the channel)
+  integer(i4b)                        :: nChain                         ! number of open wetlands in series
+  integer(i4b), allocatable           :: chainHRU(:),chainDOM(:)        ! HRU and domain of each, in the order the water passes
+  integer(i4b)                        :: iChain                         ! index in the series
   real(rkind)                         :: basinNrgFlux                   ! instantaneous energy flux carried by the runoff handed to the channel (W m-2)
   real(rkind)                         :: routedNrgFlux                  ! routed energy flux carried by the runoff (W m-2)
   real(rkind)                         :: notUsedNrgFlux                 ! instantaneous energy flux returned by the routing (W m-2)
@@ -296,10 +297,9 @@ subroutine run_oneGRU(&
   ixStreamHRU    = 0
   ixWetHRU       = 0
   ixWetDOM       = 0
-  ixHeadHRU      = 0
-  ixHeadDOM      = 0
-  ixNextHRU      = 0
-  ixNextDOM      = 0
+  nChain         = 0
+  allocate(chainHRU(max(1, sum([(count(gruInfo%hruInfo(iHRU)%domInfo(:)%dom_type==wetland), iHRU=1,gruInfo%hruCount)]))))
+  allocate(chainDOM(size(chainHRU)))
   basinNrgFlux   = 0._rkind
 
   ! ----- initialize the column inflows, find the stream and glacier domains, and check if the glacier area is updated ------
@@ -311,9 +311,9 @@ subroutine run_oneGRU(&
     do iDOM = 1, gruInfo%hruInfo(iHRU)%domCount
       associate(typeDOM => gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type, &
                 DOMarea => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1))
-        if(typeDOM==wetland .and. DOMarea>0._rkind)then ! the first open head of a series, and the first open wetland otherwise
+        if(typeDOM==wetland .and. DOMarea>0._rkind)then ! the open wetlands that feed the next, in order, and the first open one that does not
           if(mparHRU%hru(iHRU)%dom(iDOM)%var(iLookPARAM%wetlandFeedsNext)%dat(1) > 0.5_rkind)then
-            if(ixHeadHRU==0)then; ixHeadHRU = iHRU; ixHeadDOM = iDOM; endif
+            nChain = nChain + 1; chainHRU(nChain) = iHRU; chainDOM(nChain) = iDOM
           else if(ixWetHRU==0)then
             ixWetHRU = iHRU; ixWetDOM = iDOM
           endif
@@ -363,25 +363,29 @@ subroutine run_oneGRU(&
   if(bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) < 0.99_rkind*realMissing) &
     bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) = terminusElev(gruInfo%gridInfo, gridData)
 
-  ! ----- a head wetland takes the glacier runoff and drains to the first open wetland that is not one, else to the channel ---
-  if(ixHeadHRU > 0)then
-    ixNextHRU = ixWetHRU; ixNextDOM = ixWetDOM
-    ixWetHRU  = ixHeadHRU; ixWetDOM = ixHeadDOM
+  ! ----- the wetlands in series: those that feed the next, then the first that does not, which drains to the channel ------
+  if(ixWetHRU > 0)then
+    nChain = nChain + 1; chainHRU(nChain) = ixWetHRU; chainDOM(nChain) = ixWetDOM
+  endif
+  if(nChain > 0)then
+    ixWetHRU = chainHRU(1); ixWetDOM = chainDOM(1)
   endif
 
-  ! ----- the next wetland in series takes what the head released last step, at the head's temperature ---------------------
-  if(ixNextHRU > 0)then
-    associate(nextFlux => fluxHRU%hru(ixNextHRU)%dom(ixNextDOM)%var, &
-              chainFlow => bvarData%var(iLookBVAR%wetlandChainFlow)%dat(1), chainTemp => bvarData%var(iLookBVAR%wetlandChainTemp)%dat(1))
+  ! ----- each wetland after the first takes what the one before it released last step, at that one's temperature ---------
+  do iChain=2,nChain
+    associate(nextFlux => fluxHRU%hru(chainHRU(iChain))%dom(chainDOM(iChain))%var, &
+              prev => gruInfo%hruInfo(chainHRU(iChain-1))%domInfo(chainDOM(iChain-1)))
       nextFlux(iLookFLUX%scalarStreamInflow)%dat(1)        = 0._rkind
       nextFlux(iLookFLUX%scalarStreamInflowTemp)%dat(1)    = Tfreeze
-      nextFlux(iLookFLUX%scalarStreamLatInflow)%dat(1)     = max(chainFlow, 0._rkind)
-      nextFlux(iLookFLUX%scalarStreamLatInflowTemp)%dat(1) = merge(chainTemp, Tfreeze, chainFlow > 0._rkind .and. chainTemp > 0._rkind)
+      nextFlux(iLookFLUX%scalarStreamLatInflow)%dat(1)     = max(prev%chainFlow, 0._rkind)
+      nextFlux(iLookFLUX%scalarStreamLatInflowTemp)%dat(1) = merge(prev%chainTemp, Tfreeze, prev%chainFlow > 0._rkind .and. prev%chainTemp > 0._rkind)
       nextFlux(iLookFLUX%scalarStreamFrictionHeat)%dat(1)  = 0._rkind
     end associate
-  endif
-  bvarData%var(iLookBVAR%wetlandChainFlow)%dat(1) = 0._rkind
-  bvarData%var(iLookBVAR%wetlandChainTemp)%dat(1) = Tfreeze
+  enddo
+  do iHRU=1,gruInfo%hruCount
+    gruInfo%hruInfo(iHRU)%domInfo(:)%chainFlow = 0._rkind
+    gruInfo%hruInfo(iHRU)%domInfo(:)%chainTemp = 0._rkind
+  enddo
 
   ! ----- the wetland takes the glacier runoff routed last step, at the freezing point --------------------------------------
   if(ixWetHRU > 0)then
@@ -640,10 +644,10 @@ subroutine run_oneGRU(&
           end associate
         else if(typeDOM==wetland)then
           ! the wetland's outflow, and the rain and melt on its water less evaporation, leave at the column temperature;
-          ! the outflow of a head with a next wetland goes to that wetland at the next step instead
-          if(iHRU==ixWetHRU .and. iDOM==ixWetDOM .and. ixNextHRU > 0)then
-            bvar(iLookBVAR%wetlandChainFlow)%dat(1) = flux(iLookFLUX%scalarStreamOutflow)%dat(1)
-            bvar(iLookBVAR%wetlandChainTemp)%dat(1) = max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
+          ! the outflow of a wetland with another after it in series goes to that one at the next step instead
+          if(any(chainHRU(1:max(nChain-1,0))==iHRU .and. chainDOM(1:max(nChain-1,0))==iDOM))then
+            gruInfo%hruInfo(iHRU)%domInfo(iDOM)%chainFlow = flux(iLookFLUX%scalarStreamOutflow)%dat(1)
+            gruInfo%hruInfo(iHRU)%domInfo(iDOM)%chainTemp = max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
             wetOutflow = 0._rkind
           else
             wetOutflow = flux(iLookFLUX%scalarStreamOutflow)%dat(1)
