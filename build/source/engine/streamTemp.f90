@@ -181,6 +181,12 @@ subroutine run_streamNetwork(&
       ! ***** a stream domain stands for this reach: run its water column
       iGRU = net%ixGRU(iSeg); iHRU = net%ixHRU(iSeg); iDOM = net%ixDOM(iSeg)
       associate(fluxDOM => fluxStruct%gru(iGRU)%hru(iHRU)%dom(iDOM), diagDOM => diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM))
+        ! snow or ice over the reach spans its channel, so the water spreads under all of it at the same volume
+        if(net%wetFrac(iSeg) < 1._rkind .and. (progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarSWE)%dat(1) > 0._rkind .or. &
+           diagDOM%var(iLookDIAG%scalarLakeIceThick)%dat(1) > 0._rkind))then
+          net%depth(iSeg)   = net%depth(iSeg)*net%wetFrac(iSeg)
+          net%wetFrac(iSeg) = 1._rkind
+        end if
         fluxDOM%var(iLookFLUX%scalarStreamInflow)%dat(1)        = net%qUp(iSeg)
         fluxDOM%var(iLookFLUX%scalarStreamInflowTemp)%dat(1)    = net%tUp(iSeg)
         fluxDOM%var(iLookFLUX%scalarStreamLatInflow)%dat(1)     = net%qLat(iSeg)
