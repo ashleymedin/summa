@@ -365,8 +365,8 @@ contains
   end subroutine mf6x_put_aquifer_baseflow
 
   ! **************************************************************************************************
-  ! Groundwater discharge at land surface from MODFLOW (m s-1, + = out of aquifer), added to SUMMA's
-  ! surface runoff.  Uses the mfSurfaceDischarge channel, since fluxStruct scalars do not survive a step.
+  ! Groundwater discharge at land surface from MODFLOW (m s-1, + = out of aquifer), fed into the top
+  ! soil layer.  Uses the mfSurfaceDischarge channel, since fluxStruct scalars do not survive a step.
   ! **************************************************************************************************
   subroutine mf6x_put_surface_discharge(summa_struct, discharge)
     type(summa1_type_dec), intent(inout) :: summa_struct

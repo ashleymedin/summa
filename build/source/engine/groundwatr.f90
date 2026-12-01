@@ -52,7 +52,8 @@ USE var_lookup,only:iLookDECISIONS         ! named variables for elements of the
 USE mDecisions_module,only: &
  constant,                  & ! constant hydraulic conductivity with depth
  powerLaw_profile,          & ! power-law profile
- expLaw_profile               ! exponential profile
+ expLaw_profile,            & ! exponential profile
+ modflowCpl                   ! MODFLOW aquifer below a column with no lateral flow
 
 ! privacy
 implicit none
@@ -382,6 +383,7 @@ subroutine computBaseflow(&
     ! ***********************************************************************************************************************
     fieldCapacity_use = fieldCapacity
     kAnisotropic_use = kAnisotropic
+    if(model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl) kAnisotropic_use = 0._rkind ! nothing flows sideways; a full column still returns its surplus
     if(nGlce>0)then
       fieldCapacity_use = theta_res(1:nSoil) ! over glacier ice all water above the residual is "active" for flow
       kAnisotropic_use = kAnisotropic*10._rkind ! if glacier ice layers are present, increase anisotropy factor to reflect higher hydraulic conductivity in glacier debris

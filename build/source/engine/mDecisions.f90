@@ -802,8 +802,10 @@ subroutine mDecisions(err,message)
       err=20; return
     end if
   end if
+  ! modflow is in too, with no lateral conductivity, so MODFLOW's seepage into the top layer can return as exfiltration
   soilLateralFlow = model_decisions(iLookDECISIONS%groundwatr)%iDecision == qbaseTopmodel .or. &
                     model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow    .or. &
+                    model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl    .or. &
                     trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision) == 'bbLatflow'
 
   ! a MODFLOW aquifer has one temperature source: GWE through the coupler (aquiferTemp), or none at all

@@ -263,8 +263,9 @@ subroutine run_oneGRU(&
   ! ----------------------------------------------------------------------------------------------------------------------------------------------
   ! initialize error control
   err=0; write(message, '(A21,I0,A10,I0,A2)' ) 'run_oneGRU (gru_nc = ',gruInfo%gru_nc,', gruId = ',gruInfo%gru_id,')/'
-  seepToSoil = allocated(mfSurfaceDischarge) .and. model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow &
-               .and. model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn
+  seepToSoil = allocated(mfSurfaceDischarge) .and. model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn .and. &
+               (model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow .or. &
+                model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl)
 
   if(model_decisions(iLookDECISIONS%spatial_gw)%iDecision == singleBasin)then
     message=trim(message)//'multi_driver/bigBucket groundwater code not transferred from old code base yet'
@@ -581,7 +582,7 @@ subroutine run_oneGRU(&
               flux(iLookFLUX%scalarAquiferBaseflow)%dat(1)  = mfAquiferBaseflow(gruInfo%hruInfo(iHRU)%hru_ix)
               bvar(iLookBVAR%basin__AquiferBaseflow)%dat(1) = bvar(iLookBVAR%basin__AquiferBaseflow)%dat(1) + mfAquiferBaseflow(gruInfo%hruInfo(iHRU)%hru_ix)*fracDOM
             end if
-            ! groundwater seepage at land surface: into the top soil layer with lateral flow, else surface runoff
+            ! groundwater seepage at land surface goes into the top soil layer (seepIntoSoil)
             if(allocated(mfSurfaceDischarge))then
               fluxHRU%hru(iHRU)%dom(iDOM)%var(iLookFLUX%scalarAquiferSeepage)%dat(1) = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)
               if(.not.seepToSoil) bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvarData%var(iLookBVAR%basin__SurfaceRunoff)%dat(1) &

@@ -70,8 +70,8 @@ module mf6_coupling
   ! confined-storage head above the top swings each step.
   !
   ! Roles are summed when several packages share one, and are how SUMMA consumes a returned flux:
-  ! baseflow reaches routing, surface_discharge enters the top soil layer under modLatflow and joins
-  ! surface runoff otherwise, gw_et is groundwater evapotranspiration.  Restart paths resolve against the process working directory, not run_dir.
+  ! baseflow reaches routing, surface_discharge enters the top soil layer, gw_et is groundwater
+  ! evapotranspiration.  Restart paths resolve against the process working directory, not run_dir.
   !
   ! With gwe_model_name set, SUMMA's drainage temperature goes into RCH's one auxiliary variable,
   ! which GWE's SSM names as the recharge temperature, and into UZE's infiltration temperature
@@ -102,8 +102,8 @@ module mf6_coupling
   integer, parameter :: BMI_OK = 0
 
   ! Boundary-package roles: how SUMMA consumes a returned flux, independent of which package
-  ! supplied it.  baseflow reaches routing, surface_discharge enters the top soil layer under
-  ! modLatflow and joins surface runoff otherwise, gw_et is groundwater evapotranspiration.
+  ! supplied it.  baseflow reaches routing, surface_discharge enters the top soil layer, gw_et is
+  ! groundwater evapotranspiration.
   integer, parameter :: ROLE_BASEFLOW      = 1
   integer, parameter :: ROLE_SURFACE_DISCH = 2
   integer, parameter :: ROLE_GW_ET         = 3
@@ -190,7 +190,16 @@ module mf6_coupling
       character(kind=c_char), intent(out) :: buf(*)
       integer(c_size_t), value            :: bufsize
     end function c_getcwd
+    integer(c_int) function c_atexit(handler) bind(C, name="atexit")
+      import :: c_int, c_funptr
+      type(c_funptr), value :: handler
+    end function c_atexit
   end interface
+
+  ! libmf6 stops the process with exit() on an input or run error; while inside a libmf6 call
+  ! these let an atexit handler print MODFLOW's error report, which it writes only to mfsim.stdout
+  logical, save :: in_libmf6 = .false.
+  logical, save :: exit_report_set = .false.
 
   ! ------------------------------------------------------------------------------------
   ! One coupled MODFLOW 6 model.
@@ -437,6 +446,10 @@ contains
     end if
     if (present(root_zone)) then
       allocate(this%root_zone(nHRU)); this%root_zone = root_zone(1:nHRU)
+    end if
+
+    if (.not. exit_report_set) then
+      exit_report_set = c_atexit(c_funloc(mf6_exit_report)) == 0
     end if
 
     call this%enter_run_dir(err, message)
@@ -1048,6 +1061,7 @@ contains
     integer :: i
 
     err = 0; message = ''
+    in_libmf6 = .true.
     if (trim(this%run_dir) == '.') return
 
     ! remember where to come back to
@@ -1068,10 +1082,41 @@ contains
   subroutine mf6_leave_run_dir(this)
     class(mf6_coupler_type), intent(inout) :: this
     integer :: rc
+    in_libmf6 = .false.
     if (trim(this%run_dir) == '.') return
     if (len_trim(this%saved_dir) == 0) return
     rc = c_chdir(cstr(trim(this%saved_dir)))
   end subroutine mf6_leave_run_dir
+
+  ! Called by exit(): if libmf6 stopped the run, print its error report from mfsim.stdout (or
+  ! mfsim.lst) in the run directory, which is still the working directory.
+  subroutine mf6_exit_report() bind(C)
+    use, intrinsic :: iso_fortran_env, only: error_unit
+    character(len=*), parameter :: files(2) = ['mfsim.stdout', 'mfsim.lst   ']
+    character(len=1024) :: line
+    logical :: there, inReport
+    integer :: u, ios, k
+    if (.not. in_libmf6) return
+    do k = 1, size(files)
+      inquire(file=trim(files(k)), exist=there)
+      if (.not. there) cycle
+      open(newunit=u, file=trim(files(k)), status='old', action='read', iostat=ios)
+      if (ios /= 0) cycle
+      inReport = .false.
+      do
+        read(u, '(a)', iostat=ios) line
+        if (ios /= 0) exit
+        if (index(line, 'ERROR REPORT') > 0) then
+          inReport = .true.
+          write(error_unit, '(a)') 'summa_modflow6: MODFLOW 6 stopped the run; from '//trim(files(k))//':'
+        end if
+        if (inReport) write(error_unit, '(a)') trim(line)
+      end do
+      close(u)
+      if (inReport) return
+    end do
+    write(error_unit, '(a)') 'summa_modflow6: MODFLOW 6 stopped the run; see mfsim.lst in its run directory'
+  end subroutine mf6_exit_report
 
   ! ==================================================================================
   ! SUMMA drainage (m s-1, per HRU)  ->  MODFLOW RECHARGE array, then UZF (m s-1, per top cell).
