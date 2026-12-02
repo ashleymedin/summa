@@ -1071,7 +1071,7 @@ contains
     q = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*area
     if(q <= 0._rkind) return
     associate(prog => progHRU%hru(iHRU)%dom(iDOM)%var, flux => fluxHRU%hru(iHRU)%dom(iDOM)%var)
-      if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState)then
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState)then
         temp = prog(iLookPROG%scalarAquiferTemp)%dat(1)
       else
         temp = prog(iLookPROG%mLayerTemp)%dat(size(prog(iLookPROG%mLayerTemp)%dat)) ! the bottom soil layer it rises through
