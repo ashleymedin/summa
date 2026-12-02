@@ -27,6 +27,8 @@ USE nr_type
 USE multiconst,only: iden_water         ! intrinsic density of water (kg m-3)
 USE multiconst,only: Cp_water           ! specific heat of liquid water (J kg-1 K-1)
 USE multiconst,only: Tfreeze            ! freezing point of pure water (K)
+USE multiconst,only: iden_ice           ! intrinsic density of ice (kg m-3)
+USE multiconst,only: LH_fus             ! latent heat of fusion (J kg-1)
 
 ! constants
 USE globalData,only: yes,no             ! .true. and .false.
@@ -148,6 +150,10 @@ subroutine run_oneGRU(&
   USE glacAreaChange_module,only:glacAreaChange               ! change glacier area with ice flow model
   USE glacAreaChange_module,only:updateGlacDomain             ! change glacier domain area, elevation, layering
   USE glacAreaChange_module,only:startGlacDomain              ! start a glacier domain that has just gained area
+  USE glacAreaChange_module,only:soilLayerEnthalpy            ! enthalpy of a soil layer from its state
+  USE glacAreaChange_module,only:soilLayerFromEnthalpy        ! state of a soil layer from its water and enthalpy
+  USE var_derive_module,only:calcHeight                       ! layer heights from layer depths
+  USE convertEnthalpyTemp_module,only:T2enthTemp_snLaGl       ! temperature component of enthalpy, snow
   USE wetlandArea_module,only:wetlandFullArea                 ! area of a wetland filled to its outlet
   USE wetlandArea_module,only:wetlandUpdateArea               ! set the area of a wetland from the water it holds
   USE wetlandArea_module,only:reachOpenFraction               ! part of a reach the glacier has left
@@ -221,6 +227,12 @@ subroutine run_oneGRU(&
   ! glacier area update
   logical(lgt)                        :: updateGlacArea                 ! flag to update glacier area this time step
   logical(lgt)                        :: updateLakeArea                 ! flag to update wetland area this time step
+  real(rkind)                         :: repay, repayNrg                ! water (m) and heat (J m-2) of the debt repaid this step
+  real(rkind),allocatable             :: aOld(:,:)                      ! area of each domain before the area update (m2)
+  real(rkind),allocatable             :: swe0(:,:),snowH0(:,:),snowD0(:,:) ! SWE (kg m-2), snow enthalpy (J m-2) and snow depth (m) before
+  real(rkind),allocatable             :: canL0(:,:),canI0(:,:),aq0(:,:),aqH0(:,:) ! canopy liquid and ice (kg m-2), aquifer storage (m) and its heat above freezing (J m-2) before
+  real(rkind),allocatable             :: soilW0(:,:,:),soilH0(:,:,:)    ! soil total water (-) and enthalpy (J m-3) of each layer before
+  real(rkind)                         :: areaW(2),areaH(2)              ! water (m3) and heat (J) of the GRU's land stores before and after
   real(rkind)                         :: openFrac                       ! part of the reach the glacier has left (-)
   logical(lgt)                        :: wetChanged                     ! flag that a wetland changed its area
   logical(lgt)                        :: wetOpen                        ! flag that a wetland with area takes the glacier runoff
@@ -764,12 +776,29 @@ subroutine run_oneGRU(&
     else
       bvar(iLookBVAR%basin__TotalRunoff)%dat(1) = bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) + bvar(iLookBVAR%basin__ColumnOutflow)%dat(1)/totalArea + bvar(iLookBVAR%basin__SoilDrainage)%dat(1)
     endif
-    ! evaporation from open water (a stream domain) can exceed the rest of the runoff on a dry day; the river
-    ! network takes no negative lateral inflow, so that small loss is then not debited from the channel
-    if(ixStreamHRU > 0 .and. bvar(iLookBVAR%basin__TotalRunoff)%dat(1) < 0._rkind)then
-      basinNrgFlux = 0._rkind
-      bvar(iLookBVAR%basin__TotalRunoff)%dat(1) = 0._rkind
-    endif
+    ! the river network takes no negative lateral inflow, so a deficit (open-water evaporation on a dry day) is owed by later runoff
+    associate(qTot => bvar(iLookBVAR%basin__TotalRunoff)%dat(1), wDebt => bvar(iLookBVAR%basin__AreaWaterDebt)%dat(1), &
+              eDebt => bvar(iLookBVAR%basin__AreaNrgDebt)%dat(1))
+      if(qTot < 0._rkind)then
+        wDebt = wDebt - qTot*data_step; eDebt = eDebt - basinNrgFlux*data_step
+        qTot = 0._rkind; basinNrgFlux = 0._rkind
+      endif
+      ! water and heat owed to the runoff are paid at once; what it owes is repaid from up to half of it, with its heat
+      if(wDebt < 0._rkind)then
+        qTot = qTot - wDebt/data_step; basinNrgFlux = basinNrgFlux - eDebt/data_step
+        wDebt = 0._rkind; eDebt = 0._rkind
+      elseif(wDebt > 0._rkind .and. qTot > 0._rkind)then
+        repay = min(wDebt, 0.5_rkind*qTot*data_step)
+        repayNrg = eDebt*repay/wDebt
+        qTot = qTot - repay/data_step; basinNrgFlux = basinNrgFlux - repayNrg/data_step
+        wDebt = wDebt - repay; eDebt = eDebt - repayNrg
+      endif
+      ! heat owed with no water left goes with the runoff, at most 0.1 K of it a step
+      if(wDebt <= 0._rkind .and. eDebt /= 0._rkind .and. qTot > 0._rkind)then
+        repayNrg = sign(min(abs(eDebt), 0.1_rkind*iden_water*Cp_water*qTot*data_step), eDebt)
+        basinNrgFlux = basinNrgFlux - repayNrg/data_step; eDebt = eDebt - repayNrg
+      endif
+    end associate
 
     call qOverland(&
                    ! input
@@ -803,6 +832,7 @@ subroutine run_oneGRU(&
 
   ! ----- update the glacier area, and the glacier and upland domains ------------------------------------------------------
   call date_and_time(values=startUpdateArea)
+  call areaContent(1, err, cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
   if(updateGlacArea)then
     call glacAreaChange(&
                   ! model control
@@ -1043,6 +1073,8 @@ subroutine run_oneGRU(&
       end associate
     enddo ! (looping through HRUs)
   endif ! (if updated glacier or wetland area)
+  call areaMove(err, cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+  call areaContent(2, err, cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
   call date_and_time(values=endUpdateArea)
   !$omp atomic update
   elapsedUpdateArea = elapsedUpdateArea + elapsedSec(startUpdateArea,endUpdateArea)
@@ -1069,6 +1101,255 @@ subroutine run_oneGRU(&
   deallocate(downIdx,inDegree,hruOrder)
 
 contains
+
+  ! -----------------------------------------------------------------------------------------------------------------------
+  ! areaContent: the GRU's water (m3) and heat (J) in snow, soil, canopy and aquifer, ipass 1 before the area update and 2
+  ! after it; what the update creates is owed by the runoff (basin__AreaWaterDebt, basin__AreaNrgDebt), the heat from 0 K
+  ! -----------------------------------------------------------------------------------------------------------------------
+  subroutine areaContent(ipass, err, message)
+    integer(i4b), intent(in)  :: ipass
+    integer(i4b), intent(out) :: err
+    character(*), intent(out) :: message
+    integer(i4b) :: jH, jD, k, nS, nL, nO, maxD, maxS
+    real(rkind)  :: A, sweL, snowH, canH, aqH, enth, wSoil, hSoil
+    err=0; message='areaContent/'
+    if(ipass==1)then
+      maxD = maxval(gruInfo%hruInfo(:)%domCount); maxS = 1
+      do jH=1,gruInfo%hruCount
+        do jD=1,gruInfo%hruInfo(jH)%domCount
+          maxS = max(maxS, indxHRU%hru(jH)%dom(jD)%var(iLookINDEX%nSoil)%dat(1))
+        enddo
+      enddo
+      allocate(aOld(gruInfo%hruCount,maxD), swe0(gruInfo%hruCount,maxD), snowH0(gruInfo%hruCount,maxD), snowD0(gruInfo%hruCount,maxD), &
+               canL0(gruInfo%hruCount,maxD), canI0(gruInfo%hruCount,maxD), aq0(gruInfo%hruCount,maxD), aqH0(gruInfo%hruCount,maxD), &
+               soilW0(maxS,gruInfo%hruCount,maxD), soilH0(maxS,gruInfo%hruCount,maxD))
+      aOld = 0._rkind; swe0 = 0._rkind; snowH0 = 0._rkind; snowD0 = 0._rkind; canL0 = 0._rkind; canI0 = 0._rkind; aq0 = 0._rkind; aqH0 = 0._rkind
+      soilW0 = 0._rkind; soilH0 = 0._rkind
+    endif
+    areaW(ipass) = 0._rkind; areaH(ipass) = 0._rkind
+    do jH=1,gruInfo%hruCount
+      do jD=1,gruInfo%hruInfo(jH)%domCount
+        associate(pr => progHRU%hru(jH)%dom(jD)%var, ix => indxHRU%hru(jH)%dom(jD)%var, mp => mparHRU%hru(jH)%dom(jD)%var)
+          A = pr(iLookPROG%DOMarea)%dat(1)
+          if(ipass==1) aOld(jH,jD) = max(A, 0._rkind)
+          nS = ix(iLookINDEX%nSnow)%dat(1); nL = ix(iLookINDEX%nLake)%dat(1); nO = ix(iLookINDEX%nSoil)%dat(1)
+          ! snow: layered snow at its enthalpy, snow without a layer as ice at freezing
+          if(nS>0)then
+            snowH = 0._rkind
+            do k=1,nS
+              call T2enthTemp_snLaGl(.false., mp(iLookPARAM%snowfrz_scale)%dat(1), pr(iLookPROG%mLayerTemp)%dat(k), pr(iLookPROG%mLayerVolFracWat)%dat(k), enth)
+              snowH = snowH + pr(iLookPROG%mLayerDepth)%dat(k)*(enth - iden_ice*LH_fus*pr(iLookPROG%mLayerVolFracIce)%dat(k))
+            enddo
+          else
+            snowH = -LH_fus*pr(iLookPROG%scalarSWE)%dat(1)
+          endif
+          sweL = pr(iLookPROG%scalarSWE)%dat(1) + pr(iLookPROG%scalarSfcMeltPond)%dat(1)
+          canH = -LH_fus*pr(iLookPROG%scalarCanopyIce)%dat(1)
+          aqH = 0._rkind
+          if(pr(iLookPROG%scalarAquiferTemp)%dat(1) > 0._rkind) &
+            aqH = iden_water*Cp_water*max(pr(iLookPROG%scalarAquiferStorage)%dat(1),0._rkind)*(pr(iLookPROG%scalarAquiferTemp)%dat(1) - Tfreeze)
+          wSoil = 0._rkind; hSoil = 0._rkind
+          do k=1,nO
+            call soilLayerEnthalpy(model_decisions(iLookDECISIONS%nrgConserv)%iDecision==enthalpyForm, k, mparHRU%hru(jH)%dom(jD), &
+                                   lookupHRU%hru(jH)%dom(jD), pr(iLookPROG%mLayerTemp)%dat(nS+nL+k), pr(iLookPROG%mLayerMatricHead)%dat(k), &
+                                   pr(iLookPROG%mLayerVolFracIce)%dat(nS+nL+k), enth, err, message)
+            if(err/=0) return
+            wSoil = wSoil + pr(iLookPROG%mLayerDepth)%dat(nS+nL+k)*pr(iLookPROG%mLayerVolFracWat)%dat(nS+nL+k)
+            hSoil = hSoil + pr(iLookPROG%mLayerDepth)%dat(nS+nL+k)*enth
+            if(ipass==1)then; soilW0(k,jH,jD) = pr(iLookPROG%mLayerVolFracWat)%dat(nS+nL+k); soilH0(k,jH,jD) = enth; endif
+          enddo
+          if(ipass==1)then
+            swe0(jH,jD) = pr(iLookPROG%scalarSWE)%dat(1); snowH0(jH,jD) = snowH; snowD0(jH,jD) = pr(iLookPROG%scalarSnowDepth)%dat(1)
+            canL0(jH,jD) = pr(iLookPROG%scalarCanopyLiq)%dat(1); canI0(jH,jD) = pr(iLookPROG%scalarCanopyIce)%dat(1)
+            aq0(jH,jD) = max(pr(iLookPROG%scalarAquiferStorage)%dat(1),0._rkind); aqH0(jH,jD) = aqH
+          endif
+          if(A <= 0._rkind) cycle
+          areaW(ipass) = areaW(ipass) + A*((sweL + pr(iLookPROG%scalarCanopyLiq)%dat(1) + pr(iLookPROG%scalarCanopyIce)%dat(1))/iden_water &
+                                           + wSoil + max(pr(iLookPROG%scalarAquiferStorage)%dat(1),0._rkind))
+          areaH(ipass) = areaH(ipass) + A*(snowH + canH + aqH + hSoil)
+        end associate
+      enddo
+    enddo
+    if(ipass==2)then
+      associate(bv => bvarData%var, totalArea => bvarData%var(iLookBVAR%basin__totalArea)%dat(1))
+        bv(iLookBVAR%basin__AreaWaterDebt)%dat(1) = bv(iLookBVAR%basin__AreaWaterDebt)%dat(1) + (areaW(2) - areaW(1))/totalArea
+        bv(iLookBVAR%basin__AreaNrgDebt)%dat(1)   = bv(iLookBVAR%basin__AreaNrgDebt)%dat(1) &
+                                                    + (areaH(2) - areaH(1) + iden_water*Cp_water*Tfreeze*(areaW(2) - areaW(1)))/totalArea
+      end associate
+      deallocate(aOld, swe0, snowH0, snowD0, canL0, canI0, aq0, aqH0, soilW0, soilH0)
+    endif
+  end subroutine areaContent
+
+  ! -----------------------------------------------------------------------------------------------------------------------
+  ! areaMove: area an HRU's domain gives up passes to the upland with its snow, soil and canopy water, and area a domain
+  ! takes comes from the upland with them; soil passes only between columns with the same layers, ground the ice leaves
+  ! starts saturated at freezing and ground it covers gives its soil up (both settled by areaContent through the runoff)
+  ! -----------------------------------------------------------------------------------------------------------------------
+  subroutine areaMove(err, message)
+    integer(i4b), intent(out) :: err
+    character(*), intent(out) :: message
+    integer(i4b) :: jH, jD, iU, k, nSu
+    real(rkind)  :: A0, A1, dA, fr, pArea, pM, pD, pCL, pCI, pA, pAH, enth
+    real(rkind), allocatable :: pW(:), pE(:), dU(:)
+    logical(lgt) :: moved
+    err=0; message='areaMove/'
+    do jH=1,gruInfo%hruCount
+      iU = 0
+      do jD=1,gruInfo%hruInfo(jH)%domCount
+        if(gruInfo%hruInfo(jH)%domInfo(jD)%dom_type==upland)then; iU = jD; exit; endif
+      enddo
+      if(iU==0) cycle
+      moved = .false.
+      do jD=1,gruInfo%hruInfo(jH)%domCount
+        if(abs(max(progHRU%hru(jH)%dom(jD)%var(iLookPROG%DOMarea)%dat(1),0._rkind) - aOld(jH,jD)) > 1.e-9_rkind*attrHRU%hru(jH)%var(iLookATTR%HRUarea)) moved = .true.
+      enddo
+      if(.not.moved) cycle
+      associate(pu => progHRU%hru(jH)%dom(iU)%var, xu => indxHRU%hru(jH)%dom(iU)%var)
+        nSu = xu(iLookINDEX%nSoil)%dat(1)
+        allocate(pW(nSu), pE(nSu), dU(nSu))
+        dU = pu(iLookPROG%mLayerDepth)%dat(xu(iLookINDEX%nSnow)%dat(1)+xu(iLookINDEX%nLake)%dat(1)+1:xu(iLookINDEX%nSnow)%dat(1)+xu(iLookINDEX%nLake)%dat(1)+nSu)
+        A0 = aOld(jH,iU)
+        pArea = A0; pM = A0*swe0(jH,iU); pD = A0*snowD0(jH,iU); pCL = A0*canL0(jH,iU); pCI = A0*canI0(jH,iU); pA = A0*aq0(jH,iU); pAH = A0*aqH0(jH,iU)
+        pW = A0*soilW0(1:nSu,jH,iU)*dU; pE = A0*soilH0(1:nSu,jH,iU)*dU
+        ! area given up: its snow and canopy water, and its soil or, where the ice left, saturated ground at freezing
+        do jD=1,gruInfo%hruInfo(jH)%domCount
+          if(jD==iU) cycle
+          dA = aOld(jH,jD) - max(progHRU%hru(jH)%dom(jD)%var(iLookPROG%DOMarea)%dat(1),0._rkind)
+          if(dA <= 0._rkind) cycle
+          pArea = pArea + dA; pM = pM + dA*swe0(jH,jD); pD = pD + dA*snowD0(jH,jD); pCL = pCL + dA*canL0(jH,jD); pCI = pCI + dA*canI0(jH,jD)
+          pA = pA + dA*aq0(jH,jD); pAH = pAH + dA*aqH0(jH,jD)
+          if(sameSoil(jH,jD,iU))then
+            pW = pW + dA*soilW0(1:nSu,jH,jD)*dU; pE = pE + dA*soilH0(1:nSu,jH,jD)*dU
+          else
+            do k=1,nSu
+              call soilLayerEnthalpy(model_decisions(iLookDECISIONS%nrgConserv)%iDecision==enthalpyForm, k, mparHRU%hru(jH)%dom(iU), &
+                                     lookupHRU%hru(jH)%dom(iU), Tfreeze, 0._rkind, 0._rkind, enth, err, message)
+              if(err/=0) return
+              pW(k) = pW(k) + dA*mparHRU%hru(jH)%dom(iU)%var(iLookPARAM%theta_sat)%dat(k)*dU(k)
+              pE(k) = pE(k) + dA*enth*dU(k)
+            enddo
+          endif
+        enddo
+        ! area taken: a share of the pooled snow and, between like columns, soil; ground the ice covers gives its soil up
+        do jD=1,gruInfo%hruInfo(jH)%domCount
+          if(jD==iU) cycle
+          A1 = max(progHRU%hru(jH)%dom(jD)%var(iLookPROG%DOMarea)%dat(1),0._rkind)
+          dA = A1 - aOld(jH,jD)
+          if(dA <= 0._rkind .or. pArea <= 0._rkind) cycle
+          fr = min(dA/pArea, 1._rkind)
+          call setSnow(jH, jD, (aOld(jH,jD)*progHRU%hru(jH)%dom(jD)%var(iLookPROG%scalarSWE)%dat(1) + fr*pM)/A1, &
+                               (aOld(jH,jD)*progHRU%hru(jH)%dom(jD)%var(iLookPROG%scalarSnowDepth)%dat(1) + fr*pD)/A1, err, message)
+          if(err/=0) return
+          if(sameSoil(jH,jD,iU))then
+            call setSoil(jH, jD, aOld(jH,jD), A1, fr*pW, fr*pE, dU, err, message)
+            if(err/=0) return
+          endif
+          if(hasBucket(jH,jD))then
+            call setBucket(jH, jD, aOld(jH,jD)*aq0(jH,jD) + fr*pA, aOld(jH,jD)*aqH0(jH,jD) + fr*pAH, A1)
+            pA = pA*(1._rkind-fr); pAH = pAH*(1._rkind-fr)
+          endif
+          pM = pM*(1._rkind-fr); pD = pD*(1._rkind-fr); pCL = pCL*(1._rkind-fr); pCI = pCI*(1._rkind-fr)
+          pW = pW*(1._rkind-fr); pE = pE*(1._rkind-fr); pArea = pArea - dA
+        enddo
+        ! the upland holds the rest over its new area: snow, soil, canopy water and its aquifer
+        A1 = max(pu(iLookPROG%DOMarea)%dat(1),0._rkind)
+        if(A1 > 0._rkind)then
+          call setSnow(jH, iU, pM/A1, pD/A1, err, message); if(err/=0) return
+          call setSoil(jH, iU, 0._rkind, A1, pW, pE, dU, err, message); if(err/=0) return
+          pu(iLookPROG%scalarCanopyLiq)%dat(1) = pCL/A1; pu(iLookPROG%scalarCanopyIce)%dat(1) = pCI/A1
+          if(hasBucket(jH,iU)) call setBucket(jH, iU, pA, pAH, A1)
+        endif
+        deallocate(pW, pE, dU)
+      end associate
+    enddo
+  end subroutine areaMove
+
+  ! domain jD has a bucket aquifer
+  logical(lgt) function hasBucket(jH, jD)
+    integer(i4b), intent(in) :: jH, jD
+    hasBucket = model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket .and. &
+                indxHRU%hru(jH)%dom(jD)%var(iLookINDEX%nSoil)%dat(1) > 0
+  end function hasBucket
+
+  ! bucket of domain jD holding water w (m3) and heat h above freezing (J) over area a (m2)
+  subroutine setBucket(jH, jD, w, h, a)
+    integer(i4b), intent(in) :: jH, jD
+    real(rkind),  intent(in) :: w, h, a
+    associate(pr => progHRU%hru(jH)%dom(jD)%var)
+      pr(iLookPROG%scalarAquiferStorage)%dat(1) = w/a
+      if(w > 0._rkind .and. pr(iLookPROG%scalarAquiferTemp)%dat(1) > 0._rkind) &
+        pr(iLookPROG%scalarAquiferTemp)%dat(1) = Tfreeze + h/(iden_water*Cp_water*w)
+    end associate
+  end subroutine setBucket
+
+  ! soil of domain jD has the layers of domain iU
+  logical(lgt) function sameSoil(jH, jD, iU)
+    integer(i4b), intent(in) :: jH, jD, iU
+    integer(i4b) :: n, oD, oU
+    associate(xd => indxHRU%hru(jH)%dom(jD)%var, xu => indxHRU%hru(jH)%dom(iU)%var)
+      n = xu(iLookINDEX%nSoil)%dat(1)
+      sameSoil = (xd(iLookINDEX%nSoil)%dat(1) == n .and. n > 0)
+      if(.not.sameSoil) return
+      oD = xd(iLookINDEX%nSnow)%dat(1) + xd(iLookINDEX%nLake)%dat(1); oU = xu(iLookINDEX%nSnow)%dat(1) + xu(iLookINDEX%nLake)%dat(1)
+      sameSoil = all(abs(progHRU%hru(jH)%dom(jD)%var(iLookPROG%mLayerDepth)%dat(oD+1:oD+n) - &
+                         progHRU%hru(jH)%dom(iU)%var(iLookPROG%mLayerDepth)%dat(oU+1:oU+n)) < 1.e-6_rkind)
+    end associate
+  end function sameSoil
+
+  ! snow of domain jD set to swe (kg m-2) and depth (m) per unit area: its layers stretched, or snow without a layer
+  subroutine setSnow(jH, jD, swe, depth, err, message)
+    integer(i4b), intent(in)  :: jH, jD
+    real(rkind),  intent(in)  :: swe, depth
+    integer(i4b), intent(out) :: err
+    character(*), intent(out) :: message
+    integer(i4b) :: nS
+    real(rkind)  :: f
+    err=0
+    associate(pr => progHRU%hru(jH)%dom(jD)%var)
+      nS = indxHRU%hru(jH)%dom(jD)%var(iLookINDEX%nSnow)%dat(1)
+      if(nS > 0 .and. pr(iLookPROG%scalarSWE)%dat(1) > 0._rkind)then
+        f = max(swe, 1.e-6_rkind)/pr(iLookPROG%scalarSWE)%dat(1) ! a trace, never nothing, so the layering can remove the layers
+        pr(iLookPROG%mLayerDepth)%dat(1:nS) = pr(iLookPROG%mLayerDepth)%dat(1:nS)*f
+        pr(iLookPROG%scalarSnowDepth)%dat(1) = pr(iLookPROG%scalarSnowDepth)%dat(1)*f
+        pr(iLookPROG%scalarSWE)%dat(1) = pr(iLookPROG%scalarSWE)%dat(1)*f
+        call calcHeight(indxHRU%hru(jH)%dom(jD), progHRU%hru(jH)%dom(jD), err, message)
+      elseif(nS == 0)then
+        pr(iLookPROG%scalarSWE)%dat(1) = swe
+        pr(iLookPROG%scalarSnowDepth)%dat(1) = depth
+      endif
+    end associate
+  end subroutine setSnow
+
+  ! soil of domain jD: its own over area a0 plus water w (m3) and enthalpy e (J) per layer, over area a1
+  subroutine setSoil(jH, jD, a0, a1, w, e, dU, err, message)
+    integer(i4b), intent(in)  :: jH, jD
+    real(rkind),  intent(in)  :: a0, a1, w(:), e(:), dU(:)
+    integer(i4b), intent(out) :: err
+    character(*), intent(out) :: message
+    integer(i4b) :: k, o
+    real(rkind)  :: wat, ent, enth, temp, psi, vW, vL, vI, eT
+    err=0
+    associate(pr => progHRU%hru(jH)%dom(jD)%var, dg => diagHRU%hru(jH)%dom(jD)%var)
+      o = indxHRU%hru(jH)%dom(jD)%var(iLookINDEX%nSnow)%dat(1) + indxHRU%hru(jH)%dom(jD)%var(iLookINDEX%nLake)%dat(1)
+      do k=1,size(w)
+        enth = 0._rkind
+        if(a0 > 0._rkind)then
+          call soilLayerEnthalpy(model_decisions(iLookDECISIONS%nrgConserv)%iDecision==enthalpyForm, k, mparHRU%hru(jH)%dom(jD), &
+                                 lookupHRU%hru(jH)%dom(jD), pr(iLookPROG%mLayerTemp)%dat(o+k), pr(iLookPROG%mLayerMatricHead)%dat(k), &
+                                 pr(iLookPROG%mLayerVolFracIce)%dat(o+k), enth, err, message)
+          if(err/=0) return
+        endif
+        wat = (a0*pr(iLookPROG%mLayerVolFracWat)%dat(o+k)*dU(k) + w(k))/(a1*dU(k))
+        ent = (a0*enth*dU(k) + e(k))/(a1*dU(k))
+        call soilLayerFromEnthalpy(model_decisions(iLookDECISIONS%nrgConserv)%iDecision==enthalpyForm, k, mparHRU%hru(jH)%dom(jD), &
+                                   lookupHRU%hru(jH)%dom(jD), wat, ent, pr(iLookPROG%mLayerTemp)%dat(o+k), temp, psi, vW, vL, vI, eT, err, message)
+        if(err/=0) return
+        pr(iLookPROG%mLayerTemp)%dat(o+k) = temp; pr(iLookPROG%mLayerMatricHead)%dat(k) = psi
+        pr(iLookPROG%mLayerVolFracWat)%dat(o+k) = vW; pr(iLookPROG%mLayerVolFracLiq)%dat(o+k) = vL; pr(iLookPROG%mLayerVolFracIce)%dat(o+k) = vI
+        pr(iLookPROG%mLayerEnthalpy)%dat(o+k) = ent; dg(iLookDIAG%mLayerEnthTemp)%dat(o+k) = eT
+      enddo
+    end associate
+  end subroutine setSoil
 
   ! MODFLOW's land-surface seepage on an upland domain, as inflow to its top soil layer (m3 s-1) with its heat above freezing (W)
   subroutine seepIntoSoil(iHRU, iDOM, area)

@@ -801,7 +801,7 @@ contains
  ! local variables
  integer(i4b)                       :: ncid          ! netcdf file id
  integer(i4b),allocatable           :: ncVarID(:)    ! netcdf variable id
- integer(i4b),dimension(7)          :: ngdx          ! intermediate array of loop indices for glacier variables
+ integer(i4b),dimension(9)          :: ngdx          ! intermediate array of loop indices for glacier variables
  integer(i4b),dimension(2)          :: nrdx          ! intermediate array of loop indices for time delay histogram variables
  integer(i4b),dimension(6)          :: nidx          ! intermediate array of loop indices for index variables
  integer(i4b)                       :: nSnow         ! number of snow layers
@@ -872,7 +872,8 @@ contains
  ! include additional basin variable in ID array
  size_prog = nProgVars+size(nrdx) ! + future runoff and runoff energy variables
  if (maxGlaciers > 0)then
-   ngdx = (/iLookBVAR%basin__GlacierStorage,iLookBVAR%updateJulDay,iLookBVAR%glacierAblArea,iLookBVAR%glacierAccArea,iLookBVAR%glacIceRunoffFuture,iLookBVAR%glacSnowRunoffFuture,iLookBVAR%glacFirnRunoffFuture/)
+   ngdx = (/iLookBVAR%basin__GlacierStorage,iLookBVAR%updateJulDay,iLookBVAR%glacierAblArea,iLookBVAR%glacierAccArea,iLookBVAR%glacIceRunoffFuture,iLookBVAR%glacSnowRunoffFuture,iLookBVAR%glacFirnRunoffFuture, &
+          iLookBVAR%basin__AreaWaterDebt,iLookBVAR%basin__AreaNrgDebt/)
    size_prog =  size_prog+size(ngdx)
  endif
  allocate(ncVarID(size_prog+size(nidx)))
