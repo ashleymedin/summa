@@ -376,6 +376,8 @@ subroutine summa_paramUpdate(summa1_struc, err, message)
 
   ! initialize glacier runoff in future time steps (will be overwritten by initial conditions file values if present)
   bvarStruct%gru(iGRU)%var(iLookBVAR%glacIceRunoffFuture)%dat  = 0._rkind
+  bvarStruct%gru(iGRU)%var(iLookBVAR%basin__AreaWaterDebt)%dat = 0._rkind
+  bvarStruct%gru(iGRU)%var(iLookBVAR%basin__AreaNrgDebt)%dat   = 0._rkind
   bvarStruct%gru(iGRU)%var(iLookBVAR%glacSnowRunoffFuture)%dat = 0._rkind
   bvarStruct%gru(iGRU)%var(iLookBVAR%glacFirnRunoffFuture)%dat = 0._rkind
 
