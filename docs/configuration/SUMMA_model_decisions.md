@@ -67,7 +67,7 @@ There are 44 model decisions. Defaults (used for `notPopulatedYet` where accepte
 | 43 | [read_force](#read_force) | **readPerStep**, readFullSeries | how forcing data are read |
 | 44 | [write_buff](#write_buff) | **writePerStep**, writeFullSeries | how model output is buffered before writing |
 | 45 | [deepTherml](#deeptherml) | **none**, bedrockLyrs | deep thermal state below the hydrologically active soil column |
-| 46 | [hyporhTdyn](#hyporhtdyn) | **none**, proxy | hyporheic exchange in a stream domain |
+| 46 | [hyporhTdyn](#hyporhtdyn) | **none**, bedStore | hyporheic exchange in a stream domain |
 | 47 | [gwTemp](#gwtemp) | **soilBase**, aquiferTemp | temperature of the groundwater reaching the channel |
 
 ---
@@ -614,34 +614,25 @@ where the bedrock layers would.
 | Option | Description |
 |---|---|
 | none | no exchange with the bed (default; also selected by `notPopulatedYet`) |
-| proxy | a tuned fraction of the reach flow returns at the temperature the reach had `hypLag` hours ago, after Wade et al. (2024) |
+| bedStore | a fraction of the reach inflow passes through the bed's top layer and back |
 
-SUMMA's stream domain otherwise assumes zero exchange with the bed. `proxy` is the conceptual
-representation of Wade et al. (2024, *Environmental Modelling and Software* 171:105866,
-eqs. 11-12): a fraction `hypFrac` of the reach flow leaves into the bed and returns at
-`scalarHypTemp`, the mean of the reach's own outlet temperature over the previous `hypLag`
-hours:
+SUMMA's stream domain otherwise exchanges heat with its bed by conduction alone. With `bedStore`
+a fraction `hypFrac` of the reach's inflow (upstream plus lateral) enters the top layer of the
+soil column under the reach at the water's temperature and returns at the bed's, an advective
+flux across the water-bed interface, positive down:
 
 ```latex
-\Phi_{hyp} = \frac{H_{frac}\,Q}{V}\,(T_{hyp} - T)
+F_{hyp} = \rho_w c_w \frac{H_{frac}\,Q}{A}\,(T_{water} - T_{bed})
 ```
 
-It is written as one more `(T_in - T)` exchange alongside the upstream, lateral and surface
-inflows, so it moves no water: the flow returns what it took, and the mean reach temperature is
-unchanged while the diurnal swing is damped. In Wade et al. this was the single largest
-accuracy gain of the whole study, cutting headwater daily-maximum error from 3.70 to 1.44 C.
+No water moves, and the heat the water loses the bed gains, so the bed is the hyporheic store:
+its layers hold the heat, conduct it down and give it back, damping the reach's swing. The
+exchange runs only while the bottom water layer is liquid and the bed layer was thawed at the
+start of the substep (`scalarHypTemp`). `hypFrac` (0-1, default 0.2) is tuned.
 
-`hypFrac` (0-1) and `hypLag` (1-24 h) are both tuned; the 0.2 and 6 h defaults are a starting
-point, not a recommendation. Wade et al. tune them per stream order, which here means one value
-per reach: a stream domain is the only domain with area in its HRU, so an HRU-level parameter
-already gives one value per reach. The reach's temperature history is kept in the restart
-variable `hypTempPast`; a run that starts without one builds the history as it goes and leaves
-the exchange out of the energy balance until it has some.
-
-The mechanism is not blocked by permafrost, since streams usually keep an unfrozen talik even
-under continuous permafrost, but it has not been validated there. `hypFrac` and `hypLag` are an
-empirical fit rather than derived SUMMA physics, which is why this is opt-in and separate from
-[`gwTemp`](#gwtemp): the two compose, and either can be used without the other.
+This replaces `proxy` (Wade et al. 2024), which returned the reach's own lagged temperature with
+no store holding the heat, so it did not conserve energy; a decision file naming `proxy` now
+stops with that message, and a parameter file listing `hypLag` is read with a warning.
 
 <a id="gwtemp"></a>
 ## 47. gwTemp — temperature of the groundwater reaching the channel

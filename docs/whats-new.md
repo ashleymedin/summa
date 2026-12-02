@@ -191,13 +191,10 @@ covers the user-facing highlights.
 - New `groundwatr` option `bbLatflow`: as `bigBuckt`, but the upland soil also drains laterally
   to the channel, at each layer's own temperature, as `qTopmodl` and `modLatflow` do, while its
   base still recharges the bucket. `bigBuckt` is unchanged, bit for bit.
-- New `hyporhTdyn` decision adds the conceptual hyporheic exchange of Wade et al. (2024) to a
-  stream domain: `proxy` returns a fraction `hypFrac` of the reach flow at the temperature the
-  reach had `hypLag` hours ago, written as one more inflow exchange so no water moves. It damps
-  the diurnal swing without changing the mean; on the bundled stream test with `hypFrac` 0.4 and
-  `hypLag` 12 h the outlet's mean daily range falls from 0.76 K to 0.35 K. New parameters
-  `hypFrac` and `hypLag`, new restart variable `hypTempPast`, and the diagnostic
-  `scalarHypTemp`. The default `none` is the previous zero-exchange behaviour.
+- New `hyporhTdyn` decision adds hyporheic exchange to a stream domain: `bedStore` passes a fraction
+  `hypFrac` of the reach inflow through the bed's top layer and back, so the bed holds the heat and
+  energy is conserved. New parameter `hypFrac` and diagnostic `scalarHypTemp`, the bed layer's
+  temperature. The default `none` is the previous zero-exchange behaviour.
 - New `deepTherml` decision sets what lies below the soil column; `bedrockLyrs` extends it into bedrock: the deepest
   `nBedrock` soil layers carry heat but no water, as the layers at the base of a glacier column
   do. `nBedrock` is a new optional initial-conditions variable. With `bcLowrTdyn = presFlux` the

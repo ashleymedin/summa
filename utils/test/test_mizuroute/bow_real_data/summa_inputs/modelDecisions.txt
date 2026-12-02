@@ -206,7 +206,7 @@ gwTemp                          soilBase        ! (35) temperature of the ground
 ! -----------------------------------------------------------------------------------------------
 ! (34) hyporheic exchange in a stream domain
 ! none   ! no exchange with the bed (default)
-! proxy  ! fraction of the flow returns at temperature reach had hypLag hours ago, Wade et al. (2024)
+! bedStore ! a fraction of the reach inflow passes through the bed's top layer and back
 ! -----------------------------------------------------------------------------------------------
 ! (35) temperature of the groundwater reaching the channel
 ! soilBase    ! the deepest soil layer that carries water, floored at freezing (default)
