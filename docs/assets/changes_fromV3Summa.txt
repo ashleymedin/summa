@@ -364,8 +364,8 @@ AFTER tag of v4.0.0-exp-Sundials
           ! none        ! the soil column ends at the base of its hydrologically active layers
           ! bedrockLyrs ! the deepest soil layers carry heat alone, extending the column into bedrock
           gwTemp
-          ! soilBase    ! the deepest soil layer that carries water; does not work with bigBuckt or bbLatflow
-          ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp), the default with bigBuckt or bbLatflow, commit 57d339ba Dec 2, 2026
+          ! soilBase    ! the deepest soil layer that carries water; with stream domains does not work with bigBuckt or bbLatflow
+          ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp), the default with bigBuckt or bbLatflow, computed only with stream domains, commit 57d339ba Dec 2, 2026
       5) Thermal-only bedrock layers below the soil are built (5 layers to 30 m) if bedrockLyrs is chosen
          check_icond starts them on the steady gradient the geothermal flux holds, T(z) = T_active_base + q*(z - z_base)/thCond_soil, so the column begins in equilibrium with bcLowrTdyn = presFlux
          nBedrock is an index variable written to the restart, so a restart keeps the layers it already carries instead of
@@ -373,7 +373,7 @@ AFTER tag of v4.0.0-exp-Sundials
          depth-varying parameters take the deepest soil value and are then overwritten with thCond_bedrock (2.5 W m-1 K-1)
          and theta_sat_bedrock (0.05), the bedrock starting saturated at zero matric head.
       6) MODFLOW coupling: gwTemp = aquiferTemp means baseflow contribution to channel heat comes from its baseflow and seepage at the groundwater temperature using GWE package, commit 3543a39b Sep 29, 2026
-      7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs is not allowed with a MODFLOW aquifer
+      7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs is not allowed with a MODFLOW aquifer, and stream domains need GWE
  70) Hyporheic exchange in a stream domain, a fraction hypFrac of the reach inflow through the bed's top layer and back, commit 0f3a5259 Dec 2, 2026
      New decision hyporhTdyn (none | bedStore, default none), parameter hypFrac.
 -71) Cap the lateral outflow of a soil layer at the drainable water it holds over the data step, commit 17bebd8d Sep 24, 2026

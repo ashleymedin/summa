@@ -88,6 +88,7 @@ program summa_modflow6
   use globalData,      only : numtim               ! number of SUMMA data steps
   use globalData,      only : data_step            ! length of a SUMMA data step (s)
   use globalData,      only : model_decisions      ! SUMMA model decision structure
+  use globalData,      only : streamDomains        ! flag: some HRU has a stream domain
   use var_lookup,      only : iLookDECISIONS       ! named indices into model_decisions
 
   ! look-up values for the choice of groundwater parameterization
@@ -231,6 +232,12 @@ contains
     if (gwe_feedback .and. .not. coupler%have_gwe) then
       write(*,'(a)') 'summa_modflow6: gwTemp = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
         trim(config_file)
+      error stop 1
+    end if
+    ! -- a reach takes MODFLOW's baseflow, so its heat must come from GWE, not from the soil base --
+    if (streamDomains .and. .not. gwe_feedback) then
+      write(*,'(a)') 'summa_modflow6: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 GWE model, so the '// &
+        'groundwater reaching a reach carries the aquifer heat; set gwe_model_name in '//trim(config_file)
       error stop 1
     end if
     if (coupler%have_gwe .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6: NOTE - GWE receives '// &
