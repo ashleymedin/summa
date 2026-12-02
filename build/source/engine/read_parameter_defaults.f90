@@ -116,7 +116,8 @@ contains
   read(temp,trim(ffmt),iostat=err) varName, dLim, parTemp%default_val, dLim, parTemp%lower_limit, dLim, parTemp%upper_limit
   if (err/=0) then; err=30; message=trim(message)//"errorReadLine"; return; end if
   ! skip deprecated parameters (for backwards compatibility with existing parameter input files)
-  if (trim(varName) == 'upperBoundTheta' .or. trim(varName) == 'lowerBoundTheta')then
+  if (trim(varName) == 'upperBoundTheta' .or. trim(varName) == 'lowerBoundTheta' .or. &
+      trim(varName) == 'gwTempWindow'    .or. trim(varName) == 'C_ATGW'         )then
     write(iulog,'(a)') "WARNING: deprecated parameter '"//trim(varName)//"' found in parameter input file -- ignoring this parameter"
     cycle
   end if
