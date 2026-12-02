@@ -364,8 +364,8 @@ AFTER tag of v4.0.0-exp-Sundials
           ! none        ! the soil column ends at the base of its hydrologically active layers
           ! bedrockLyrs ! the deepest soil layers carry heat alone, extending the column into bedrock
           gwTemp
-          ! soilBase    ! the deepest soil layer that carries water, floored at freezing (default without an aquifer; not allowed with a bucket)
-          ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp, default with a bucket), commit 57d339ba Dec 2, 2026
+          ! soilBase    ! the deepest soil layer that carries water, floored at freezing; does not work with bigBuckt or bbLatflow
+          ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp), the default with bigBuckt or bbLatflow, commit 57d339ba Dec 2, 2026
       5) Thermal-only bedrock layers below the soil are built (5 layers to 30 m) if bedrockLyrs is chosen
          check_icond starts them on the steady gradient the geothermal flux holds, T(z) = T_active_base + q*(z - z_base)/thCond_soil, so the column begins in equilibrium with bcLowrTdyn = presFlux
          nBedrock is an index variable written to the restart, so a restart keeps the layers it already carries instead of
