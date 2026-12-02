@@ -434,3 +434,4 @@ AFTER tag of v4.0.0-exp-Sundials
  98) File manager names starting with '/' are absolute paths, not joined to settingsPath; with statePath set, the initial conditions file falls back to settingsPath if not in statePath, commit f68ed875 Nov 27, 2026
 -99) Lateral soil flow perches on an ice-held soil base (permafrost), not only on a wet one; unfrozen and glacier columns unchanged, commit d17918f8 Nov 26, 2026
 -100) Groundwater reaches the channel at the temperature of the deepest soil layer that carries water, not of the bedrock base, commit e856ed0a Nov 26, 2026
+ 101) derivforce.f90 rainfall times liquidPrecipMultip (default 1), as frozenPrecipMultip for snowfall, commit a0a5b8d2 Dec 2, 2026
