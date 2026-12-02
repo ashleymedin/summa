@@ -351,8 +351,7 @@ subroutine popMetadat(err,message)
   mpar_meta(iLookPARAM%thCond_bedrock)                 = var_info('thCond_bedrock'                 , 'thermal conductivity of the bedrock below the soil column'           , 'W m-1 K-1'  , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%theta_sat_bedrock)              = var_info('theta_sat_bedrock'              , 'porosity of the bedrock below the soil column'                       , '-'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! hyporheic exchange in a stream domain
-  mpar_meta(iLookPARAM%hypFrac)                        = var_info('hypFrac'                        , 'fraction of the reach flow returned as hyporheic flow'            , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
-  mpar_meta(iLookPARAM%hypLag)                         = var_info('hypLag'                         , 'residence time of the hyporheic flow paths'                       , 'h'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  mpar_meta(iLookPARAM%hypFrac)                        = var_info('hypFrac'                        , 'fraction of the reach inflow exchanged with the bed'              , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! Oudin et al. (2005) potential evaporation parameters
   mpar_meta(iLookPARAM%oudinPETScaleK1)                = var_info('oudinPETScaleK1'                , 'Oudin PET formula scaling factor'                                 , 'deg C'           , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%oudinPETTempThrK2)              = var_info('oudinPETTempThrK2'              , 'Oudin PET formula temperature threshold'                          , 'deg C'           , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
@@ -588,7 +587,7 @@ subroutine popMetadat(err,message)
   diag_meta(iLookDIAG%scalarFrostTableDepth)           = var_info('scalarFrostTableDepth'          , 'depth to the top of the shallowest frozen soil layer'             , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   diag_meta(iLookDIAG%scalarActiveLayerDepth)          = var_info('scalarActiveLayerDepth'         , 'thickness of the soil above the perennially frozen ground below it', 'm'              , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! hyporheic exchange
-  diag_meta(iLookDIAG%scalarHypTemp)                   = var_info('scalarHypTemp'                  , 'temperature of the hyporheic return flow'                         , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  diag_meta(iLookDIAG%scalarHypTemp)                   = var_info('scalarHypTemp'                  , 'temperature of the hyporheic bed layer at the start of the step' , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   diag_meta(iLookDIAG%scalarInfilLimAqfr)              = var_info('scalarInfilLimAqfr'             , 'aquifer control on the infiltrating area'                         , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   diag_meta(iLookDIAG%scalarAquiferReject)             = var_info('scalarAquiferReject'            , 'recharge rejected below the soil column, returned to its base'   , 'm s-1'           , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! wetland area
@@ -865,7 +864,6 @@ subroutine popMetadat(err,message)
   bvar_meta(iLookBVAR%glacierRoutedRunoff)     = var_info('glacierRoutedRunoff'    , 'lapsed glacier runoff'                                         , 'm s-1' , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! runoff temperature handed to the river network
   bvar_meta(iLookBVAR%routingNrgFuture)        = var_info('routingNrgFuture'       , 'energy flux of runoff in future time steps'                    , 'W m-2' , get_ixVarType('routing'), iMissVec, iMissVec, .false.)
-  bvar_meta(iLookBVAR%hypTempPast)             = var_info('hypTempPast'            , 'reach outlet temperature in past time steps'                   , 'K'     , get_ixVarType('routing'), iMissVec, iMissVec, .false.)
   bvar_meta(iLookBVAR%averageRoutedRunoffTemp) = var_info('averageRoutedRunoffTemp', 'temperature of the routed runoff'                              , 'K'     , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bvar_meta(iLookBVAR%basin__GlacierMassChange)= var_info('basin__GlacierMassChange', 'glacier mass change per unit glacier area'                    , 'kg m-2 s-1', get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bvar_meta(iLookBVAR%basin__TerminusElev)     = var_info('basin__TerminusElev'    , 'surface elevation of the lowest glacier ice'                   , 'm'     , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)

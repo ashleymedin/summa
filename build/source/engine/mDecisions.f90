@@ -186,7 +186,7 @@ integer(i4b),parameter,public :: soilBaseGW           = 385    ! the deepest soi
 integer(i4b),parameter,public :: aquiferTempState     = 382    ! a well-mixed temperature carried by the aquifer store
 ! look-up values for the choice of hyporheic exchange treatment in a stream domain
 integer(i4b),parameter,public :: noHyporheic          = 391    ! none: no exchange with the bed
-integer(i4b),parameter,public :: hyporheicProxy       = 392    ! a lagged return of a fraction of the flow (Wade et al., 2024)
+integer(i4b),parameter,public :: hyporheicBed         = 392    ! a fraction of the reach inflow passes through the bed's top layer and back
 
 ! ----------------------------------------------------------------------------------------------------------- 
 contains
@@ -780,7 +780,9 @@ subroutine mDecisions(err,message)
   ! NOTE: none is the default, so an existing configuration keeps the behaviour it had
   select case(trim(model_decisions(iLookDECISIONS%hyporhTdyn)%cDecision))
     case('none','notPopulatedYet'); model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision = noHyporheic    ! no exchange with the bed (default)
-    case('proxy'                 ); model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision = hyporheicProxy ! lagged return flow, Wade et al. (2024)
+    case('bedStore'              ); model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision = hyporheicBed   ! exchange with the bed's top layer
+    case('proxy')
+      err=10; message=trim(message)//"hyporhTdyn proxy was removed: it does not conserve energy; use bedStore"; return
     case default
       err=10; message=trim(message)//"unknown option for hyporheic exchange [option="//trim(model_decisions(iLookDECISIONS%hyporhTdyn)%cDecision)//"]"; return
   end select

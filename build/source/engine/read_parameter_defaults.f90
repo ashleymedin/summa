@@ -117,7 +117,8 @@ contains
   if (err/=0) then; err=30; message=trim(message)//"errorReadLine"; return; end if
   ! skip deprecated parameters (for backwards compatibility with existing parameter input files)
   if (trim(varName) == 'upperBoundTheta' .or. trim(varName) == 'lowerBoundTheta' .or. &
-      trim(varName) == 'gwTempWindow'    .or. trim(varName) == 'C_ATGW'         )then
+      trim(varName) == 'gwTempWindow'    .or. trim(varName) == 'C_ATGW'          .or. &
+      trim(varName) == 'hypLag'          )then
     write(iulog,'(a)') "WARNING: deprecated parameter '"//trim(varName)//"' found in parameter input file -- ignoring this parameter"
     cycle
   end if
@@ -400,17 +401,11 @@ contains
     parFallback(iLookPARAM%theta_sat_bedrock)%lower_limit = 0.001_rkind
     parFallback(iLookPARAM%theta_sat_bedrock)%upper_limit = 0.5_rkind
   end if
-  ! hyporheic exchange in a stream domain, only used with hyporhTdyn = proxy
-  ! NOTE: Wade et al. (2024) tune both, per stream order, over these ranges; the defaults are only a starting point
+  ! hyporheic exchange in a stream domain, only used with hyporhTdyn = bedStore
   if (parFallback(iLookPARAM%hypFrac)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%hypFrac)%default_val = 0.2_rkind
     parFallback(iLookPARAM%hypFrac)%lower_limit = 0._rkind
     parFallback(iLookPARAM%hypFrac)%upper_limit = 1._rkind
-  end if
-  if (parFallback(iLookPARAM%hypLag)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%hypLag)%default_val = 6._rkind
-    parFallback(iLookPARAM%hypLag)%lower_limit = 1._rkind
-    parFallback(iLookPARAM%hypLag)%upper_limit = 24._rkind
   end if
   ! energy flux at the base of the soil column, the geothermal heat flux, only used with bcLowrTdyn = presFlux
   if (parFallback(iLookPARAM%lowerBoundNrgFlux)%default_val < 0.99_rkind*realMissing) then

@@ -632,11 +632,6 @@ subroutine run_oneGRU(&
           ! NOTE: the stream domain runs in the network pass, so these are the values of the previous step
           bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) + flux(iLookFLUX%scalarStreamRunoff)%dat(1)*fracDOM
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarStreamRunoff)%dat(1)*max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
-          ! this step's outlet temperature for the hyporheic return flow, newest first
-          associate(hypTempPast => bvar(iLookBVAR%hypTempPast)%dat)
-            hypTempPast(2:size(hypTempPast)) = hypTempPast(1:size(hypTempPast)-1)
-            hypTempPast(1) = max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
-          end associate
         else if(typeDOM==wetland)then
           ! the wetland's outflow, and the rain and melt on its water less evaporation, leave at the column temperature;
           ! the outflow of a wetland with another after it in series goes to that one at the next step instead

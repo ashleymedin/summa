@@ -472,8 +472,7 @@ contains
   case('thCond_bedrock'           ); get_ixParam = iLookPARAM%thCond_bedrock         ! thermal conductivity of the bedrock below the soil column (W m-1 K-1)
   case('theta_sat_bedrock'        ); get_ixParam = iLookPARAM%theta_sat_bedrock      ! porosity of the bedrock below the soil column (-)
   ! hyporheic exchange in a stream domain
-  case('hypFrac'                  ); get_ixParam = iLookPARAM%hypFrac                ! fraction of the reach flow returned as hyporheic flow (-)
-  case('hypLag'                   ); get_ixParam = iLookPARAM%hypLag                 ! residence time of the hyporheic flow paths (h)
+  case('hypFrac'                  ); get_ixParam = iLookPARAM%hypFrac                ! fraction of the reach inflow exchanged with the bed (-)
   ! Oudin et al. (2005) potential evaporation parameters
   case('oudinPETScaleK1'          ); get_ixParam = iLookPARAM%oudinPETScaleK1        ! Oudin PET formula scaling factor (deg C)
   case('oudinPETTempThrK2'        ); get_ixParam = iLookPARAM%oudinPETTempThrK2      ! Oudin PET formula temperature threshold (deg C)
@@ -710,7 +709,7 @@ contains
   case('scalarFrostTableDepth'          ); get_ixDiag = iLookDIAG%scalarFrostTableDepth            ! depth to the top of the shallowest frozen soil layer (m)
   case('scalarActiveLayerDepth'         ); get_ixDiag = iLookDIAG%scalarActiveLayerDepth           ! thickness of the soil above the perennially frozen ground below it (m)
   ! hyporheic exchange
-  case('scalarHypTemp'                  ); get_ixDiag = iLookDIAG%scalarHypTemp                    ! temperature of the hyporheic return flow (K)
+  case('scalarHypTemp'                  ); get_ixDiag = iLookDIAG%scalarHypTemp                    ! temperature of the hyporheic bed layer at the start of the step (K)
   case('scalarInfilLimAqfr'             ); get_ixDiag = iLookDIAG%scalarInfilLimAqfr               ! aquifer control on the infiltrating area (-)
   case('scalarAquiferReject'            ); get_ixDiag = iLookDIAG%scalarAquiferReject              ! recharge rejected below the soil column, returned to its base (m s-1)
   ! wetland area
@@ -1182,7 +1181,6 @@ contains
   case('glacFirnRunoffFuture'          ); get_ixBvar = iLookBVAR%glacFirnRunoffFuture            ! per glacier firn reservoir runoff in future time steps (m s-1)
   case('glacierRoutedRunoff'           ); get_ixBvar = iLookBVAR%glacierRoutedRunoff             ! lapsed glacier runoff (m s-1)
   case('routingNrgFuture'              ); get_ixBvar = iLookBVAR%routingNrgFuture                ! energy flux of runoff in future time steps (W m-2)
-  case('hypTempPast'                   ); get_ixBvar = iLookBVAR%hypTempPast                     ! reach outlet temperature in past time steps (K)
   case('averageRoutedRunoffTemp'       ); get_ixBvar = iLookBVAR%averageRoutedRunoffTemp         ! temperature of the routed runoff (K)
   case('basin__GlacierMassChange'      ); get_ixBvar = iLookBVAR%basin__GlacierMassChange        ! glacier mass change per unit glacier area (kg m-2 s-1)
   case('basin__TerminusElev'           ); get_ixBvar = iLookBVAR%basin__TerminusElev             ! surface elevation of the lowest glacier ice (m)
