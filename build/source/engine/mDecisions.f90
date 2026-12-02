@@ -758,11 +758,12 @@ subroutine mDecisions(err,message)
       err=10; message=trim(message)//"unknown option for method used to write model output [option="//trim(model_decisions(iLookDECISIONS%write_buff)%cDecision)//"]"; return
   end select
 
-  ! the temperature of the groundwater reaching the channel
-  ! NOTE: soilBase is the default, so an existing configuration keeps the behaviour it had
+  ! the temperature of the groundwater reaching the channel: a bucket aquifer must carry the heat its recharge brings
   select case(trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision))
-    case('soilBase','notPopulatedYet'); model_decisions(iLookDECISIONS%gwTemp)%iDecision = soilBaseGW       ! the deepest soil layer that carries water (default)
-    case('aquiferTemp'               ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
+    case('notPopulatedYet')
+      model_decisions(iLookDECISIONS%gwTemp)%iDecision = merge(aquiferTempState, soilBaseGW, model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket)
+    case('soilBase'   ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = soilBaseGW       ! the deepest soil layer that carries water
+    case('aquiferTemp'); model_decisions(iLookDECISIONS%gwTemp)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
     case default
       err=10; message=trim(message)//"unknown option for the groundwater temperature [option="//trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision)//"]"; return
   end select
@@ -781,8 +782,6 @@ subroutine mDecisions(err,message)
   select case(trim(model_decisions(iLookDECISIONS%hyporhTdyn)%cDecision))
     case('none','notPopulatedYet'); model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision = noHyporheic    ! no exchange with the bed (default)
     case('bedStore'              ); model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision = hyporheicBed   ! exchange with the bed's top layer
-    case('proxy')
-      err=10; message=trim(message)//"hyporhTdyn proxy was removed: it does not conserve energy; use bedStore"; return
     case default
       err=10; message=trim(message)//"unknown option for hyporheic exchange [option="//trim(model_decisions(iLookDECISIONS%hyporhTdyn)%cDecision)//"]"; return
   end select
@@ -816,6 +815,12 @@ subroutine mDecisions(err,message)
         trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': bedrock layers would give the aquifer a second temperature'
       err=20; return
     endif
+  ! soilBase would send the bucket's baseflow out at the soil base's temperature, not with the heat its recharge carried in
+  else if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == soilBaseGW .and. &
+          model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket)then
+    message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp with groundwatr = '// &
+      trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': soilBase does not conserve the heat in the bucket'
+    err=20; return
   ! the aquifer temperature is a state of the big-bucket store, so there is nothing for it to attach to without one
   else if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. &
           model_decisions(iLookDECISIONS%groundwatr)%iDecision /= bigBucket)then

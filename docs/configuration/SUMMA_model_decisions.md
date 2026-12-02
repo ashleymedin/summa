@@ -68,7 +68,7 @@ There are 44 model decisions. Defaults (used for `notPopulatedYet` where accepte
 | 44 | [write_buff](#write_buff) | **writePerStep**, writeFullSeries | how model output is buffered before writing |
 | 45 | [deepTherml](#deeptherml) | **none**, bedrockLyrs | deep thermal state below the hydrologically active soil column |
 | 46 | [hyporhTdyn](#hyporhtdyn) | **none**, bedStore | hyporheic exchange in a stream domain |
-| 47 | [gwTemp](#gwtemp) | **soilBase**, aquiferTemp | temperature of the groundwater reaching the channel |
+| 47 | [gwTemp](#gwtemp) | **soilBase** (**aquiferTemp** with a bucket), aquiferTemp | temperature of the groundwater reaching the channel |
 
 ---
 
@@ -639,12 +639,14 @@ stops with that message, and a parameter file listing `hypLag` is read with a wa
 
 | Option | Description |
 |---|---|
-| soilBase | the deepest soil layer that carries water, floored at freezing (default; also selected by `notPopulatedYet`) |
-| aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature |
+| soilBase | the deepest soil layer that carries water, floored at freezing (default without an aquifer) |
+| aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature (default with `bigBuckt` or `bbLatflow`) |
 
 `soilBase` is the deepest soil layer that carries water, floored at freezing: the water leaving the
 column is liquid even where the layer it left is frozen. With `bedrockLyrs` that is the base of the
-active layers, not of the bedrock.
+active layers, not of the bedrock. It needs drainage that leaves the column directly: with a bucket
+aquifer the baseflow would leave at the soil base's temperature, not with the heat its recharge
+carried in, so `soilBase` is rejected with `bigBuckt` and `bbLatflow`.
 
 `aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
 variable). Recharge arrives at the temperature of the deepest soil layer that carries water and
@@ -659,9 +661,7 @@ so the store relaxes towards the recharge temperature with a time constant of st
 recharge, which for a real aquifer is months to years. That damping is the point. How much you
 get depends on how much water the store holds: with `aquiferScaleFactor` and
 `aquiferBaseflowRate` set so the bucket is nearly empty, the aquifer temperature simply tracks
-the drainage. `gwMixDepth` (m, **local**, default 0 for the whole store) limits the mixing to the
-top of the aquifer, the water that moves; the store's time constant is then that depth over the
-recharge.
+the drainage.
 
 It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integrates the store, or
 `modflow` and `modLatflow`, where MODFLOW 6 GWE carries the aquifer temperature instead and hands

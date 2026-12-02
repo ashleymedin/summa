@@ -255,7 +255,6 @@ subroutine coupled_em(&
   logical(lgt)                         :: computeVegFluxOld        ! flag to indicate if we are computing fluxes over vegetation on the previous sub step
   logical(lgt)                         :: includeAquifer           ! flag to denote that an aquifer is included
   real(rkind)                          :: rechargeTemp             ! temperature of the water recharging the aquifer (K)
-  real(rkind)                          :: mixStorage               ! water of the aquifer the recharge mixes with (m)
   logical(lgt)                         :: modifiedLayers           ! flag to denote that snow layers were modified
   logical(lgt)                         :: modifiedVegState         ! flag to denote that vegetation states were modified
   integer(i4b)                         :: maxSnowIceLayers         ! maximum number of snow/firn/ice layers
@@ -2136,15 +2135,12 @@ subroutine coupled_em(&
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
-          gwMixDepth            => mpar_data%var(iLookPARAM%gwMixDepth)%dat(1)          ,& ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
           ! the recharge is liquid water at the temperature of the deepest soil layer that carries it
           rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1)), Tfreeze)
-          mixStorage = scalarAquiferStorage
-          if(gwMixDepth > 0._rkind) mixStorage = min(scalarAquiferStorage, gwMixDepth)
           if(averageAquiferRecharge > 0._rkind)then
-            if(mixStorage > verySmall)then
-              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/mixStorage)
+            if(scalarAquiferStorage > verySmall)then
+              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/scalarAquiferStorage)
             else
               scalarAquiferTemp = rechargeTemp ! an empty store mixes within the step
             endif

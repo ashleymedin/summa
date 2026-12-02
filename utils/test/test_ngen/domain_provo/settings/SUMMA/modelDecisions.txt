@@ -43,7 +43,7 @@ read_force                      readPerStep     ! (31) method used to read forci
 write_buff                      writePerStep    ! (32) method used to write model output
 deepTherml                      none            ! (33) choice of deep thermal state below the soil column
 hyporhTdyn                      none            ! (34) hyporheic exchange in a stream domain
-gwTemp                          soilBase        ! (35) temperature of the groundwater reaching the channel
+gwTemp                          aquiferTemp     ! (35) temperature of the groundwater reaching the channel
 ! ***********************************************************************************************
 ! ***** description of the options available -- nothing below this point is read ****************
 ! ***********************************************************************************************

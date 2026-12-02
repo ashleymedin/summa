@@ -118,7 +118,7 @@ contains
   ! skip deprecated parameters (for backwards compatibility with existing parameter input files)
   if (trim(varName) == 'upperBoundTheta' .or. trim(varName) == 'lowerBoundTheta' .or. &
       trim(varName) == 'gwTempWindow'    .or. trim(varName) == 'C_ATGW'          .or. &
-      trim(varName) == 'hypLag'          )then
+      trim(varName) == 'hypLag'          .or. trim(varName) == 'gwMixDepth'     )then
     write(iulog,'(a)') "WARNING: deprecated parameter '"//trim(varName)//"' found in parameter input file -- ignoring this parameter"
     cycle
   end if
@@ -379,11 +379,6 @@ contains
     parFallback(iLookPARAM%lakeSnowDensity)%default_val = 300._rkind ! wind-packed snow on lake ice, 250-350 kg m-3 (Sturm and Liston, 2003)
     parFallback(iLookPARAM%lakeSnowDensity)%lower_limit = 50._rkind
     parFallback(iLookPARAM%lakeSnowDensity)%upper_limit = 450._rkind
-  end if
-  if (parFallback(iLookPARAM%gwMixDepth)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%gwMixDepth)%default_val = 0._rkind ! the whole aquifer store (m)
-    parFallback(iLookPARAM%gwMixDepth)%lower_limit = 0._rkind
-    parFallback(iLookPARAM%gwMixDepth)%upper_limit = 10._rkind
   end if
   if (parFallback(iLookPARAM%wetlandPoolCooling)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%wetlandPoolCooling)%default_val = 0._rkind ! no pooling, the HRU's air (K)

@@ -462,7 +462,6 @@ contains
   case('lakeWhiteIceDensity'      ); get_ixParam = iLookPARAM%lakeWhiteIceDensity    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
   case('lakeSnowDensity'          ); get_ixParam = iLookPARAM%lakeSnowDensity        ! least density of new snow on a wetland or stream, wind-packed (kg m-3)
   case('wetlandPoolCooling'       ); get_ixParam = iLookPARAM%wetlandPoolCooling     ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
-  case('gwMixDepth'               ); get_ixParam = iLookPARAM%gwMixDepth             ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
   case('wetlandStorageK'          ); get_ixParam = iLookPARAM%wetlandStorageK        ! storage time constant of the wetland outflow (s)
   case('wetlandMinDepth'          ); get_ixParam = iLookPARAM%wetlandMinDepth        ! mean liquid depth of a wetland filled to its outlet (m)
   ! lower boundary condition for thermodynamics

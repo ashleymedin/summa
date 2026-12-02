@@ -161,10 +161,9 @@ covers the user-facing highlights.
   now floored at freezing since the water leaving is liquid even where the layer it left is frozen.
   `aquiferTemp` gives the aquifer its own temperature `scalarAquiferTemp` (a new, optional restart
   variable): recharge arrives at the temperature of the deepest soil layer that carries water and
-  mixes into the top `gwMixDepth` of the store (new parameter, m; 0, the default, for all of it)
-  while the outflows leave at the store's temperature, so the store damps and lags the seasonal
-  cycle. It needs `groundwatr = bigBuckt`, or a MODFLOW aquifer, where GWE carries the temperature. Existing configurations get `soilBase`
-  and are unchanged except for the freezing floor.
+  mixes into the store while the outflows leave at the store's temperature, so the store damps and lags the seasonal
+  cycle. It needs `groundwatr = bigBuckt`, or a MODFLOW aquifer, where GWE carries the temperature. With a bucket aquifer it is the
+  default and `soilBase` is rejected, as the bucket's baseflow would otherwise leave without the heat its recharge carried in.
 - Fixed: writing a restart file failed with "String match to name in use" for any run with more
   than one GRU and a glacier grid, because the grid write was called once per GRU when it
   already loops over every GRU itself.
