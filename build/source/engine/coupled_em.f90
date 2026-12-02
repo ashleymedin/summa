@@ -227,6 +227,7 @@ subroutine coupled_em(&
   integer(i4b)                         :: nLakeFrz                 ! number of frozen (ice cover) lake layers at the top of the lake
   real(rkind)                          :: streamFrozenDepth        ! water the stream column holds frozen, as liquid water equivalent (m)
   real(rkind)                          :: liqImpose                ! liquid depth imposed on the water column of a stream or wetland (m)
+  logical(lgt)                         :: openStream               ! flag: a stream with no snow layers and no ice cover
   real(rkind)                          :: wetDepth                 ! liquid depth of a wetland at the start of the data step (m)
   real(rkind)                          :: wetInflow                ! inflow to a wetland per unit area (m s-1)
   real(rkind)                          :: wetFill                  ! time the inflow takes to fill a wetland to its outlet (s)
@@ -286,7 +287,7 @@ subroutine coupled_em(&
   ! check SWE
   real(rkind)                          :: oldSWE                   ! SWE at the start of the substep
   real(rkind)                          :: floodSnow                ! snow one call of lakeIceCover flooded into white ice (kg m-2)
-  real(rkind)                          :: floodSnowTotal           ! snow flooded into white ice over the data step (kg m-2)
+  real(rkind)                          :: floodSnowTotal           ! snow the water took over the data step, flooded into white ice or melted (kg m-2)
   real(rkind)                          :: floodSnowSave            ! the same at the start of the outer step, kept for a failed step (kg m-2)
   real(rkind)                          :: delSWE                   ! change in SWE over the subtep
   real(rkind)                          :: innerEffRainfall         ! inner step average effective rainfall into snow (kg m-2 s-1)
@@ -904,6 +905,15 @@ subroutine coupled_em(&
             case(.true.);  diag_data%var(iVar)%dat(:) = diag_temp%var(iVar)%dat(:)
           end select
         end do  ! looping through variables
+
+        ! *** snow on an open stream melts into the flowing water, cooling the whole liquid column, and joins the reach...
+        ! ---------------------------------------------------------------------------------------------------------------
+        openStream = indx_data%var(iLookINDEX%domType)%dat(1)==stream .and. indx_data%var(iLookINDEX%nSnow)%dat(1)==0 .and. &
+                     indx_data%var(iLookINDEX%nLakeFrz)%dat(1)==0 .and. indx_data%var(iLookINDEX%nLake)%dat(1)>0
+        if(openStream)then
+          call streamSnowMelt(indx_data%var(iLookINDEX%nLake)%dat(1),(enthalpyStateVec .or. computeEnthalpy),prog_data,diag_data,floodSnow)
+          floodSnowTotal = floodSnowTotal + floodSnow
+        end if
 
         ! *** merge/sub-divide snow/firn/ice layers...
         ! -----------------------------------
@@ -1680,7 +1690,7 @@ subroutine coupled_em(&
     do iVar=1,size(averageFlux_meta)
       flux_data%var(averageFlux_meta(iVar)%ixParent)%dat(:) = flux_mean%var(iVar)%dat(:)
     end do
-    ! snow flooded into white ice left the snowpack; on a stream, the reach carries the ice it became
+    ! snow flooded into white ice or melted into open water left the snowpack; on a stream, the reach carries it
     oldSWE = oldSWE - floodSnowTotal
     if(indx_data%var(iLookINDEX%domType)%dat(1)==stream) flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) = &
       flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) + floodSnowTotal/(iden_water*data_step)
@@ -2406,6 +2416,44 @@ contains
     enth = enthTemp - iden_water*LH_fus*volIce
   end function layerEnth
 end subroutine aquiferRockHeat
+
+! *********************************************************************************************************
+! private subroutine streamSnowMelt: melt the "snow without a layer" on an open stream with the heat of its liquid column
+! *********************************************************************************************************
+! Each water layer gives the same fraction of its heat above freezing; the melt, at freezing, joins the reach.
+subroutine streamSnowMelt(nLake,doEnthalpy,prog_data,diag_data,melt)
+  USE multiconst,only:Cp_water,Cp_air,iden_air                 ! specific heats (J kg-1 K-1), density of air (kg m-3)
+  implicit none
+  integer(i4b),intent(in)          :: nLake                    ! number of water layers (no snow layers above)
+  logical(lgt),intent(in)          :: doEnthalpy               ! flag to keep the layer enthalpy
+  type(var_dlength),intent(inout)  :: prog_data                ! prognostic variables
+  type(var_dlength),intent(inout)  :: diag_data                ! diagnostic variables
+  real(rkind),intent(out)          :: melt                     ! snow melted (kg m-2)
+  real(rkind)                      :: heatAbove(nLake)         ! heat of each water layer above freezing (J m-2)
+  real(rkind)                      :: keep                     ! fraction of the heat above freezing kept (-)
+  associate(scalarSWE => prog_data%var(iLookPROG%scalarSWE)%dat(1), scalarSnowDepth => prog_data%var(iLookPROG%scalarSnowDepth)%dat(1), &
+            mLayerTemp => prog_data%var(iLookPROG%mLayerTemp)%dat(1:nLake), &
+            mLayerDepth => prog_data%var(iLookPROG%mLayerDepth)%dat(1:nLake), mLayerVolFracWat => prog_data%var(iLookPROG%mLayerVolFracWat)%dat(1:nLake), &
+            mLayerVolFracIce => prog_data%var(iLookPROG%mLayerVolFracIce)%dat(1:nLake), mLayerEnthalpy => prog_data%var(iLookPROG%mLayerEnthalpy)%dat(1:nLake), &
+            mLayerEnthTemp => diag_data%var(iLookDIAG%mLayerEnthTemp)%dat(1:nLake))
+    melt = 0._rkind
+    if(scalarSWE <= 0._rkind) return
+    heatAbove = merge((iden_water*Cp_water*mLayerVolFracWat + iden_air*Cp_air*(1._rkind - mLayerVolFracWat))*(mLayerTemp - Tfreeze)*mLayerDepth, &
+                      0._rkind, mLayerTemp > Tfreeze .and. mLayerVolFracIce <= 0._rkind)
+    if(sum(heatAbove) <= 0._rkind) return
+    melt = min(scalarSWE, sum(heatAbove)/LH_fus)
+    keep = 1._rkind - melt*LH_fus/sum(heatAbove)
+    where(heatAbove > 0._rkind) mLayerTemp = Tfreeze + (mLayerTemp - Tfreeze)*keep
+    if(doEnthalpy)then
+      where(heatAbove > 0._rkind)
+        mLayerEnthTemp = mLayerEnthTemp*keep
+        mLayerEnthalpy = mLayerEnthTemp
+      end where
+    end if
+    scalarSnowDepth   = scalarSnowDepth*(scalarSWE - melt)/scalarSWE
+    scalarSWE         = scalarSWE - melt
+  end associate
+end subroutine streamSnowMelt
 
 ! *********************************************************************************************************
 ! private subroutine implctMelt: compute melt of the "snow without a layer"
