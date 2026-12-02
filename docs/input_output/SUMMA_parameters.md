@@ -215,8 +215,7 @@ These are the spatially constant, HRU-level parameters set in the [local paramet
 | `lowerBoundNrgFlux` | energy flux at the lower boundary, the geothermal heat flux | W m-2 |
 | `thCond_bedrock` | thermal conductivity of the bedrock below the soil column | W m-1 K-1 |
 | `theta_sat_bedrock` | porosity of the bedrock below the soil column | - |
-| `hypFrac` | fraction of the reach flow returned as hyporheic flow | - |
-| `hypLag` | residence time of the hyporheic flow paths | h |
+| `hypFrac` | fraction of the reach inflow exchanged with the bed | - |
 
 <a id="params_basin"></a>
 ## Basin parameters

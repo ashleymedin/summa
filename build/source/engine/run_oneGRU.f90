@@ -214,6 +214,7 @@ subroutine run_oneGRU(&
   real(rkind)                         :: routedNrgFlux                  ! routed energy flux carried by the runoff (W m-2)
   real(rkind)                         :: notUsedNrgFlux                 ! instantaneous energy flux returned by the routing (W m-2)
   real(rkind)                         :: tempTop                        ! temperature of the water leaving the surface of a domain (K)
+  real(rkind)                         :: rainIn, dripIn, sfcIn          ! throughfall rain, canopy drip, and all water reaching the surface (kg m-2 s-1)
   real(rkind)                         :: tempBot                        ! temperature of the water draining from the bottom of a domain (K)
   real(rkind)                         :: tempGW                         ! temperature of the groundwater reaching the channel (K)
   logical(lgt)                        :: seepToSoil                     ! MODFLOW's land-surface seepage enters the top soil layer
@@ -604,7 +605,14 @@ subroutine run_oneGRU(&
             end if
           endif
           ! the heat carried by the runoff to the channel, all of it liquid water (W m-2 over the GRU)
-          tempTop = max(mLayerTemp(1), Tfreeze)
+          ! surface runoff is the rain, drip and melt that did not infiltrate, at the temperature they reach the soil with
+          tempTop = Tfreeze
+          if(nSnow==0 .and. nLake==0 .and. nSoil>0 .and. flux(iLookFLUX%scalarRainPlusMelt)%dat(1) > 0._rkind)then
+            rainIn  = flux(iLookFLUX%scalarThroughfallRain)%dat(1); dripIn = flux(iLookFLUX%scalarCanopyLiqDrainage)%dat(1)
+            sfcIn   = max(flux(iLookFLUX%scalarRainPlusMelt)%dat(1)*iden_water, rainIn + dripIn)
+            tempTop = (rainIn*max(diag(iLookDIAG%scalarTwetbulb)%dat(1), Tfreeze) + dripIn*max(prog(iLookPROG%scalarCanopyTemp)%dat(1), Tfreeze) &
+                       + (sfcIn - rainIn - dripIn)*Tfreeze)/sfcIn
+          end if
           tempBot = max(mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock), Tfreeze) ! deepest soil layer that carries water
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarSurfaceRunoff)%dat(1)*tempTop
           ! the deep thermal state sets the temperature of the groundwater reaching the channel
@@ -632,11 +640,6 @@ subroutine run_oneGRU(&
           ! NOTE: the stream domain runs in the network pass, so these are the values of the previous step
           bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) + flux(iLookFLUX%scalarStreamRunoff)%dat(1)*fracDOM
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarStreamRunoff)%dat(1)*max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
-          ! this step's outlet temperature for the hyporheic return flow, newest first
-          associate(hypTempPast => bvar(iLookBVAR%hypTempPast)%dat)
-            hypTempPast(2:size(hypTempPast)) = hypTempPast(1:size(hypTempPast)-1)
-            hypTempPast(1) = max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
-          end associate
         else if(typeDOM==wetland)then
           ! the wetland's outflow, and the rain and melt on its water less evaporation, leave at the column temperature;
           ! the outflow of a wetland with another after it in series goes to that one at the next step instead
@@ -1076,7 +1079,7 @@ contains
     q = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*area
     if(q <= 0._rkind) return
     associate(prog => progHRU%hru(iHRU)%dom(iDOM)%var, flux => fluxHRU%hru(iHRU)%dom(iDOM)%var)
-      if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == aquiferTempState)then
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState)then
         temp = prog(iLookPROG%scalarAquiferTemp)%dat(1)
       else
         temp = prog(iLookPROG%mLayerTemp)%dat(size(prog(iLookPROG%mLayerTemp)%dat)) ! the bottom soil layer it rises through

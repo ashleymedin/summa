@@ -99,7 +99,7 @@ USE mDecisions_module,only:         &
 
 ! look-up values for the treatment of hyporheic exchange in a stream domain
 USE mDecisions_module,only:         &
-                      hyporheicProxy       ! a lagged return of a fraction of the reach flow (Wade et al., 2024)
+                      hyporheicBed         ! a fraction of the reach inflow passes through the bed's top layer and back
 
 ! look-up values for the numerical method
 USE mDecisions_module,only:       &
@@ -255,8 +255,6 @@ subroutine coupled_em(&
   logical(lgt)                         :: computeVegFluxOld        ! flag to indicate if we are computing fluxes over vegetation on the previous sub step
   logical(lgt)                         :: includeAquifer           ! flag to denote that an aquifer is included
   real(rkind)                          :: rechargeTemp             ! temperature of the water recharging the aquifer (K)
-  real(rkind)                          :: mixStorage               ! water of the aquifer the recharge mixes with (m)
-  integer(i4b)                         :: nHyp                     ! number of past steps in the hyporheic residence time (-)
   logical(lgt)                         :: modifiedLayers           ! flag to denote that snow layers were modified
   logical(lgt)                         :: modifiedVegState         ! flag to denote that vegetation states were modified
   integer(i4b)                         :: maxSnowIceLayers         ! maximum number of snow/firn/ice layers
@@ -2100,23 +2098,11 @@ subroutine coupled_em(&
                                             /sum(mLayerDepth(nSnow+nLake+nSoil+1:nLayers))
       
       ! -----
-      ! * temperature of the hyporheic return flow...
-      ! ---------------------------------------------
-      ! the reach's own outlet temperature over the previous hypLag hours (Wade et al. 2024, EMS, eq. 11)
-      if(indx_data%var(iLookINDEX%domType)%dat(1)==stream .and. model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision == hyporheicProxy)then
-        associate(&
-          scalarHypTemp => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1)    ,& ! temperature of the hyporheic return flow (K)
-          hypLag        => mpar_data%var(iLookPARAM%hypLag)%dat(1)          ,& ! residence time of the hyporheic flow paths (h)
-          hypTempPast   => bvar_data%var(iLookBVAR%hypTempPast)%dat          ) ! reach outlet temperature in past time steps (K)
-          nHyp = max(1, min(size(hypTempPast), nint(hypLag*secprhour/data_step)))
-          nHyp = count(hypTempPast(1:nHyp) > 0._rkind) ! only the steps that have been filled
-          if(nHyp > 0)then
-            scalarHypTemp = sum(hypTempPast(1:nHyp))/real(nHyp, rkind)
-          else
-            scalarHypTemp = realMissing
-          endif
-        end associate
-      endif
+      ! * temperature of the hyporheic bed layer...
+      ! -------------------------------------------
+      ! the top soil layer under a reach, which the next substep's hyporheic flow passes through only while it is thawed
+      if(indx_data%var(iLookINDEX%domType)%dat(1)==stream .and. model_decisions(iLookDECISIONS%hyporhTdyn)%iDecision == hyporheicBed .and. nSoil>0) &
+        diag_data%var(iLookDIAG%scalarHypTemp)%dat(1) = prog_data%var(iLookPROG%mLayerTemp)%dat(nSnow+nLake+1)
 
       ! -----
       ! * frozen ground: the frost table and the active layer...
@@ -2149,15 +2135,12 @@ subroutine coupled_em(&
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
-          gwMixDepth            => mpar_data%var(iLookPARAM%gwMixDepth)%dat(1)          ,& ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
           ! the recharge is liquid water at the temperature of the deepest soil layer that carries it
           rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1)), Tfreeze)
-          mixStorage = scalarAquiferStorage
-          if(gwMixDepth > 0._rkind) mixStorage = min(scalarAquiferStorage, gwMixDepth)
           if(averageAquiferRecharge > 0._rkind)then
-            if(mixStorage > verySmall)then
-              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/mixStorage)
+            if(scalarAquiferStorage > verySmall)then
+              scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/scalarAquiferStorage)
             else
               scalarAquiferTemp = rechargeTemp ! an empty store mixes within the step
             endif

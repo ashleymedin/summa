@@ -76,7 +76,7 @@ USE mDecisions_module,only:      &
  modLatflow,                     &  ! lateral flow between soil columns, coupled to MODFLOW 6
  aquiferTempState,               &  ! the aquifer temperature, from MODFLOW 6 GWE under coupling
  ! look-up values for the treatment of hyporheic exchange in a stream domain
- hyporheicProxy                     ! a lagged return of a fraction of the reach flow (Wade et al., 2024)
+ hyporheicBed                       ! a fraction of the reach inflow passes through the bed's top layer and back
 ! -------------------------------------------------------------------------------------------------
 implicit none
 private
@@ -127,7 +127,8 @@ subroutine snowLakeSoilGlceNrgFlux(&
   logical(lgt)                        :: aquiferBase                ! prescribed lower temperature is the coupled aquifer's
   real(rkind)                         :: baseTemp                   ! temperature the lower boundary conducts to (K)
   real(rkind)                         :: baseDz                     ! distance from the bottom layer mid-point to baseTemp (m)
-  real(rkind)                         :: hypFlow                    ! hyporheic return flow (m3 s-1)
+  integer(i4b)                        :: bedTop                     ! the interface between a reach's water and its bed
+  real(rkind)                         :: hHyp                       ! heat exchanged by the hyporheic flow per unit area and temperature difference (W m-2 K-1)
   real(rkind)                         :: lakeLiqDepth               ! total liquid depth of the lake layers (m)
   real(rkind)                         :: advScale                   ! rho*Cp/(area*liquid depth): converts m3 s-1 K to J m-3 s-1 of water (J m-6 K-1)
   real(rkind)                         :: wetArea                    ! area the inflows of a stream or wetland column spread over (m2)
@@ -178,9 +179,9 @@ subroutine snowLakeSoilGlceNrgFlux(&
     scalarStreamDepth          => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1),        & ! intent(in):    mean depth of the reach water (m)
     scalarStreamVelocity       => diag_data%var(iLookDIAG%scalarStreamVelocity)%dat(1),     & ! intent(in):    reach mean velocity (m s-1)
     scalarStreamWetFrac        => diag_data%var(iLookDIAG%scalarStreamWetFrac)%dat(1),      & ! intent(in):    wetted width of the reach over its full width (-)
-    scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic return flow (K)
+    scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic bed layer at the start of the substep (K)
     scalarStreamFrictionHeat   => flux_data%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1),& ! intent(in):    heat the reach flow dissipates falling through the reach (W m-2)
-    hypFrac                    => mpar_data%var(iLookPARAM%hypFrac)%dat(1),                & ! intent(in):    fraction of the reach flow returned as hyporheic flow (-)
+    hypFrac                    => mpar_data%var(iLookPARAM%hypFrac)%dat(1),                & ! intent(in):    fraction of the reach inflow exchanged with the bed (-)
     ! input: derivatives
     dThermalC_dWatAbove        => in_snowLakeSoilGlceNrgFlux % dThermalC_dWatAbove,  & ! intent(in): derivative in the thermal conductivity w.r.t. water state in the layer above
     dThermalC_dWatBelow        => in_snowLakeSoilGlceNrgFlux % dThermalC_dWatBelow,  & ! intent(in): derivative in the thermal conductivity w.r.t. water state in the layer above
@@ -269,6 +270,12 @@ subroutine snowLakeSoilGlceNrgFlux(&
       iceBase   = nSnow + nLakeFrz
       hIceWater = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind
     end if
+    ! hyporheic flow enters a thawed bed at the water's temperature and returns at the bed's, rho*c*q*(T_water - T_bed) down
+    bedTop = integerMissing; hHyp = 0._rkind
+    if(domType==stream .and. ix_hyporhTdyn==hyporheicBed .and. nLakeFrz<nLake .and. nSoil>0 .and. DOMarea>0._rkind .and. scalarHypTemp>Tfreeze)then
+      bedTop = nSnow + nLake
+      hHyp   = iden_water*Cp_water*hypFrac*max(scalarStreamInflow + scalarStreamLatInflow, 0._rkind)/DOMarea
+    end if
     do iLayer=ixTop,ixBot
       if(iLayer==nLayers-noThetaChange .and. zeroFlux_noThetaBdry)then
         iLayerConductiveFlux(iLayer) = 0._rkind ! all melt energy absorbed in top layers of glacier ice, note the flux is from the end of the previous time step
@@ -295,6 +302,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
                                         (mLayerHeight(iLayer+1) - mLayerHeight(iLayer))
         if(iLayer==iceBase .and. mLayerTempTrial(iLayer+1)>Tfreeze) &
           iLayerConductiveFlux(iLayer) = iLayerConductiveFlux(iLayer) - hIceWater*(mLayerTempTrial(iLayer+1) - Tfreeze)
+        if(iLayer==bedTop) iLayerConductiveFlux(iLayer) = iLayerConductiveFlux(iLayer) + hHyp*(mLayerTempTrial(iLayer) - mLayerTempTrial(iLayer+1))
       end if ! the type of layer
     end do  ! end looping through layers
     if(ixBot==nLayers) scalarLowerBoundNrgFlux = iLayerConductiveFlux(nLayers)
@@ -318,9 +326,6 @@ subroutine snowLakeSoilGlceNrgFlux(&
       dLakeAdvNrgFlux_dLiq(:)   = 0._rkind
       dLakeAdvNrgFlux_dDepth(:) = 0._rkind
       if(domType==stream .or. domType==wetland)then
-        ! a fraction of the reach flow returns at the temperature it had hypLag ago (Wade et al. 2024, EMS, eqs. 11-12)
-        hypFlow = 0._rkind
-        if(domType==stream .and. ix_hyporhTdyn==hyporheicProxy .and. scalarHypTemp > 0._rkind) hypFlow = hypFrac*(scalarStreamInflow + scalarStreamLatInflow)
         lakeLiqDepth = sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracLiqTrial(nSnow+nLakeFrz+1:nSnow+nLake))
         ! a reach's inflows spread over its wetted width only, the water it has at that flow
         wetArea = DOMarea
@@ -331,12 +336,10 @@ subroutine snowLakeSoilGlceNrgFlux(&
             if(iLayer<ixTop .or. iLayer>ixBot) cycle ! scalar solution: only the layer being solved
             srcPerLiq = advScale*( scalarStreamInflow   *(scalarStreamInflowTemp    - mLayerTempTrial(iLayer)) &
                                  + scalarStreamLatInflow*(scalarStreamLatInflowTemp - mLayerTempTrial(iLayer)) &
-                                 + scalarStreamSfcInflow*wetArea*(scalarStreamSfcInflowTemp - mLayerTempTrial(iLayer)) &
-                                 + hypFlow*(scalarHypTemp - mLayerTempTrial(iLayer)) ) &
+                                 + scalarStreamSfcInflow*wetArea*(scalarStreamSfcInflowTemp - mLayerTempTrial(iLayer)) ) &
                       + scalarStreamFrictionHeat/lakeLiqDepth
             mLayerLakeAdvNrgFlux(iLayer-nSnow)   = mLayerVolFracLiqTrial(iLayer)*srcPerLiq
-            dLakeAdvNrgFlux_dTemp(iLayer-nSnow)  = -mLayerVolFracLiqTrial(iLayer)*advScale*(scalarStreamInflow + scalarStreamLatInflow + scalarStreamSfcInflow*wetArea &
-                                                   + hypFlow)
+            dLakeAdvNrgFlux_dTemp(iLayer-nSnow)  = -mLayerVolFracLiqTrial(iLayer)*advScale*(scalarStreamInflow + scalarStreamLatInflow + scalarStreamSfcInflow*wetArea)
             ! the source also depends on the liquid water, directly and through the liquid depth it is spread over
             dLakeAdvNrgFlux_dLiq(iLayer-nSnow)   = srcPerLiq
             dLakeAdvNrgFlux_dDepth(iLayer-nSnow) = -mLayerLakeAdvNrgFlux(iLayer-nSnow)/lakeLiqDepth
@@ -414,6 +417,10 @@ subroutine snowLakeSoilGlceNrgFlux(&
         dFlux_dTempAbove(iLayer) = -dThermalC_dTempAbove(iLayer) * ( mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer) )/dz + iLayerThermalC(iLayer)/dz
         dFlux_dTempBelow(iLayer) = -dThermalC_dTempBelow(iLayer) * ( mLayerTempTrial(iLayer+1) - mLayerTempTrial(iLayer) )/dz - iLayerThermalC(iLayer)/dz
         if(iLayer==iceBase .and. mLayerTempTrial(iLayer+1)>Tfreeze) dFlux_dTempBelow(iLayer) = dFlux_dTempBelow(iLayer) - hIceWater
+        if(iLayer==bedTop)then
+          dFlux_dTempAbove(iLayer) = dFlux_dTempAbove(iLayer) + hHyp
+          dFlux_dTempBelow(iLayer) = dFlux_dTempBelow(iLayer) - hHyp
+        end if
       end if  ! type of layer (upper, internal, or lower)
     end do  ! end looping through layers
 

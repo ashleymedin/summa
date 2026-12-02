@@ -224,7 +224,7 @@ The tables below list the time-varying variables that can be requested in the [o
 | `scalarStreamSfcInflowTemp` | temperature of the rain plus melt entering the open water column | K |
 | `scalarFrostTableDepth` | depth to the top of the shallowest frozen soil layer | m |
 | `scalarActiveLayerDepth` | thickness of the soil above the perennially frozen ground below it | m |
-| `scalarHypTemp` | temperature of the hyporheic return flow | K |
+| `scalarHypTemp` | temperature of the hyporheic bed layer at the start of the step | K |
 | `scalarInfilLimAqfr` | aquifer control on the infiltrating area | - |
 | `scalarAquiferReject` | recharge rejected below the soil column, returned to its base | m s-1 |
 
@@ -372,6 +372,5 @@ The tables below list the time-varying variables that can be requested in the [o
 | `glacFirnRunoffFuture` | per glacier firn reservoir runoff in future time steps | m s-1 |
 | `glacierRoutedRunoff` | lapsed glacier runoff | m s-1 |
 | `routingNrgFuture` | energy flux of runoff in future time steps | W m-2 |
-| `hypTempPast` | reach outlet temperature in past time steps | K |
 | `averageRoutedRunoffTemp` | temperature of the routed runoff | K |
 | `basin__GlacierMassChange` | glacier mass change per unit glacier area | kg m-2 s-1 |

@@ -372,8 +372,7 @@ MODULE var_lookup
   integer(i4b)    :: thCond_bedrock        = integerMissing    ! thermal conductivity of the bedrock below the soil column (W m-1 K-1)
   integer(i4b)    :: theta_sat_bedrock     = integerMissing    ! porosity of the bedrock below the soil column (-)
   ! hyporheic exchange in a stream domain
-  integer(i4b)    :: hypFrac               = integerMissing    ! fraction of the reach flow returned as hyporheic flow (-)
-  integer(i4b)    :: hypLag                = integerMissing    ! residence time of the hyporheic flow paths (h)
+  integer(i4b)    :: hypFrac               = integerMissing    ! fraction of the reach inflow exchanged with the bed as hyporheic flow (-)
   ! Oudin et al. (2005) potential evaporation parameters
   integer(i4b)    :: oudinPETScaleK1       = integerMissing    ! Oudin PET formula scaling factor (deg C)
   integer(i4b)    :: oudinPETTempThrK2     = integerMissing    ! Oudin PET formula temperature threshold (deg C)
@@ -400,7 +399,6 @@ MODULE var_lookup
   integer(i4b)    :: lakeWhiteIceDensity   = integerMissing    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
   integer(i4b)    :: lakeSnowDensity       = integerMissing    ! least density of new snow on a wetland or stream, packed by the wind over open ice (kg m-3)
   integer(i4b)    :: wetlandPoolCooling    = integerMissing    ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
-  integer(i4b)    :: gwMixDepth            = integerMissing    ! water depth of the aquifer the recharge mixes with, 0 for all of it (m)
  endtype iLook_param
 
  ! ***********************************************************************************************************
@@ -598,7 +596,7 @@ MODULE var_lookup
   integer(i4b)    :: scalarFrostTableDepth           = integerMissing ! depth below the soil surface of the top of the shallowest frozen soil layer (m)
   integer(i4b)    :: scalarActiveLayerDepth          = integerMissing ! thickness of the soil above the perennially frozen ground below it (m)
   ! hyporheic exchange
-  integer(i4b)    :: scalarHypTemp                   = integerMissing ! temperature of the hyporheic return flow (K)
+  integer(i4b)    :: scalarHypTemp                   = integerMissing ! temperature of the bed layer the hyporheic flow passes through, at the start of the step (K)
   ! coupled groundwater
   integer(i4b)    :: scalarInfilLimAqfr              = integerMissing ! aquifer control on the infiltrating area (-)
   integer(i4b)    :: scalarAquiferReject             = integerMissing ! recharge the aquifer's unsaturated zone rejected, returned to the soil base (m s-1)
@@ -1020,7 +1018,6 @@ MODULE var_lookup
   integer(i4b)    :: glacierRoutedRunoff        = integerMissing ! lapsed glacier runoff (m s-1)
   ! define variables for the temperature of the runoff handed to the river network
   integer(i4b)    :: routingNrgFuture           = integerMissing ! energy flux of runoff in future time steps (W m-2)
-  integer(i4b)    :: hypTempPast               = integerMissing ! reach outlet temperature in past time steps, for the hyporheic return flow (K)
   integer(i4b)    :: averageRoutedRunoffTemp    = integerMissing ! temperature of the routed runoff (K)
   integer(i4b)    :: basin__GlacierMassChange   = integerMissing ! glacier mass change per unit glacier area (kg m-2 s-1)
   integer(i4b)    :: basin__TerminusElev        = integerMissing ! surface elevation of the lowest glacier ice (m)
@@ -1142,7 +1139,7 @@ MODULE var_lookup
                                                                         191,192,193,194,195,196,197,198,199,200,&
                                                                         201,202,203,204,205,206,207,208,209,210,&
                                                                         211,212,213,214,215,216,217,218,219,220,&
-                                                                        221,222,223,224,225)
+                                                                        221,222,223)
  ! named variables: model prognostic (state) variables
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1200,7 +1197,7 @@ MODULE var_lookup
  ! named variables: basin-average variables
  type(iLook_bvar),    public,parameter :: iLookBVAR     =iLook_bvar    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
-                                                                         21, 22, 23, 24, 25, 26, 27, 28, 29)
+                                                                         21, 22, 23, 24, 25, 26, 27, 28)
  ! named variables: basin-grid variables
  type(iLook_grid),    public,parameter :: iLookGRID     =iLook_grid    (  1,  2,  3,  4,  5,  6,  7)
  ! named variables in variable type structure

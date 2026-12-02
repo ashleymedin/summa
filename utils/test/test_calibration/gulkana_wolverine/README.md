@@ -11,7 +11,7 @@ several targets, GRUs and reaches; they calibrate nothing.
 | GRU 1, Gulkana | HRUs 1–3 (31.1 km²) and stream HRU 4, draining to reach 1 |
 | GRU 2, Wolverine | HRUs 5–7 (24.3 km²) and stream HRU 8, draining to reach 2 |
 | Wetlands | in HRU 5, the terminus: the proglacial lake (domain 3, 38,000 m², 2 m deep at the start, its area following its volume up to 57,000 m²) and the delta above it (domain 4, 12,000 m²), both open from the start. The delta takes the glacier runoff and drains to the lake (wetlands in series), the lake to the reach |
-| Settings | the Wolverine glacier settings: `deepTherml = bedrockLyrs`, `hyporhTdyn = proxy` |
+| Settings | the Wolverine glacier settings: `deepTherml = bedrockLyrs`, `hyporhTdyn = bedStore` |
 
 | Observation file | Record | Scored by |
 | --- | --- | --- |
