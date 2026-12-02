@@ -399,12 +399,6 @@ contains
     parFallback(iLookPARAM%theta_sat_bedrock)%lower_limit = 0.001_rkind
     parFallback(iLookPARAM%theta_sat_bedrock)%upper_limit = 0.5_rkind
   end if
-  ! averaging window of the air temperature the groundwater follows, only used with gwTemp = airTemp
-  if (parFallback(iLookPARAM%gwTempWindow)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%gwTempWindow)%default_val = 7._rkind ! middle of the 2-14 day range of Wade et al. (2024)
-    parFallback(iLookPARAM%gwTempWindow)%lower_limit = 2._rkind
-    parFallback(iLookPARAM%gwTempWindow)%upper_limit = 14._rkind
-  end if
   ! hyporheic exchange in a stream domain, only used with hyporhTdyn = proxy
   ! NOTE: Wade et al. (2024) tune both, per stream order, over these ranges; the defaults are only a starting point
   if (parFallback(iLookPARAM%hypFrac)%default_val < 0.99_rkind*realMissing) then
@@ -498,14 +492,6 @@ contains
     parFallback(iLookBPAR%latMoraineWidth)%default_val = 200._rkind ! from looking at Alaska glaciers (m)
     parFallback(iLookBPAR%latMoraineWidth)%lower_limit = 0._rkind
     parFallback(iLookBPAR%latMoraineWidth)%upper_limit = 500._rkind
-  endif
-  ! temperature of the groundwater reaching the channel, only used with gwTemp = airTemp
-  if (parFallback(iLookBPAR%C_ATGW)%default_val < 0.99_rkind*realMissing) then
-    ! NOTE: 0 is deep, temporally invariant groundwater and 1 is shallow groundwater following the ground surface.
-    !       Wade et al. (2024) tune this per stream order, so 0.5 is only a neutral starting point for a calibration
-    parFallback(iLookBPAR%C_ATGW)%default_val = 0.5_rkind
-    parFallback(iLookBPAR%C_ATGW)%lower_limit = 0._rkind
-    parFallback(iLookBPAR%C_ATGW)%upper_limit = 1._rkind
   endif
   ! reach width, only used for a GRU with a stream domain
   if (parFallback(iLookBPAR%streamWidthMultip)%default_val < 0.99_rkind*realMissing) then

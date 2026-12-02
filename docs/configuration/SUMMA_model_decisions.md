@@ -68,7 +68,7 @@ There are 44 model decisions. Defaults (used for `notPopulatedYet` where accepte
 | 44 | [write_buff](#write_buff) | **writePerStep**, writeFullSeries | how model output is buffered before writing |
 | 45 | [deepTherml](#deeptherml) | **none**, bedrockLyrs | deep thermal state below the hydrologically active soil column |
 | 46 | [hyporhTdyn](#hyporhtdyn) | **none**, proxy | hyporheic exchange in a stream domain |
-| 47 | [gwTemp](#gwtemp) | **soilBase**, aquiferTemp, airTemp | temperature of the groundwater reaching the channel |
+| 47 | [gwTemp](#gwtemp) | **soilBase**, aquiferTemp | temperature of the groundwater reaching the channel |
 
 ---
 
@@ -650,7 +650,6 @@ empirical fit rather than derived SUMMA physics, which is why this is opt-in and
 |---|---|
 | soilBase | the deepest soil layer that carries water, floored at freezing (default; also selected by `notPopulatedYet`) |
 | aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature |
-| airTemp | groundwater temperature scaled from the air temperature, after Wade et al. (2024) |
 
 `soilBase` is the deepest soil layer that carries water, floored at freezing: the water leaving the
 column is liquid even where the layer it left is frozen. With `bedrockLyrs` that is the base of the
@@ -678,28 +677,3 @@ It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integra
 it back as `scalarAquiferTemp`; GWE takes its recharge at the temperature of the base of the soil
 column. It is rejected at start-up with `qTopmodl` or `noXplict`.
 
-`airTemp` is the cheap alternative of Wade et al. (2024, *Environmental Modelling and
-Software* 171:105866, eq. 9). The groundwater temperature is bounded below by deep groundwater,
-approximated by the mean annual air temperature, and above by the ground surface, approximated
-by a smoothed daily air temperature, and one coefficient picks the effective sourcing depth:
-
-```latex
-T_{GW} = C_{ATGW}\,(AT_D - AT) + AT
-```
-
-`C_ATGW` (0-1) is a **basin** parameter, in `basinParamInfo.txt`, since Wade et al. tune it per
-stream order; `AT_D` is the air temperature averaged over `gwTempWindow` days (2-14 in Wade et
-al.) and `AT` its annual mean. `C_ATGW = 0` is deep, temporally invariant groundwater and
-`C_ATGW = 1` is shallow groundwater that follows the ground surface; the 0.5 default is a
-neutral starting point for a calibration, not a recommendation. Both means are kept as running
-means of the forcing, so no extra input is needed, but the annual mean starts at the first air
-temperature the run sees and needs a year of spin-up before it means what its name says. They
-are written to the restart file (`scalarAirTempWindow`, `scalarAirTempAnnual`), so a spun-up run
-carries them forward.
-
-In permafrost `airTemp` needs care: its lower bound is the mean annual air temperature, which
-is below freezing in the colder interior and northern zones, while real sub-permafrost or talik
-groundwater is at or above 0 C. The result is floored at freezing, so the formula there mostly
-returns 0 C rather than anything physical. That is why it is a per-basin opt-in rather than a
-default: it is useful in parts of Alaska, not all of it. It is not allowed with a MODFLOW aquifer,
-which carries its own temperature.

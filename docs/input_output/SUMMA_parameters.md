@@ -213,7 +213,6 @@ These are the spatially constant, HRU-level parameters set in the [local paramet
 | `wetlandStorageK` | storage time constant of the wetland outflow | s |
 | `wetlandMinDepth` | liquid depth below which a wetland does not drain | m |
 | `lowerBoundNrgFlux` | energy flux at the lower boundary, the geothermal heat flux | W m-2 |
-| `gwTempWindow` | averaging window of the air temperature the groundwater follows | days |
 | `thCond_bedrock` | thermal conductivity of the bedrock below the soil column | W m-1 K-1 |
 | `theta_sat_bedrock` | porosity of the bedrock below the soil column | - |
 | `hypFrac` | fraction of the reach flow returned as hyporheic flow | - |
@@ -237,7 +236,6 @@ These are the spatially constant, GRU-level parameters set in the [basin paramet
 | `wallErosionRate` | glacier wall erosion rate input for debris advection | mm yr-1 |
 | `debrisCritStress` | critical driving stress where debris slides on terminal wedge | Pa |
 | `latMoraineWidth` | lateral moraine width or rockfall length | m |
-| `C_ATGW` | air temperature to groundwater temperature coefficient | - |
 | `streamWidthMultip` | multiplier on the reach width and the stream domain area | - |
 | `glenAFactor` | multiplier on Glen rate factor A | - |
 | `mbGradAbove` | mass balance gradient above the highest glacier domain | mm m-1 yr-1 |

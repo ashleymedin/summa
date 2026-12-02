@@ -368,7 +368,6 @@ MODULE var_lookup
   ! lower boundary condition for thermodynamics
   integer(i4b)    :: lowerBoundNrgFlux     = integerMissing    ! energy flux into the base of the soil column, the geothermal heat flux (W m-2)
   ! temperature of the groundwater reaching the channel
-  integer(i4b)    :: gwTempWindow          = integerMissing    ! averaging window of the air temperature the groundwater follows (days)
   ! thermal-only bedrock at the base of the soil column
   integer(i4b)    :: thCond_bedrock        = integerMissing    ! thermal conductivity of the bedrock below the soil column (W m-1 K-1)
   integer(i4b)    :: theta_sat_bedrock     = integerMissing    ! porosity of the bedrock below the soil column (-)
@@ -451,8 +450,6 @@ MODULE var_lookup
   ! temperature of the aquifer store
   integer(i4b)    :: scalarAquiferTemp           = integerMissing    ! temperature of the water in the aquifer (K)
   ! running means of the air temperature, for the temperature of the groundwater reaching the channel
-  integer(i4b)    :: scalarAirTempWindow         = integerMissing    ! running mean of the air temperature over gwTempWindow (K)
-  integer(i4b)    :: scalarAirTempAnnual         = integerMissing    ! running mean of the air temperature over a year (K)
   ! sediment in a wetland basin
   integer(i4b)    :: scalarWetlandSediment       = integerMissing    ! volume of sediment a wetland has trapped (m3)
  endtype iLook_prog
@@ -978,7 +975,6 @@ MODULE var_lookup
   integer(i4b)    :: debrisCritStress           = integerMissing ! critical driving stress where debris slides on terminal wedge (Pa)
   integer(i4b)    :: latMoraineWidth            = integerMissing ! lateral moraine width or rockfall length (m)
   ! temperature of the groundwater reaching the channel
-  integer(i4b)    :: C_ATGW                     = integerMissing ! air temperature to groundwater temperature coefficient (-)
   ! geometry of the reach a stream domain stands for
   integer(i4b)    :: streamWidthMultip          = integerMissing ! multiplier on the reach width and the stream domain area (-)
   ! glacier flow and the mass balance it is given
@@ -1146,12 +1142,12 @@ MODULE var_lookup
                                                                         191,192,193,194,195,196,197,198,199,200,&
                                                                         201,202,203,204,205,206,207,208,209,210,&
                                                                         211,212,213,214,215,216,217,218,219,220,&
-                                                                        221,222,223,224,225,226)
+                                                                        221,222,223,224,225)
  ! named variables: model prognostic (state) variables
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
-                                                                         31, 32, 33, 34, 35, 36)
+                                                                         31, 32, 33, 34)
  ! named variables: model diagnostic variables
  type(iLook_diag),    public,parameter :: iLookDIAG     =iLook_diag    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1200,7 +1196,7 @@ MODULE var_lookup
                                                                          71, 72, 73, 74)
  ! named variables: basin-average parameters
  type(iLook_bpar),    public,parameter :: iLookBPAR     =iLook_bpar    (  1,  2,  3,  4,  5,  6,  7,  8, 9,  10,&
-                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19)
+                                                                          11, 12, 13, 14, 15, 16, 17, 18)
  ! named variables: basin-average variables
  type(iLook_bvar),    public,parameter :: iLookBVAR     =iLook_bvar    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&

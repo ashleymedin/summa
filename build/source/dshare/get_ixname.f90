@@ -468,7 +468,6 @@ contains
   ! lower boundary condition for thermodynamics
   case('lowerBoundNrgFlux'        ); get_ixParam = iLookPARAM%lowerBoundNrgFlux      ! energy flux at the lower boundary, the geothermal heat flux (W m-2)
   ! temperature of the groundwater reaching the channel
-  case('gwTempWindow'             ); get_ixParam = iLookPARAM%gwTempWindow           ! averaging window of the air temperature the groundwater follows (days)
   ! thermal-only bedrock at the base of the soil column
   case('thCond_bedrock'           ); get_ixParam = iLookPARAM%thCond_bedrock         ! thermal conductivity of the bedrock below the soil column (W m-1 K-1)
   case('theta_sat_bedrock'        ); get_ixParam = iLookPARAM%theta_sat_bedrock      ! porosity of the bedrock below the soil column (-)
@@ -543,8 +542,6 @@ contains
   ! other state variables
   case('scalarAquiferStorage'           ); get_ixProg = iLookPROG%scalarAquiferStorage             ! relative aquifer storage -- above bottom of the soil profile (m)
   case('scalarAquiferTemp'              ); get_ixProg = iLookPROG%scalarAquiferTemp                ! temperature of the water in the aquifer (K)
-  case('scalarAirTempWindow'            ); get_ixProg = iLookPROG%scalarAirTempWindow              ! running mean of the air temperature over gwTempWindow (K)
-  case('scalarAirTempAnnual'            ); get_ixProg = iLookPROG%scalarAirTempAnnual              ! running mean of the air temperature over a year (K)
   case('scalarWetlandSediment'          ); get_ixProg = iLookPROG%scalarWetlandSediment            ! volume of sediment a wetland has trapped (m3)
   case('scalarSurfaceTemp'              ); get_ixProg = iLookPROG%scalarSurfaceTemp                ! surface temperature (K)
   ! coordinate variables
@@ -1131,7 +1128,6 @@ contains
   case('debrisCritStress'         ); get_ixBpar = iLookBPAR%debrisCritStress          ! critical driving stress where debris slides on terminal wedge (Pa)
   case('latMoraineWidth'          ); get_ixBpar = iLookBPAR%latMoraineWidth           ! lateral moraine width or rockfall length (m)
   ! temperature of the groundwater reaching the channel
-  case('C_ATGW'                   ); get_ixBpar = iLookBPAR%C_ATGW                    ! air temperature to groundwater temperature coefficient (-)
   ! geometry of the reach a stream domain stands for
   case('streamWidthMultip'        ); get_ixBpar = iLookBPAR%streamWidthMultip         ! multiplier on the reach width and the stream domain area (-)
   case('streamWidthExp'           ); get_ixBpar = iLookBPAR%streamWidthExp            ! exponent of discharge the wetted width follows (-)

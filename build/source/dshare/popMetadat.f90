@@ -347,7 +347,6 @@ subroutine popMetadat(err,message)
   ! lower boundary condition for thermodynamics
   mpar_meta(iLookPARAM%lowerBoundNrgFlux)              = var_info('lowerBoundNrgFlux'              , 'energy flux at the lower boundary, the geothermal heat flux'      , 'W m-2'           , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! temperature of the groundwater reaching the channel
-  mpar_meta(iLookPARAM%gwTempWindow)                   = var_info('gwTempWindow'                   , 'averaging window of the air temperature the groundwater follows'  , 'days'            , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! thermal-only bedrock at the base of the soil column
   mpar_meta(iLookPARAM%thCond_bedrock)                 = var_info('thCond_bedrock'                 , 'thermal conductivity of the bedrock below the soil column'           , 'W m-1 K-1'  , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%theta_sat_bedrock)              = var_info('theta_sat_bedrock'              , 'porosity of the bedrock below the soil column'                       , '-'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
@@ -393,7 +392,6 @@ subroutine popMetadat(err,message)
   bpar_meta(iLookBPAR%debrisCritStress)                = var_info('debrisCritStress'               , 'critical driving stress where debris slides on terminal wedge'    , 'Pa'              , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bpar_meta(iLookBPAR%latMoraineWidth)                 = var_info('latMoraineWidth'                , 'lateral moraine width or rockfall length'                         , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! temperature of the groundwater reaching the channel
-  bpar_meta(iLookBPAR%C_ATGW)                          = var_info('C_ATGW'                         , 'air temperature to groundwater temperature coefficient'           , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! geometry of the reach a stream domain stands for
   bpar_meta(iLookBPAR%streamWidthMultip)               = var_info('streamWidthMultip'              , 'multiplier on the reach width and the stream domain area'         , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bpar_meta(iLookBPAR%streamWidthExp)                  = var_info('streamWidthExp'                 , 'exponent of discharge the wetted width follows, 0 for full width' , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
@@ -434,8 +432,6 @@ subroutine popMetadat(err,message)
   ! other state variables
   prog_meta(iLookPROG%scalarAquiferStorage)            = var_info('scalarAquiferStorage'           , 'water required to bring aquifer to the bottom of the soil profile', 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarAquiferTemp)               = var_info('scalarAquiferTemp'              , 'temperature of the water in the aquifer'                          , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
-  prog_meta(iLookPROG%scalarAirTempWindow)             = var_info('scalarAirTempWindow'            , 'running mean of the air temperature over gwTempWindow'            , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
-  prog_meta(iLookPROG%scalarAirTempAnnual)             = var_info('scalarAirTempAnnual'            , 'running mean of the air temperature over a year'                  , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarWetlandSediment)           = var_info('scalarWetlandSediment'          , 'volume of sediment a wetland has trapped'                         , 'm3'              , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarSurfaceTemp)               = var_info('scalarSurfaceTemp'              , 'surface temperature (just a copy of the upper-layer temperature)' , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! define coordinate variables

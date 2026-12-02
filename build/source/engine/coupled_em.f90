@@ -95,8 +95,7 @@ USE mDecisions_module,only:       &
 
 ! look-up values for the deep thermal state below the hydrologically active soil column
 USE mDecisions_module,only:         &
-                      aquiferTempState,&   ! a well-mixed temperature carried by the big-bucket aquifer store
-                      airTempGW            ! groundwater temperature scaled from the air temperature (Wade et al., 2024)
+                      aquiferTempState     ! a well-mixed temperature carried by the big-bucket aquifer store
 
 ! look-up values for the treatment of hyporheic exchange in a stream domain
 USE mDecisions_module,only:         &
@@ -257,8 +256,6 @@ subroutine coupled_em(&
   logical(lgt)                         :: includeAquifer           ! flag to denote that an aquifer is included
   real(rkind)                          :: rechargeTemp             ! temperature of the water recharging the aquifer (K)
   real(rkind)                          :: mixStorage               ! water of the aquifer the recharge mixes with (m)
-  real(rkind)                          :: wghtWindow               ! weight of this step in the running mean over gwTempWindow (-)
-  real(rkind)                          :: wghtAnnual               ! weight of this step in the running mean over a year (-)
   integer(i4b)                         :: nHyp                     ! number of past steps in the hyporheic residence time (-)
   logical(lgt)                         :: modifiedLayers           ! flag to denote that snow layers were modified
   logical(lgt)                         :: modifiedVegState         ! flag to denote that vegetation states were modified
@@ -2165,26 +2162,6 @@ subroutine coupled_em(&
               scalarAquiferTemp = rechargeTemp ! an empty store mixes within the step
             endif
           endif  ! with no recharge the store keeps its temperature
-        end associate
-      endif
-
-      ! -----
-      ! * running means of the air temperature...
-      ! -----------------------------------------
-      ! the two bounds of Wade et al. (2024, EMS, eq. 9), as exponential running means weighted by the step
-      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW)then
-        associate(&
-          scalarAirTempWindow => prog_data%var(iLookPROG%scalarAirTempWindow)%dat(1) ,& ! running mean of the air temperature over gwTempWindow (K)
-          scalarAirTempAnnual => prog_data%var(iLookPROG%scalarAirTempAnnual)%dat(1) ,& ! running mean of the air temperature over a year (K)
-          gwTempWindow        => mpar_data%var(iLookPARAM%gwTempWindow)%dat(1)       ,& ! averaging window of the air temperature the groundwater follows (days)
-          scalarAirtemp       => forc_data%var(iLookFORCE%airtemp)                    ) ! air temperature (K)
-          ! absent from the initial conditions file, both means start at the first air temperature seen
-          if(scalarAirTempWindow < 0.99_rkind*realMissing) scalarAirTempWindow = scalarAirtemp
-          if(scalarAirTempAnnual < 0.99_rkind*realMissing) scalarAirTempAnnual = scalarAirtemp
-          wghtWindow = min(data_step/(gwTempWindow*secprday), 1._rkind)
-          wghtAnnual = min(data_step/(365._rkind*secprday),   1._rkind)
-          scalarAirTempWindow = scalarAirTempWindow + wghtWindow*(scalarAirtemp - scalarAirTempWindow)
-          scalarAirTempAnnual = scalarAirTempAnnual + wghtAnnual*(scalarAirtemp - scalarAirTempAnnual)
         end associate
       endif
 

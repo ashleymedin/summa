@@ -184,7 +184,6 @@ integer(i4b),parameter,public :: bedrockLayers        = 384    ! thermal-only be
 ! look-up values for the choice of the temperature of the groundwater reaching the channel
 integer(i4b),parameter,public :: soilBaseGW           = 385    ! the deepest soil layer that carries water, floored at freezing
 integer(i4b),parameter,public :: aquiferTempState     = 382    ! a well-mixed temperature carried by the aquifer store
-integer(i4b),parameter,public :: airTempGW            = 383    ! groundwater temperature scaled from the air temperature (Wade et al., 2024)
 ! look-up values for the choice of hyporheic exchange treatment in a stream domain
 integer(i4b),parameter,public :: noHyporheic          = 391    ! none: no exchange with the bed
 integer(i4b),parameter,public :: hyporheicProxy       = 392    ! a lagged return of a fraction of the flow (Wade et al., 2024)
@@ -764,7 +763,6 @@ subroutine mDecisions(err,message)
   select case(trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision))
     case('soilBase','notPopulatedYet'); model_decisions(iLookDECISIONS%gwTemp)%iDecision = soilBaseGW       ! the deepest soil layer that carries water (default)
     case('aquiferTemp'               ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
-    case('airTemp'                   ); model_decisions(iLookDECISIONS%gwTemp)%iDecision = airTempGW        ! scaled air temperature, Wade et al. (2024)
     case default
       err=10; message=trim(message)//"unknown option for the groundwater temperature [option="//trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision)//"]"; return
   end select
@@ -811,10 +809,9 @@ subroutine mDecisions(err,message)
   ! a MODFLOW aquifer has one temperature source: GWE through the coupler (aquiferTemp), or none at all
   if(model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl .or. &
      model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow)then
-    if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == airTempGW .or. &
-       model_decisions(iLookDECISIONS%deepTherml)%iDecision == bedrockLayers)then
-      message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp (MODFLOW GWE) or soilBase, and "deepTherml" none, with "groundwatr" = '// &
-        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': airTemp or bedrock layers would give the aquifer a second temperature'
+    if(model_decisions(iLookDECISIONS%deepTherml)%iDecision == bedrockLayers)then
+      message=trim(message)//'expect "deepTherml" decision to equal none with "groundwatr" = '// &
+        trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': bedrock layers would give the aquifer a second temperature'
       err=20; return
     endif
   ! the aquifer temperature is a state of the big-bucket store, so there is nothing for it to attach to without one

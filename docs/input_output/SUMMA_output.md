@@ -87,8 +87,6 @@ The tables below list the time-varying variables that can be requested in the [o
 | `mLayerEnthalpy` | enthalpy of the layers | J m-3 |
 | `scalarAquiferStorage` | water required to bring aquifer to the bottom of the soil profile | m |
 | `scalarAquiferTemp` | temperature of the water in the aquifer | K |
-| `scalarAirTempWindow` | running mean of the air temperature over gwTempWindow | K |
-| `scalarAirTempAnnual` | running mean of the air temperature over a year | K |
 | `scalarSurfaceTemp` | surface temperature (just a copy of the upper-layer temperature) | K |
 | `mLayerDepth` | depth of each layer | m |
 | `mLayerHeight` | height of the layer mid-point (top of soil = 0) | m |

@@ -163,13 +163,7 @@ covers the user-facing highlights.
   variable): recharge arrives at the temperature of the deepest soil layer that carries water and
   mixes into the top `gwMixDepth` of the store (new parameter, m; 0, the default, for all of it)
   while the outflows leave at the store's temperature, so the store damps and lags the seasonal
-  cycle. It needs `groundwatr = bigBuckt`, or a MODFLOW aquifer, where GWE carries the temperature. `airTemp` is the
-  coefficient of Wade et al. (2024), which scales the air temperature between its annual mean
-  (deep groundwater) and a smoothed daily mean (the ground surface), with the new basin
-  parameter `C_ATGW`, the new parameter `gwTempWindow`, and new optional restart variables
-  `scalarAirTempWindow` and `scalarAirTempAnnual`. In permafrost `airTemp` needs care: its
-  deep-groundwater bound is the mean annual air temperature, which is below freezing in the
-  colder zones, so the result is mostly clipped at 0 C. Existing configurations get `soilBase`
+  cycle. It needs `groundwatr = bigBuckt`, or a MODFLOW aquifer, where GWE carries the temperature. Existing configurations get `soilBase`
   and are unchanged except for the freezing floor.
 - Fixed: writing a restart file failed with "String match to name in use" for any run with more
   than one GRU and a glacier grid, because the grid write was called once per GRU when it

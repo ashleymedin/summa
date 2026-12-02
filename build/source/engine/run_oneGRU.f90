@@ -105,8 +105,7 @@ USE mDecisions_module,only:       &
 
 ! look-up values for the deep thermal state below the hydrologically active soil column
 USE mDecisions_module,only:       &
- aquiferTempState,                & ! a well-mixed temperature carried by the big-bucket aquifer store
- airTempGW                          ! groundwater temperature scaled from the air temperature (Wade et al., 2024)
+ aquiferTempState                   ! a well-mixed temperature carried by the big-bucket aquifer store
 
  implicit none
 private
@@ -612,10 +611,6 @@ subroutine run_oneGRU(&
           select case(model_decisions(iLookDECISIONS%gwTemp)%iDecision)
             case(aquiferTempState)
               tempGW = max(prog(iLookPROG%scalarAquiferTemp)%dat(1), Tfreeze) ! lags and damps the soil column
-            case(airTempGW)
-              tempGW = max(bparData%var(iLookBPAR%C_ATGW) &
-                           *(prog(iLookPROG%scalarAirTempWindow)%dat(1) - prog(iLookPROG%scalarAirTempAnnual)%dat(1)) &
-                           + prog(iLookPROG%scalarAirTempAnnual)%dat(1), Tfreeze)
             case default
               tempGW = tempBot ! the base of the soil column, already floored at freezing
           end select
