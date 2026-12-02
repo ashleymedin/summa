@@ -136,6 +136,7 @@ glacierWindFactor    = {}
 glacierTempReduction = {}
 albedoMax            = {}
 aquiferBaseflowExp   = {}
+wetlandPoolCooling   = { lower = 0.0, upper = 8.0 }   # K of cold-air pooling over the wetlands while the upland holds snow
 
 
 [calibration.nsga2]

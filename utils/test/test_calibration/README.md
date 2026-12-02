@@ -387,14 +387,14 @@ It calibrates the common parameters.
 ## `test_calibration_gulkana_wolverine.sh` and `test_calibration_wolverine.sh`
 
 Two tests on the `gulkana_wolverine/` domain: Gulkana and Wolverine glaciers as two GRUs, each draining to
-its own mizuRoute reach, scored October 2016 to July 2018 after a spin-up from October 2015. They test
-that a calibration runs, scores and ranks trials on several targets; with the tiny default budget they
-calibrate nothing.
+its own mizuRoute reach, scored October 2016 to July 2018 after a spin-up from October 2015, with
+Wolverine's lake and delta as wetland domains in series. They test that a calibration runs, scores and
+ranks trials on several targets; with the tiny default budget they calibrate nothing.
 
 | Test | Targets |
 | --- | --- |
 | `test_calibration_gulkana_wolverine.sh` | discharge (KGE) at reaches 1 and 2, GRACE storage (RMSE) on GRUs 1 and 2 |
-| `test_calibration_wolverine.sh` | Wolverine only: discharge (KGE) and water temperature (RMSE) at reach 2, seasonal mass balance (RMSE) on GRU 2, a synthetic well (RMSE) at HRU 5 |
+| `test_calibration_wolverine.sh` | Wolverine only: discharge (KGE) and water temperature (RMSE) at reach 2, seasonal mass balance (RMSE) on GRU 2, a synthetic well (RMSE) at HRU 5; searches `wetlandPoolCooling` |
 
 ```bash
 ./test_calibration_gulkana_wolverine.sh [population] [generations] [n_ranks]   # defaults: 4, 3, 5
