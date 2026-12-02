@@ -348,6 +348,7 @@ AFTER tag of v4.0.0-exp-Sundials
       new parameters streamMinDepth, lakeMixingThermalC, lakeIceMinThick, streamWidthMultip; new restart variables routingNrgFuture, nLakeFrz.
      New basin parameter streamWidthMultip scales a stream domain's reach width and area together, 0.5-3, commits ef87668a, ed2535ca Oct 1, 2026
      Wetted width W*min(1,(Q/Q_ref)^b) for a reach's heat and depth (streamWidthExp, streamRefRunoff; 0 for the full width), commit f5efde62 Dec 1, 2026
+     A reach under snow or ice keeps its full width, commit 9d24a5df Dec 2, 2026
      Stream column gains the heat friction dissipates down the reach, new flux scalarStreamFrictionHeat, commit 5e9f4ef6 Oct 1, 2026
      simulation.stream_temp = false skips the stream columns, routing only their precipitation; calibration sets it off without a T_reach target unless the config says, commits 145cb32a, b7dcda37 Nov 4, 2026
      White ice: snow that sinks a lake or stream cover floods into slush above the black ice, frozen at lakeWhiteIceDensity (output scalarLakeWhiteIceThick), commits cdcd1d9b and 5e428c6f Nov 23, 2026
