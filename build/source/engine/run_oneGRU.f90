@@ -612,7 +612,7 @@ subroutine run_oneGRU(&
             tempTop = (rainIn*max(diag(iLookDIAG%scalarTwetbulb)%dat(1), Tfreeze) + dripIn*max(prog(iLookPROG%scalarCanopyTemp)%dat(1), Tfreeze) &
                        + (sfcIn - rainIn - dripIn)*Tfreeze)/sfcIn
           end if
-          tempBot = mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock) ! deepest soil layer that carries water, the heat it lost
+          tempBot = mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock) ! deepest soil layer that carries water
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarSurfaceRunoff)%dat(1)*tempTop
           ! the deep thermal state sets the temperature of the groundwater reaching the channel
           select case(model_decisions(iLookDECISIONS%gwTemp)%iDecision)
