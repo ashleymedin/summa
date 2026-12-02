@@ -358,13 +358,13 @@ AFTER tag of v4.0.0-exp-Sundials
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
-      3) The aquifer can carry its own temperature, new prognostic scalarAquiferTemp, a well-mixed store, S*dT/dt = R*(T_rech - T), recharged at the deepest soil layer that carries water; runoff temperatures floored at Tfreeze.
+      3) The aquifer can carry its own temperature, new prognostic scalarAquiferTemp, a well-mixed store, S*dT/dt = R*(T_rech - T), recharged at the deepest soil layer that carries water.
       4) The deep thermal state below the soil column, deepTherml, and the temperature of the groundwater reaching the channel, gwTemp, commit 9e1e6603 Dec 1, 2026
           deepTherml
           ! none        ! the soil column ends at the base of its hydrologically active layers
           ! bedrockLyrs ! the deepest soil layers carry heat alone, extending the column into bedrock
           gwTemp
-          ! soilBase    ! the deepest soil layer that carries water, floored at freezing; does not work with bigBuckt or bbLatflow
+          ! soilBase    ! the deepest soil layer that carries water; does not work with bigBuckt or bbLatflow
           ! aquiferTemp ! a well-mixed temperature carried by the aquifer (scalarAquiferTemp), the default with bigBuckt or bbLatflow, commit 57d339ba Dec 2, 2026
       5) Thermal-only bedrock layers below the soil are built (5 layers to 30 m) if bedrockLyrs is chosen
          check_icond starts them on the steady gradient the geothermal flux holds, T(z) = T_active_base + q*(z - z_base)/thCond_soil, so the column begins in equilibrium with bcLowrTdyn = presFlux

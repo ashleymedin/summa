@@ -639,11 +639,11 @@ stops with that message, and a parameter file listing `hypLag` is read with a wa
 
 | Option | Description |
 |---|---|
-| soilBase | the deepest soil layer that carries water, floored at freezing (default without an aquifer) |
+| soilBase | the deepest soil layer that carries water (default without an aquifer) |
 | aquiferTemp | a well-mixed temperature carried by the aquifer, recharged at the soil-base temperature (default with `bigBuckt` or `bbLatflow`) |
 
-`soilBase` is the deepest soil layer that carries water, floored at freezing: the water leaving the
-column is liquid even where the layer it left is frozen. With `bedrockLyrs` that is the base of the
+`soilBase` is the deepest soil layer that carries water, at that layer's temperature, the heat it
+lost with the water, even where the layer is frozen. With `bedrockLyrs` that is the base of the
 active layers, not of the bedrock. It needs drainage that leaves the column directly: with a bucket
 aquifer the baseflow would leave at the soil base's temperature, not with the heat its recharge
 carried in, so `soilBase` is rejected with `bigBuckt` and `bbLatflow`.

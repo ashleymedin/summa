@@ -551,17 +551,16 @@ subroutine run_oneGRU(&
         if(typeDOM==upland)then
           if(kHRU > 0)then
             fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) = fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) + flux(iLookFLUX%mLayerColumnOutflow)%dat(:)
-            ! the water carries the temperature of the layer it left, as liquid water no colder than freezing
+            ! the water carries the temperature of the layer it left, the heat that layer lost with it
             associate(inflowNrg => fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflowNrg)%dat)
               inflowNrg(1:nSoil) = inflowNrg(1:nSoil) + iden_water*Cp_water*flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
-                                                        *(max(mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil), Tfreeze) - Tfreeze)
+                                                        *(mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil) - Tfreeze)
             end associate
           else
             bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) = bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) + sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(:))
-            ! the water leaving each soil layer carries that layer's temperature to the channel (W m-2 over the GRU),
-            ! and it leaves as liquid water, so no colder than freezing even out of a frozen layer
+            ! the water leaving each soil layer carries that layer's temperature to the channel (W m-2 over the GRU)
             basinNrgFlux = basinNrgFlux + iden_water*Cp_water*sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
-                                                                  *max(mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil), Tfreeze))/totalArea
+                                                                  *mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil))/totalArea
           endif
         endif
 
@@ -613,14 +612,14 @@ subroutine run_oneGRU(&
             tempTop = (rainIn*max(diag(iLookDIAG%scalarTwetbulb)%dat(1), Tfreeze) + dripIn*max(prog(iLookPROG%scalarCanopyTemp)%dat(1), Tfreeze) &
                        + (sfcIn - rainIn - dripIn)*Tfreeze)/sfcIn
           end if
-          tempBot = max(mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock), Tfreeze) ! deepest soil layer that carries water
+          tempBot = mLayerTemp(nSnow+nLake+nSoil-gruInfo%hruInfo(iHRU)%domInfo(iDOM)%nBedrock) ! deepest soil layer that carries water, the heat it lost
           basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarSurfaceRunoff)%dat(1)*tempTop
           ! the deep thermal state sets the temperature of the groundwater reaching the channel
           select case(model_decisions(iLookDECISIONS%gwTemp)%iDecision)
             case(aquiferTempState)
-              tempGW = max(prog(iLookPROG%scalarAquiferTemp)%dat(1), Tfreeze) ! lags and damps the soil column
+              tempGW = prog(iLookPROG%scalarAquiferTemp)%dat(1) ! lags and damps the soil column
             case default
-              tempGW = tempBot ! the base of the soil column, already floored at freezing
+              tempGW = tempBot ! the base of the soil column
           end select
           ! the same components as basin__TotalRunoff below: aquifer baseflow with a deep aquifer, soil drainage without one
           if(model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket .or. &

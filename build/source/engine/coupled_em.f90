@@ -233,9 +233,6 @@ subroutine coupled_em(&
   real(rkind)                          :: wetDecay                 ! decay of that depth over the draining part of the step (-)
   real(rkind)                          :: wetSill                  ! liquid depth of a wetland filled to its outlet, at its present area (m)
   real(rkind)                          :: wetIce                   ! ice in the water layers of a wetland (m)
-  real(rkind)                          :: wetCover                 ! liquid the ice cover of a wetland gives back (m)
-  real(rkind)                          :: coverWater               ! water the ice cover holds per unit depth (-)
-  integer(i4b)                         :: ixCover                  ! layer index of the ice cover
   logical(lgt)                         :: modifiedIce              ! flag to denote that the lake ice cover changed the layers
   integer(i4b)                         :: nSoil                    ! number of soil layers
   integer(i4b)                         :: nGlce                    ! number of glacier ice layers
@@ -425,18 +422,10 @@ subroutine coupled_em(&
             wetDecay  = exp(-(data_step - wetFill)/kStore)
             liqImpose = wetSill + wetExcess*wetDecay + wetInflow*kStore*(1._rkind - wetDecay)
           end if
-          ! the water layers keep a little water, liquid or ice: an ice cover gives back up to half of itself
-          wetIce   = sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracIce(nSnow+nLakeFrz+1:nSnow+nLake))
-          wetCover = 0._rkind
-          if(liqImpose + wetIce < wetMinLiquid .and. nLakeFrz > 0)then
-            ixCover    = nSnow + nLakeFrz
-            coverWater = mLayerVolFracLiq(ixCover) + mLayerVolFracIce(ixCover)*(iden_ice/iden_water)
-            wetCover   = min(wetMinLiquid - wetIce - liqImpose, 0.5_rkind*mLayerDepth(ixCover)*coverWater)
-            mLayerDepth(ixCover) = mLayerDepth(ixCover) - wetCover/coverWater
-          end if
-          ! what the cover cannot give is taken from the outflow, so the water still balances
-          liqImpose = max(liqImpose + wetCover, wetMinLiquid - wetIce)
-          outflow = DOMarea*(wetInflow*data_step - (liqImpose - wetCover - wetDepth))/data_step
+          ! the water layers keep a little liquid, taken from the outflow, so the water still balances
+          wetIce    = sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracIce(nSnow+nLakeFrz+1:nSnow+nLake))
+          liqImpose = max(liqImpose, wetMinLiquid - wetIce)
+          outflow   = DOMarea*(wetInflow*data_step - (liqImpose - wetDepth))/data_step
         end associate
       end if
     end associate
@@ -2137,7 +2126,7 @@ subroutine coupled_em(&
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
           ! the recharge is liquid water at the temperature of the deepest soil layer that carries it
-          rechargeTemp = max(mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1)), Tfreeze)
+          rechargeTemp = mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1))
           if(averageAquiferRecharge > 0._rkind)then
             if(scalarAquiferStorage > verySmall)then
               scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/scalarAquiferStorage)

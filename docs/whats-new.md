@@ -157,8 +157,8 @@ covers the user-facing highlights.
   lake columns keep zero flux. Existing parameter files need no change (the parameter has a
   default).
 - New `gwTemp` decision sets the temperature of the water groundwater hands to the channel.
-  `soilBase` (the default) is the previous behaviour, the deepest soil layer that carries water,
-  now floored at freezing since the water leaving is liquid even where the layer it left is frozen.
+  `soilBase` (the default without an aquifer) is the deepest soil layer that carries water, at that
+  layer's temperature, the heat it lost with the water.
   `aquiferTemp` gives the aquifer its own temperature `scalarAquiferTemp` (a new, optional restart
   variable): recharge arrives at the temperature of the deepest soil layer that carries water and
   mixes into the store while the outflows leave at the store's temperature, so the store damps and lags the seasonal
