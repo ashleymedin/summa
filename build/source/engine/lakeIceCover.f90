@@ -61,6 +61,7 @@ USE globalData,only:verySmall                        ! a small number
 USE globalData,only:icefrz_mult                      ! freezing curve scaling factor multiplier of snow to ice
 USE globalData,only:wetland                          ! horizontal domain type for a wetland
 USE wetlandArea_module,only:wetMinLiquid             ! water depth a wetland keeps, liquid or ice (m)
+USE wetlandArea_module,only:wetlandSill              ! mean depth of a wetland's water at its outlet (m)
 USE globalData,only:prog_meta,diag_meta,flux_meta,indx_meta ! metadata, to resize the data structures
 USE var_lookup,only:iLookPROG,iLookINDEX,iLookPARAM,iLookVarType ! named variables
 USE snow_utils_module,only:isWhiteIce               ! a lake ice cover layer with air in it is white ice
@@ -116,6 +117,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   real(rkind)                     :: rhoSnow         ! bulk density of the bottom snow layer (kg m-3)
   real(rkind)                     :: massSnowLyr     ! mass of the bottom snow layer (kg m-2)
   real(rkind)                     :: freeboard       ! height of the cover top above the water line (m)
+  logical(lgt)                    :: grounded        ! flag for a wetland's cover that rests on the bed
   real(rkind)                     :: massFlood       ! snow mass that floods (kg m-2)
   real(rkind)                     :: massFill        ! lake water that fills the flooded snow (kg m-2)
   real(rkind)                     :: availFill       ! lake water the flooding can take (kg m-2)
@@ -288,8 +290,17 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   end if
 
   ! ***** white ice: the snow sinks the cover below the water line, the water floods the bottom snow layer from beneath, and
-  ! the slush (the snow and the water filling it to the white-ice density) joins the white ice at the top of the cover
-  if(nLakeFrz > 0 .and. nSnow > 0)then
+  ! the slush (the snow and the water filling it to the white-ice density) joins the white ice at the top of the cover;
+  ! a wetland's cover holding more water than its outlet depth rests on the bed, so its snow does not flood
+  grounded = .false.
+  if(isWetland .and. nLakeFrz > 0)then
+    massIceCover = 0._rkind
+    do iLayer=nSnow+1,nSnow+nLakeFrz
+      massIceCover = massIceCover + depth(iLayer)*(ice(iLayer)*iden_ice + liq(iLayer)*iden_water)
+    end do
+    grounded = massIceCover/iden_water >= wetlandSill(mpar_data,prog_data,diag_data)
+  end if
+  if(nLakeFrz > 0 .and. nSnow > 0 .and. .not.grounded)then
     rhoWhite    = mpar_data%var(iLookPARAM%lakeWhiteIceDensity)%dat(1)
     massSnowLyr = depth(nSnow)*(ice(nSnow)*iden_ice + liq(nSnow)*iden_water)
     rhoSnow     = massSnowLyr/max(depth(nSnow), verySmall)
