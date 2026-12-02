@@ -56,6 +56,7 @@ USE var_lookup,only:iLookFLUX             ! look-up values for local column mode
 USE var_lookup,only:iLookDIAG             ! look-up values for local column model diagnostic variables
 USE var_lookup,only:iLookPROG             ! look-up values for local column model prognostic variables
 USE var_lookup,only:iLookBVAR             ! look-up values for basin-average variables
+USE var_lookup,only:iLookATTR             ! look-up values for local attributes
 USE var_lookup,only:iLookPARAM            ! look-up values for model parameters
 USE var_lookup,only:iLookFORCE            ! look-up values for forcing data
 
@@ -195,9 +196,10 @@ subroutine run_streamNetwork(&
         diagDOM%var(iLookDIAG%scalarStreamDepth)%dat(1)         = net%depth(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamVelocity)%dat(1)      = net%velocity(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamWetFrac)%dat(1)       = net%wetFrac(iSeg)
-        ! the flow leaving the reach has fallen its length, or from the glacier front to the reach outlet when that is given,
+        ! the flow leaving the reach has fallen its open length, or from the glacier front to the reach outlet when that is given,
         ! and friction turns that drop into heat
-        drop = net%slope(iSeg)*net%length(iSeg)
+        drop = net%slope(iSeg)*net%length(iSeg)*min(1._rkind, progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1) &
+                                                              /attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea))
         associate(outletElev => mparStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPARAM%reachOutletElev)%dat(1), &
                   frontElev => bvarStruct%gru(iGRU)%var(iLookBVAR%basin__TerminusElev)%dat(1))
           if(outletElev > 0._rkind .and. frontElev > outletElev) drop = frontElev - outletElev
