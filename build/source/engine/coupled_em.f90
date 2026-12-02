@@ -2120,14 +2120,16 @@ subroutine coupled_em(&
       ! -----
       ! * temperature of the water in the aquifer...
       ! --------------------------------------------
-      ! a well-mixed store: S*dT/dt = R*(T_rech - T), integrated exactly over the step, kept only for a run with a reach to heat
+      ! a well-mixed store: S*dT/dt = R*(T_rech - T), integrated exactly over the step, then brought to one temperature with
+      ! the rock it sits in (the top bedrock layer, else the deepest soil layer); kept only for a run with a reach to heat
       if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. streamDomains .and. includeAquifer .and. nSoil>0)then
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)
+          nBedrock              => indx_data%var(iLookINDEX%nBedrock)%dat(1)            ,& ! number of bedrock layers at the base of the soil
           mLayerTemp            => prog_data%var(iLookPROG%mLayerTemp)%dat               ) ! temperature of each layer (K)
           ! the recharge is liquid water at the temperature of the deepest soil layer that carries it
-          rechargeTemp = mLayerTemp(nSnow+nLake+nSoil-indx_data%var(iLookINDEX%nBedrock)%dat(1))
+          rechargeTemp = mLayerTemp(nSnow+nLake+nSoil-nBedrock)
           if(averageAquiferRecharge > 0._rkind)then
             if(scalarAquiferStorage > verySmall)then
               scalarAquiferTemp = rechargeTemp + (scalarAquiferTemp - rechargeTemp)*exp(-averageAquiferRecharge*data_step/scalarAquiferStorage)
@@ -2135,6 +2137,9 @@ subroutine coupled_em(&
               scalarAquiferTemp = rechargeTemp ! an empty store mixes within the step
             endif
           endif  ! with no recharge the store keeps its temperature
+          call aquiferRockHeat(nSoil-max(nBedrock-1,0),nSnow+nLake,scalarAquiferStorage,use_lookup,mpar_data,lookup_data,prog_data,diag_data, &
+                               scalarAquiferTemp,err,cmessage)
+          if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
         end associate
       endif
 
@@ -2320,6 +2325,87 @@ subroutine add_weighted(dst,src,wght)
   dst = dst + src*wght
 end subroutine add_weighted
 
+
+! *********************************************************************************************************
+! private subroutine aquiferRockHeat: bring the aquifer's water and the soil or bedrock layer it sits in to one temperature
+! *********************************************************************************************************
+! The heat moved is exact: the layer's enthalpy (J m-3, sensible less the latent heat of its ice) gains what the water loses.
+! The water stays liquid: once at freezing it gives the rock no more heat, so a colder layer leaves it at 0 C.
+subroutine aquiferRockHeat(iSoil,ixOffset,aquiferStorage,use_lookup,mpar_data,lookup_data,prog_data,diag_data,aquiferTemp,err,message)
+  USE multiconst,only:Cp_water                                 ! specific heat of liquid water (J kg-1 K-1)
+  USE updatState_module,only:updatSoil                         ! phase partitioning in soil
+  USE convertEnthalpyTemp_module,only:T2enthTemp_soil          ! temperature component of enthalpy, soil
+  implicit none
+  integer(i4b),intent(in)          :: iSoil                    ! soil layer holding the aquifer
+  integer(i4b),intent(in)          :: ixOffset                 ! number of layers above the soil
+  real(rkind),intent(in)           :: aquiferStorage           ! aquifer storage (m)
+  logical(lgt),intent(in)          :: use_lookup               ! flag to use the lookup table for soil enthalpy
+  type(var_dlength),intent(in)     :: mpar_data                ! model parameters
+  type(zLookup),intent(in)         :: lookup_data              ! lookup tables
+  type(var_dlength),intent(inout)  :: prog_data                ! prognostic variables
+  type(var_dlength),intent(inout)  :: diag_data                ! diagnostic variables
+  real(rkind),intent(inout)        :: aquiferTemp              ! temperature of the aquifer's water (K)
+  integer(i4b),intent(out)         :: err                      ! error code
+  character(*),intent(out)         :: message                  ! error message
+  real(rkind)                      :: capAq                    ! heat capacity of the aquifer's water (J m-2 K-1)
+  real(rkind)                      :: dz,psi,enth0,enthT       ! layer depth (m), total water head (m), enthalpy at the start and at a trial (J m-3)
+  real(rkind)                      :: tLow,tHigh,tMix,aqNew    ! bisection bounds, common temperature, new aquifer temperature (K)
+  real(rkind)                      :: qMoved                   ! heat the water gives the layer (J m-2)
+  real(rkind)                      :: volWat,volLiq,volIce     ! volumetric water, liquid and ice of the layer (-)
+  integer(i4b)                     :: iLayer,iter              ! layer index, iteration
+  err=0; message='aquiferRockHeat/'
+  capAq = iden_water*Cp_water*aquiferStorage
+  iLayer = ixOffset + iSoil
+  associate(mLayerTemp => prog_data%var(iLookPROG%mLayerTemp)%dat(iLayer))
+    if(capAq <= 0._rkind .or. abs(aquiferTemp - mLayerTemp) < 1.e-10_rkind) return
+    dz  = prog_data%var(iLookPROG%mLayerDepth)%dat(iLayer)
+    psi = prog_data%var(iLookPROG%mLayerMatricHead)%dat(iSoil)
+    enth0 = layerEnth(mLayerTemp); if(err/=0) return
+    ! the temperature both reach when the water's heat change matches the layer's
+    tLow = min(aquiferTemp, mLayerTemp); tHigh = max(aquiferTemp, mLayerTemp)
+    do iter=1,100
+      tMix = 0.5_rkind*(tLow + tHigh)
+      enthT = layerEnth(tMix); if(err/=0) return
+      if(dz*(enthT - enth0) + capAq*(tMix - aquiferTemp) < 0._rkind)then; tLow = tMix; else; tHigh = tMix; endif
+      if(tHigh - tLow < 1.e-9_rkind) exit
+    end do
+    tMix  = 0.5_rkind*(tLow + tHigh)
+    aqNew = max(tMix, min(aquiferTemp, Tfreeze))
+    qMoved = capAq*(aquiferTemp - aqNew)
+    if(qMoved == 0._rkind) return
+    if(aqNew > tMix)then ! the water stops at freezing: the layer takes only that heat
+      tLow = mLayerTemp; tHigh = tMix
+      do iter=1,100
+        tMix = 0.5_rkind*(tLow + tHigh)
+        enthT = layerEnth(tMix); if(err/=0) return
+        if(dz*(enthT - enth0) < qMoved)then; tLow = tMix; else; tHigh = tMix; endif
+        if(tHigh - tLow < 1.e-9_rkind) exit
+      end do
+      tMix = 0.5_rkind*(tLow + tHigh)
+    endif
+    enthT = layerEnth(tMix); if(err/=0) return
+    mLayerTemp = tMix
+    prog_data%var(iLookPROG%mLayerVolFracLiq)%dat(iLayer) = volLiq
+    prog_data%var(iLookPROG%mLayerVolFracIce)%dat(iLayer) = volIce
+    prog_data%var(iLookPROG%mLayerEnthalpy)%dat(iLayer)   = enthT
+    diag_data%var(iLookDIAG%mLayerEnthTemp)%dat(iLayer)   = enthT + iden_water*LH_fus*volIce
+    aquiferTemp = aqNew
+  end associate
+contains
+  function layerEnth(tk) result(enth)
+    real(rkind),intent(in) :: tk
+    real(rkind)            :: enth,enthTemp
+    associate(p => mpar_data%var, vGn_m => diag_data%var(iLookDIAG%scalarVGn_m)%dat(iSoil))
+      call updatSoil(tk, psi, p(iLookPARAM%vGn_alpha)%dat(iSoil), p(iLookPARAM%vGn_n)%dat(iSoil), p(iLookPARAM%theta_sat)%dat(iSoil), &
+                     p(iLookPARAM%theta_res)%dat(iSoil), vGn_m, volWat, volLiq, volIce, err, message)
+      if(err/=0) return
+      call T2enthTemp_soil(use_lookup, p(iLookPARAM%soil_dens_intr)%dat(iSoil), p(iLookPARAM%vGn_alpha)%dat(iSoil), p(iLookPARAM%vGn_n)%dat(iSoil), &
+                           p(iLookPARAM%theta_sat)%dat(iSoil), p(iLookPARAM%theta_res)%dat(iSoil), vGn_m, iSoil, lookup_data, realMissing, &
+                           tk, psi, enthTemp, err, message)
+    end associate
+    enth = enthTemp - iden_water*LH_fus*volIce
+  end function layerEnth
+end subroutine aquiferRockHeat
 
 ! *********************************************************************************************************
 ! private subroutine implctMelt: compute melt of the "snow without a layer"

@@ -665,6 +665,12 @@ get depends on how much water the store holds: with `aquiferScaleFactor` and
 `aquiferBaseflowRate` set so the bucket is nearly empty, the aquifer temperature simply tracks
 the drainage.
 
+After each step the store and the rock it sits in, the top bedrock layer with `bedrockLyrs` or the
+deepest soil layer without, come to one temperature: the layer's enthalpy gains exactly the heat
+the water loses. Conduction through the rock then cools or warms the store with the seasons, as
+a real aquifer is, instead of the store holding its autumn recharge temperature all winter. The
+store stays liquid: once at 0 °C it gives a colder layer no more heat.
+
 It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integrates the store, or
 `modflow` and `modLatflow`, where MODFLOW 6 GWE carries the aquifer temperature instead and hands
 it back as `scalarAquiferTemp`; GWE takes its recharge at the temperature of the base of the soil
