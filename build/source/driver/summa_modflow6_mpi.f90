@@ -52,7 +52,7 @@ program summa_modflow6_mpi
   use globalData,      only : numtim               ! number of SUMMA data steps
   use globalData,      only : data_step            ! length of a SUMMA data step (s)
   use globalData,      only : model_decisions      ! SUMMA model decision structure
-  use globalData,      only : streamDomains        ! flag: some HRU on this rank has a stream domain
+  use globalData,      only : streamColumns        ! flag: the stream columns are solved
   use var_lookup,      only : iLookDECISIONS       ! named indices into model_decisions
 
   ! look-up values for the choice of groundwater parameterization
@@ -296,12 +296,12 @@ contains
     call MPI_Bcast(have_esl,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
     call MPI_Bcast(atemp_known,  1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
 
-    ! -- without GWE the aquifer holds no heat, so a reach's heat budget would not close: stream domains need GWE --
-    call MPI_Allreduce(streamDomains, anyStream, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, mpi_ierr)
+    ! -- without GWE the aquifer holds no heat, so a reach's heat budget would not close: solved stream columns need GWE --
+    call MPI_Allreduce(streamColumns, anyStream, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, mpi_ierr)
     if (anyStream .and. .not. (gwe_feedback .and. have_gwe)) then
-      if (myrank == 0) write(*,'(a)') 'summa_modflow6_mpi: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 '// &
-        'GWE model, so the groundwater reaching a reach carries the aquifer heat (without GWE the aquifer holds none, '// &
-        'so stream heat is not conserved); set gwe_model_name in '//trim(config_file)
+      if (myrank == 0) write(*,'(a)') 'summa_modflow6_mpi: a stream temperature (simulation.stream_temp or a stream '// &
+        'temperature output) needs gwTemp = aquiferTemp and a MODFLOW 6 GWE model: without GWE the aquifer holds no '// &
+        'heat, so stream heat is not conserved; set gwe_model_name in '//trim(config_file)//' or simulation.stream_temp = false'
       call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
     end if
   end subroutine initialize_coupler

@@ -88,7 +88,7 @@ program summa_modflow6
   use globalData,      only : numtim               ! number of SUMMA data steps
   use globalData,      only : data_step            ! length of a SUMMA data step (s)
   use globalData,      only : model_decisions      ! SUMMA model decision structure
-  use globalData,      only : streamDomains        ! flag: some HRU has a stream domain
+  use globalData,      only : streamColumns        ! flag: the stream columns are solved
   use var_lookup,      only : iLookDECISIONS       ! named indices into model_decisions
 
   ! look-up values for the choice of groundwater parameterization
@@ -234,11 +234,11 @@ contains
         trim(config_file)
       error stop 1
     end if
-    ! -- without GWE the aquifer holds no heat, so a reach's heat budget would not close: stream domains need GWE --
-    if (streamDomains .and. .not. gwe_feedback) then
-      write(*,'(a)') 'summa_modflow6: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 GWE model, so the '// &
-        'groundwater reaching a reach carries the aquifer heat (without GWE the aquifer holds none, so stream heat '// &
-        'is not conserved); set gwe_model_name in '//trim(config_file)
+    ! -- without GWE the aquifer holds no heat, so a reach's heat budget would not close: solved stream columns need GWE --
+    if (streamColumns .and. .not. gwe_feedback) then
+      write(*,'(a)') 'summa_modflow6: a stream temperature (simulation.stream_temp or a stream temperature output) '// &
+        'needs gwTemp = aquiferTemp and a MODFLOW 6 GWE model: without GWE the aquifer holds no heat, so stream heat '// &
+        'is not conserved; set gwe_model_name in '//trim(config_file)//' or simulation.stream_temp = false'
       error stop 1
     end if
     if (coupler%have_gwe .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6: NOTE - GWE receives '// &

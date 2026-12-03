@@ -384,7 +384,7 @@ contains
   ierr = 0
   message = 'define_mizuroute_output_from_summa/'
   call define_mizuroute_output(ncid, summaStruct%config%mizu_info, summaStruct%mizu_domain, ierr, cmessage, &
-                               write_stream=any(summaStruct%stream_net%ixDOM > 0))
+                               write_stream=any(summaStruct%stream_net%ixDOM > 0) .and. summaStruct%config%stream_temp)
   if(ierr/=0)then; message=trim(message)//trim(cmessage); return; endif
   
   end subroutine define_mizuroute_output_from_summa

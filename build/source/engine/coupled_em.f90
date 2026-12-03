@@ -66,7 +66,7 @@ USE globalData,only:averageFlux_meta       ! metadata on the timestep-average mo
 
 ! global data
 USE globalData,only:data_step              ! length of time steps for the outermost timeloop
-USE globalData,only:streamDomains          ! flag: some HRU has a stream domain
+USE globalData,only:streamColumns          ! flag: the stream columns are solved
 USE globalData,only:model_decisions        ! model decision structure
 USE globalData,only:globalPrintFlag        ! the global print flag
 USE globalData,only:realMissing            ! missing real number
@@ -2132,7 +2132,7 @@ subroutine coupled_em(&
       ! --------------------------------------------
       ! a well-mixed store: S*dT/dt = R*(T_rech - T), integrated exactly over the step, then brought to one temperature with
       ! the rock it sits in (the top bedrock layer, else the deepest soil layer); kept only for a run with a reach to heat
-      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. streamDomains .and. includeAquifer .and. nSoil>0)then
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. streamColumns .and. includeAquifer .and. nSoil>0)then
         associate(&
           scalarAquiferTemp     => prog_data%var(iLookPROG%scalarAquiferTemp)%dat(1)    ,& ! temperature of the water in the aquifer (K)
           averageAquiferRecharge=> flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarAquiferRecharge))%dat(1), & ! recharge to the aquifer (m s-1)

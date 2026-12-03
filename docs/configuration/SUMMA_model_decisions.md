@@ -646,13 +646,14 @@ stops with that message, and a parameter file listing `hypLag` is read with a wa
 lost with the water, even where the layer is frozen. With `bedrockLyrs` that is the base of the
 active layers, not of the bedrock. It needs drainage that leaves the column directly: with a bucket
 aquifer the baseflow would leave at the soil base's temperature, not with the heat its recharge
-carried in, so in a run with stream domains `soilBase` is rejected with `bigBuckt` and `bbLatflow`,
-and under MODFLOW coupling stream domains need `aquiferTemp` and a GWE model. Without GWE the
-MODFLOW aquifer holds no heat: recharge takes its heat out of SUMMA and seepage into the soil brings
-heat in at the bottom soil layer's temperature (floored at freezing), so heat is not conserved
-between SUMMA and MODFLOW. That is allowed only without stream domains, where no stream temperature
-is computed. Without stream domains no reach takes the heat, and the aquifer temperature is not
-computed.
+carried in, so when the stream columns are solved `soilBase` is rejected with `bigBuckt` and
+`bbLatflow`, and under MODFLOW coupling the stream columns need `aquiferTemp` and a GWE model.
+Without GWE the MODFLOW aquifer holds no heat: recharge takes its heat out of SUMMA and seepage into
+the soil brings heat in at the bottom soil layer's temperature (floored at freezing), so heat is not
+conserved between SUMMA and MODFLOW. That is allowed only when no stream temperature is computed.
+The stream columns are solved only when a stream temperature is wanted (`simulation.stream_temp`,
+see [SUMMA input](../input_output/SUMMA_input.md)); otherwise no reach takes the heat, and the
+aquifer temperature is not computed.
 
 `aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
 variable). Recharge arrives at the temperature of the deepest soil layer that carries water and

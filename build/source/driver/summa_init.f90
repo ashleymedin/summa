@@ -78,6 +78,7 @@ USE summaFileManager,only:LOCAL_ATTRIBUTES                  ! name of model attr
 ! model decisions
 USE globalData,only:model_decisions                         ! model decision structure
 USE var_lookup,only:iLookDECISIONS                          ! look-up values for model decisions
+USE var_lookup,only:iLookDIAG,iLookFLUX                     ! look-up values for stream temperature outputs
 
 ! named variables to define the decisions for snow layers
 USE mDecisions_module,only:&
@@ -190,6 +191,11 @@ contains
       if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
     endif
   
+    ! unless the configuration says, the stream columns are solved only for a stream temperature: a calibration target or an output
+    if(.not.config%stream_temp_set) config%stream_temp = config%stream_temp .or. diag_meta(iLookDIAG%scalarStreamTemp)%varDesire &
+      .or. diag_meta(iLookDIAG%scalarStreamSfcInflowTemp)%varDesire .or. flux_meta(iLookFLUX%scalarStreamInflowTemp)%varDesire &
+      .or. flux_meta(iLookFLUX%scalarStreamLatInflowTemp)%varDesire
+
     ! populate the top-level summa data structure
     summa1_struc%config = config
   

@@ -1352,7 +1352,7 @@ contains
   end subroutine setSoil
 
   ! MODFLOW's land-surface seepage on an upland domain, as inflow to its top soil layer (m3 s-1) with its heat relative to freezing (W)
-  ! Without GWE the aquifer holds no heat, so this heat is not conserved; the drivers allow that only without stream domains.
+  ! Without GWE the aquifer holds no heat, so this heat is not conserved; the drivers allow that only without stream temperature.
   subroutine seepIntoSoil(iHRU, iDOM, area)
     integer(i4b), intent(in) :: iHRU, iDOM  ! HRU and domain
     real(rkind),  intent(in) :: area        ! domain area (m2)

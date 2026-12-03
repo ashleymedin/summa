@@ -331,7 +331,8 @@ subroutine summa_paramUpdate(summa1_struc, err, message)
  USE globalData,only:gru_struc                               ! gru-hru mapping structures
  USE globalData,only:model_decisions                         ! model decision structure
  USE globalData,only:stream                                  ! horizontal domain type for a stream reach
- USE globalData,only:streamDomains                           ! flag: some HRU has a stream domain
+ USE globalData,only:streamColumns                           ! flag: the stream columns are solved, so groundwater heat reaches a reach
+ USE build_options,only:mizuroute_active                     ! flag: built with mizuRoute
  USE mDecisions_module,only:soilBaseGW,bigBucket             ! groundwater temperature and aquifer options
  USE var_lookup,only:iLookBPAR                               ! look-up values for basin-average model parameters
  implicit none
@@ -430,7 +431,8 @@ subroutine summa_paramUpdate(summa1_struc, err, message)
 
   ! a stream HRU is its reach, so it widens with the reach
   do iHRU=1,gru_struc(iGRU)%hruCount
-   if(any(gru_struc(iGRU)%hruInfo(iHRU)%domInfo(:)%dom_type==stream)) streamDomains = .true.
+   if(any(gru_struc(iGRU)%hruInfo(iHRU)%domInfo(:)%dom_type==stream) .and. summa1_struc%config%stream_temp .and. &
+      summa1_struc%config%use_mizuroute .and. mizuroute_active) streamColumns = .true.
    if(any(gru_struc(iGRU)%hruInfo(iHRU)%domInfo(:)%dom_type==stream)) &
     attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea) = attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea) &
                                                            *bparStruct%gru(iGRU)%var(iLookBPAR%streamWidthMultip)
@@ -458,9 +460,9 @@ subroutine summa_paramUpdate(summa1_struc, err, message)
  end do ! GRU
 
  ! a bucket aquifer must carry the heat it hands a reach: soilBase would send it out without the heat its recharge brought
- if(streamDomains .and. model_decisions(iLookDECISIONS%gwTemp)%iDecision == soilBaseGW .and. &
+ if(streamColumns .and. model_decisions(iLookDECISIONS%gwTemp)%iDecision == soilBaseGW .and. &
     model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket)then
-  message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp with a bucket aquifer and stream domains: soilBase does not conserve the heat in the bucket'
+  message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp with a bucket aquifer and a stream temperature: soilBase does not conserve the heat in the bucket'
   err=20; return
  endif
 

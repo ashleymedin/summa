@@ -735,6 +735,7 @@ contains
     USE mDecisions_module,only: modLatflow           ! as modflowCpl, plus lateral flow in the soil above
     USE mDecisions_module,only: prescribedHead       ! prescribed head lower boundary condition
     USE mDecisions_module,only: aquiferTempState     ! the aquifer temperature, from MODFLOW 6 GWE
+    USE globalData,only: streamColumns                ! flag: the stream columns are solved
     ! dummy arguments
     type(summa1_type_dec),  intent(inout) :: summa_struct
     type(mf6_coupler_type), intent(inout) :: coupler
@@ -816,6 +817,12 @@ contains
     if(gwe_feedback .and. .not. coupler%have_gwe)then
       message=trim(message)//'gwTemp = aquiferTemp needs a MODFLOW 6 GWE model; set gwe_model_name in '// &
                              trim(summa_struct%config%modflow_config)
+      err=20; return
+    endif
+    ! without GWE the aquifer holds no heat, so a reach's heat budget would not close: solved stream columns need GWE
+    if(streamColumns .and. .not. gwe_feedback)then
+      message=trim(message)//'a stream temperature (target or output) under MODFLOW needs gwTemp = aquiferTemp and a GWE model; '// &
+                             'set gwe_model_name in '//trim(summa_struct%config%modflow_config)//' or simulation.stream_temp = false'
       err=20; return
     endif
 
