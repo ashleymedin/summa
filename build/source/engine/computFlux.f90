@@ -980,8 +980,8 @@ contains
    ! the liquid layers of a stream hold the water the river network routes: what arrives at their top (snow drainage, ice melt) joins the flow, so it is not stored in them
    if(domType==stream .or. domType==wetland) mLayerLiqFluxSnLaGl(nStart+nLakeFrz+1:nStart+nLake) = 0._rkind
    ! no ice melt if there is no ice cover; with one, the reach gets the rain and snowmelt that ran off the ice, less what a
-   ! bare cover sublimates (with snow on it, the snow sublimates). The melt of the cover itself is not runoff: the ice is
-   ! part of the reach volume the river network carries, and its melt only moves from the cover to the flow beneath
+   ! bare cover sublimates (with snow on it, the snow sublimates). The melt of the cover itself joins the reach with the
+   ! change of the column's frozen water, at the end of the data step (coupled_em)
    if(nLakeFrz==0)then
      scalarSurfaceIceMelt      = 0._rkind
      scalarSurfaceIceMeltDeriv = 0._rkind
