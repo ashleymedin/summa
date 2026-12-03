@@ -352,7 +352,8 @@ AFTER tag of v4.0.0-exp-Sundials
      Wetted width W*min(1,(Q/Q_ref)^b) for a reach's heat and depth (streamWidthExp, streamRefRunoff; 0 for the full width), commit f5efde62 Dec 1, 2026
      A reach under snow or ice keeps its full width, commit 9d24a5df Dec 2, 2026
      Stream column gains the heat friction dissipates down the reach, new flux scalarStreamFrictionHeat, commit 5e9f4ef6 Oct 1, 2026
-     simulation.stream_temp = false skips the stream columns, routing only their precipitation; calibration sets it off without a T_reach target unless the config says, commits 145cb32a, b7dcda37 Nov 4, 2026
+     simulation.stream_temp = false skips the stream columns, routing only their precipitation; calibration sets it off without a T_reach target unless the config says, commits 145cb32a, b7dcda37 Nov 4, 2026;
+     every run now solves the stream columns only for a stream temperature target or output, commit 2d294e42 Dec 3, 2026
      White ice: snow that sinks a lake or stream cover floods into slush above the black ice, frozen at lakeWhiteIceDensity (output scalarLakeWhiteIceThick), commits cdcd1d9b and 5e428c6f Nov 23, 2026
      White ice flooded before a failed substep stays out of the snow balance once the layers change, commit 38c1bbbe Dec 1, 2026
      Snow on a wetland or stream falls at least at lakeSnowDensity, packed by the wind over open ice, commit 3bc8b2d1 Nov 23, 2026
@@ -378,8 +379,8 @@ AFTER tag of v4.0.0-exp-Sundials
          depth-varying parameters take the deepest soil value and are then overwritten with thCond_bedrock (2.5 W m-1 K-1)
          and theta_sat_bedrock (0.05), the bedrock starting saturated at zero matric head.
       6) MODFLOW coupling: gwTemp = aquiferTemp means baseflow contribution to channel heat comes from its baseflow and seepage at the groundwater temperature using GWE package, commit 3543a39b Sep 29, 2026
-      7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs is not allowed with a MODFLOW aquifer; stream domains need GWE, since without it the aquifer holds no heat and stream heat is not conserved
-         MODFLOW seepage into the soil arrives at the GWE temperature, without GWE at the bottom soil layer's floored at freezing, heat not conserved so only without stream domains, commits 314ab5a2, 42c5c29d, e7e106e0 Dec 3, 2026
+      7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs is not allowed with a MODFLOW aquifer; solved stream columns need GWE, since without it the aquifer holds no heat and stream heat is not conserved, commit 2d294e42
+         MODFLOW seepage into the soil arrives at the GWE temperature, without GWE at the bottom soil layer's floored at freezing, heat not conserved so only without a stream temperature, commits 314ab5a2, 42c5c29d, e7e106e0 Dec 3, 2026
  70) Hyporheic exchange in a stream domain, a fraction hypFrac of the reach inflow through the bed's top layer and back, commit 0f3a5259 Dec 2, 2026
      New decision hyporhTdyn (none | bedStore, default none), parameter hypFrac.
 -71) Cap the lateral outflow of a soil layer at the drainable water it holds over the data step, commit 17bebd8d Sep 24, 2026
