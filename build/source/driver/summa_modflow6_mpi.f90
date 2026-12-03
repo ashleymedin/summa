@@ -296,13 +296,11 @@ contains
     call MPI_Bcast(have_esl,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
     call MPI_Bcast(atemp_known,  1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
 
-    ! -- a reach takes MODFLOW's baseflow, so its heat must come from GWE, not from the soil base --
+    ! -- without GWE a reach takes MODFLOW's baseflow at the soil-base temperature --
     call MPI_Allreduce(streamDomains, anyStream, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, mpi_ierr)
-    if (anyStream .and. .not. (gwe_feedback .and. have_gwe)) then
-      if (myrank == 0) write(*,'(a)') 'summa_modflow6_mpi: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 '// &
-        'GWE model, so the groundwater reaching a reach carries the aquifer heat; set gwe_model_name in '//trim(config_file)
-      call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
-    end if
+    if (anyStream .and. .not. gwe_feedback .and. myrank == 0) write(*,'(a)') 'summa_modflow6_mpi: WARNING - stream '// &
+      'domains with gwTemp = soilBase: groundwater reaches a reach at the soil-base temperature, not the aquifer''s; '// &
+      'for that set gwTemp = aquiferTemp and gwe_model_name in '//trim(config_file)
   end subroutine initialize_coupler
 
   ! ==================================================================================
