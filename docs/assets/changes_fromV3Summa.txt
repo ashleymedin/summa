@@ -439,4 +439,4 @@ AFTER tag of v4.0.0-exp-Sundials
  97) The 'end' restart is written on the last time step, so a run ending at hour 24 now writes its ending state, commit 1ed0e3ff Nov 26, 2026
  98) File manager names starting with '/' are absolute paths, not joined to settingsPath; with statePath set, the initial conditions file falls back to settingsPath if not in statePath, commit f68ed875 Nov 27, 2026
 -99) Lateral soil flow perches on an ice-held soil base (permafrost), not only on a wet one; unfrozen and glacier columns unchanged, commit d17918f8 Nov 26, 2026
--101) Faster van Genuchten and soil thermal conductivity powers: derivatives built from two powers each, and reused for a repeated head or soil (per-thread memos), commits 3d80d903 Oct 29, 028791f3, 20bfcd5d Dec 3, 2026
+-100) Faster van Genuchten and soil thermal conductivity powers: derivatives built from two powers each, and reused for a repeated head or soil (per-thread memos), commits 3d80d903 Oct 29, 028791f3, 20bfcd5d Dec 3, 2026
