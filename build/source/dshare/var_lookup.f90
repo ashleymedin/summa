@@ -399,7 +399,7 @@ MODULE var_lookup
   integer(i4b)    :: lakeWhiteIceDensity   = integerMissing    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
   integer(i4b)    :: lakeSnowDensity       = integerMissing    ! least density of new snow on a wetland or stream, packed by the wind over open ice (kg m-3)
   integer(i4b)    :: wetlandPoolCooling    = integerMissing    ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
-  integer(i4b)    :: liquidPrecipMultip    = integerMissing    ! liquid precipitation multiplier (-)
+  integer(i4b)    :: precipMultip          = integerMissing    ! precipitation multiplier, rain and snow (-)
  endtype iLook_param
 
  ! ***********************************************************************************************************
