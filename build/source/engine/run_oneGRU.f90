@@ -279,10 +279,6 @@ subroutine run_oneGRU(&
   seepToSoil = allocated(mfSurfaceDischarge) .and. model_decisions(iLookDECISIONS%spatial_gw)%iDecision == localColumn .and. &
                (model_decisions(iLookDECISIONS%groundwatr)%iDecision == modLatflow .or. &
                 model_decisions(iLookDECISIONS%groundwatr)%iDecision == modflowCpl)
-  ! seepage into the soil brings the aquifer's heat, which only GWE holds
-  if(seepToSoil .and. model_decisions(iLookDECISIONS%gwTemp)%iDecision /= aquiferTempState)then
-    err=20; message=trim(message)//'MODFLOW seepage into the soil needs gwTemp = aquiferTemp and a GWE model'; return
-  endif
 
   if(model_decisions(iLookDECISIONS%spatial_gw)%iDecision == singleBasin)then
     message=trim(message)//'multi_driver/bigBucket groundwater code not transferred from old code base yet'
@@ -1363,8 +1359,11 @@ contains
     q = mfSurfaceDischarge(gruInfo%hruInfo(iHRU)%hru_ix)*area
     if(q <= 0._rkind) return
     associate(prog => progHRU%hru(iHRU)%dom(iDOM)%var, flux => fluxHRU%hru(iHRU)%dom(iDOM)%var)
-      temp = prog(iLookPROG%scalarAquiferTemp)%dat(1) ! GWE's temperature at the water table
-      if(temp <= 0._rkind) temp = prog(iLookPROG%mLayerTemp)%dat(size(prog(iLookPROG%mLayerTemp)%dat)) ! before GWE's first step
+      if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. prog(iLookPROG%scalarAquiferTemp)%dat(1) > 0._rkind)then
+        temp = prog(iLookPROG%scalarAquiferTemp)%dat(1) ! GWE's temperature at the water table
+      else
+        temp = max(prog(iLookPROG%mLayerTemp)%dat(size(prog(iLookPROG%mLayerTemp)%dat)), Tfreeze) ! liquid, through the bottom soil layer
+      endif
       flux(iLookFLUX%mLayerColumnInflow)%dat(1)    = flux(iLookFLUX%mLayerColumnInflow)%dat(1) + q
       flux(iLookFLUX%mLayerColumnInflowNrg)%dat(1) = flux(iLookFLUX%mLayerColumnInflowNrg)%dat(1) + iden_water*Cp_water*q*(temp - Tfreeze)
     end associate
