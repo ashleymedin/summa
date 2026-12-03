@@ -52,6 +52,7 @@ program summa_modflow6_mpi
   use globalData,      only : numtim               ! number of SUMMA data steps
   use globalData,      only : data_step            ! length of a SUMMA data step (s)
   use globalData,      only : model_decisions      ! SUMMA model decision structure
+  use globalData,      only : streamDomains        ! flag: some HRU on this rank has a stream domain
   use var_lookup,      only : iLookDECISIONS       ! named indices into model_decisions
 
   ! look-up values for the choice of groundwater parameterization
@@ -87,6 +88,7 @@ program summa_modflow6_mpi
   logical                :: feedback = .true., have_sy = .false., have_bflow = .false., have_base = .false., restarted = .false.
   logical                :: have_surfdis = .false., have_gwet = .false., have_evt = .false., have_gwe = .false., have_esl = .false.
   logical                :: gwe_feedback     ! gwTemp = aquiferTemp: GWE sets SUMMA's aquifer temperature
+  logical                :: anyStream        ! some rank has a stream domain
   logical                :: atemp_known      ! atemp_hru holds a GWE temperature, from a restart or a step
   integer                :: err
   character(len=1024)    :: message
@@ -293,6 +295,14 @@ contains
     call MPI_Bcast(have_gwe,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
     call MPI_Bcast(have_esl,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
     call MPI_Bcast(atemp_known,  1, MPI_LOGICAL, 0, MPI_COMM_WORLD, mpi_ierr)
+
+    ! -- a reach takes MODFLOW's baseflow, so its heat must come from GWE, not from the soil base --
+    call MPI_Allreduce(streamDomains, anyStream, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, mpi_ierr)
+    if (anyStream .and. .not. (gwe_feedback .and. have_gwe)) then
+      if (myrank == 0) write(*,'(a)') 'summa_modflow6_mpi: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 '// &
+        'GWE model, so the groundwater reaching a reach carries the aquifer heat; set gwe_model_name in '//trim(config_file)
+      call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
+    end if
   end subroutine initialize_coupler
 
   ! ==================================================================================

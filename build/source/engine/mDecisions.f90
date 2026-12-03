@@ -815,12 +815,6 @@ subroutine mDecisions(err,message)
         trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': bedrock layers would give the aquifer a second temperature'
       err=20; return
     endif
-  ! soilBase would send the bucket's baseflow out at the soil base's temperature, not with the heat its recharge carried in
-  else if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == soilBaseGW .and. &
-          model_decisions(iLookDECISIONS%groundwatr)%iDecision == bigBucket)then
-    message=trim(message)//'expect "gwTemp" decision to equal aquiferTemp with groundwatr = '// &
-      trim(model_decisions(iLookDECISIONS%groundwatr)%cDecision)//': soilBase does not conserve the heat in the bucket'
-    err=20; return
   ! the aquifer temperature is a state of the big-bucket store, so there is nothing for it to attach to without one
   else if(model_decisions(iLookDECISIONS%gwTemp)%iDecision == aquiferTempState .and. &
           model_decisions(iLookDECISIONS%groundwatr)%iDecision /= bigBucket)then

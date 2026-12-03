@@ -573,17 +573,13 @@ contains
       write(iulog,'(a,i0,a)') ' WARNING: ',nStream,' stream domains are present but the river network is not running;'
       write(iulog,'(a)')      '          their temperature stays at its initial value.  Build with mizuRoute and set'
       write(iulog,'(a)')      '          simulation.use_mizuroute = true to solve the stream columns.'
-      ! an unsolved stream domain adds nothing to the channel, rather than its missing value to basin__SurfaceRunoff
-      do iGRU=1,summa1_struc%nGRU_local
-        if(ixStreamHRU(iGRU) > 0) summa1_struc%fluxStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU)) &
-                                    %var(iLookFLUX%scalarStreamRunoff)%dat(1) = 0._rkind
-      end do
     endif
-    ! a stream domain is solved after the land pass, if at all, so until then it adds no change to basin__StorageChange
+    ! a stream domain is solved after the land pass, if at all, so until then it adds nothing to the channel or basin__StorageChange
     if(nStream > 0)then
       do iGRU=1,summa1_struc%nGRU_local
-        if(ixStreamHRU(iGRU) > 0) summa1_struc%diagStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU)) &
-                                    %var(iLookDIAG%scalarTotalMassChange)%dat(1) = 0._rkind
+        if(ixStreamHRU(iGRU) < 1) cycle
+        summa1_struc%fluxStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookFLUX%scalarStreamRunoff)%dat(1) = 0._rkind
+        summa1_struc%diagStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookDIAG%scalarTotalMassChange)%dat(1) = 0._rkind
       end do
     endif
 #ifdef MIZUROUTE_ACTIVE

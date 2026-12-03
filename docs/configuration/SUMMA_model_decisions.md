@@ -646,7 +646,9 @@ stops with that message, and a parameter file listing `hypLag` is read with a wa
 lost with the water, even where the layer is frozen. With `bedrockLyrs` that is the base of the
 active layers, not of the bedrock. It needs drainage that leaves the column directly: with a bucket
 aquifer the baseflow would leave at the soil base's temperature, not with the heat its recharge
-carried in, so `soilBase` is rejected with `bigBuckt` and `bbLatflow`.
+carried in, so in a run with stream domains `soilBase` is rejected with `bigBuckt` and `bbLatflow`,
+and under MODFLOW coupling stream domains need `aquiferTemp` and a GWE model. Without stream
+domains no reach takes the heat, and the aquifer temperature is not computed.
 
 `aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
 variable). Recharge arrives at the temperature of the deepest soil layer that carries water and
@@ -662,6 +664,12 @@ recharge, which for a real aquifer is months to years. That damping is the point
 get depends on how much water the store holds: with `aquiferScaleFactor` and
 `aquiferBaseflowRate` set so the bucket is nearly empty, the aquifer temperature simply tracks
 the drainage.
+
+After each step the store and the rock it sits in, the top bedrock layer with `bedrockLyrs` or the
+deepest soil layer without, come to one temperature: the layer's enthalpy gains exactly the heat
+the water loses. Conduction through the rock then cools or warms the store with the seasons, as
+a real aquifer is, instead of the store holding its autumn recharge temperature all winter. The
+store stays liquid: once at 0 °C it gives a colder layer no more heat.
 
 It needs an aquifer: [`groundwatr`](#groundwatr) `bigBuckt`, where SUMMA integrates the store, or
 `modflow` and `modLatflow`, where MODFLOW 6 GWE carries the aquifer temperature instead and hands
