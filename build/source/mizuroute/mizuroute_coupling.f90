@@ -239,9 +239,9 @@ module mizuroute_coupling
   ! by mizuRoute. The per-reach arrays live in summaStruct%stream_net; this
   ! module only fills the mizuRoute side of them.
   !
-  ! The reach volume mizuRoute carries is all the water of the reach, ice
-  ! included: the column takes its own ice off before it imposes the liquid
-  ! depth, so freezing thins the flow and the melt of the cover returns to it.
+  ! The reach volume mizuRoute carries is the liquid water of the reach. The
+  ! column holds its ice apart: water that freezes leaves the reach through
+  ! the GRU runoff, and the melt of the cover returns to it the same way.
   ! What the routing sees of the ice is the roughness: before each routing
   ! step the Manning n of a reach with an ice cover is raised for the friction
   ! of the cover and the wetted perimeter it adds (set_mizuroute_reach_roughness,
@@ -589,7 +589,7 @@ contains
   ! the Manning normal depth. The depth passed to SUMMA is the reach volume
   ! spread over the reach planform area (length x width of the routing
   ! geometry), so the SUMMA column has the mean depth of the reach. It is the
-  ! depth of all the reach water, ice included; the column takes its ice off.
+  ! depth of the liquid water of the reach.
   subroutine get_mizuroute_reach_hydraulics(summaStruct, ierr, message)
   USE public_var, only: realMissing
   USE hydraulic,  only: flow_depth, flow_area

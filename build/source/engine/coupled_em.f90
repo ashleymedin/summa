@@ -400,16 +400,15 @@ subroutine coupled_em(&
 
   ! *** stream or wetland domain: impose the water column, whose mass is held outside the solver...
   ! ---------------------------------------------------------------------------
-  ! a stream takes its liquid depth from the reach volume, less the ice the column already holds; a wetland drains as a
+  ! a stream takes its liquid depth from the routed flow, its ice held apart (streamFrozenWater); a wetland drains as a
   ! linear reservoir above its outlet depth, filled by the inflow over the data step, the mean outflow kept for the GRU
   if(indx_data%var(iLookINDEX%domType)%dat(1)==stream .or. indx_data%var(iLookINDEX%domType)%dat(1)==wetland)then
     nLakeFrz = indx_data%var(iLookINDEX%nLakeFrz)%dat(1)
     associate(mLayerDepth => prog_data%var(iLookPROG%mLayerDepth)%dat, mLayerVolFracIce => prog_data%var(iLookPROG%mLayerVolFracIce)%dat, &
               mLayerVolFracLiq => prog_data%var(iLookPROG%mLayerVolFracLiq)%dat)
       if(indx_data%var(iLookINDEX%domType)%dat(1)==stream)then
-        streamFrozenDepth = sum(mLayerDepth(nSnow+1:nSnow+nLake)*mLayerVolFracIce(nSnow+1:nSnow+nLake))*(iden_ice/iden_water) &
-                          + sum(mLayerDepth(nSnow+1:nSnow+nLakeFrz)*mLayerVolFracLiq(nSnow+1:nSnow+nLakeFrz))
-        liqImpose = max(diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1) - streamFrozenDepth, mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
+        streamFrozenDepth = streamFrozenWater(nSnow,nLake,nLakeFrz,mLayerDepth,mLayerVolFracIce,mLayerVolFracLiq)
+        liqImpose = max(diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
       else
         associate(kStore => mpar_data%var(iLookPARAM%wetlandStorageK)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1), &
                   outflow => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1))
@@ -1690,10 +1689,8 @@ subroutine coupled_em(&
     do iVar=1,size(averageFlux_meta)
       flux_data%var(averageFlux_meta(iVar)%ixParent)%dat(:) = flux_mean%var(iVar)%dat(:)
     end do
-    ! snow flooded into white ice or melted into open water left the snowpack; on a stream, the reach carries it
+    ! snow flooded into white ice or melted into open water left the snowpack; on a stream, the reach carries it (below)
     oldSWE = oldSWE - floodSnowTotal
-    if(indx_data%var(iLookINDEX%domType)%dat(1)==stream) flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) = &
-      flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) + floodSnowTotal/(iden_water*data_step)
     ! keep soil compression as an average like the fluxes, will not want to do this if nSoil can change
     diag_data%var(iLookDIAG%mLayerCompress)%dat(:) = meanSoilCompress
     diag_data%var(iLookDIAG%scalarSoilCompress)%dat(1) = sum(  meanSoilCompress(1:nSoil)*iden_water &
@@ -2172,6 +2169,13 @@ subroutine coupled_em(&
     end do
   end if
 
+  ! a stream's runoff takes the snow its water took, and the change of its frozen water: the column's ice is not in the
+  ! routed flow, so water that froze over the step left the reach and ice that melted joins it
+  if(indx_data%var(iLookINDEX%domType)%dat(1)==stream) flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) = &
+    flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) + floodSnowTotal/(iden_water*data_step) &
+    - (streamFrozenWater(nSnow,nLake,indx_data%var(iLookINDEX%nLakeFrz)%dat(1),prog_data%var(iLookPROG%mLayerDepth)%dat, &
+                         prog_data%var(iLookPROG%mLayerVolFracIce)%dat,prog_data%var(iLookPROG%mLayerVolFracLiq)%dat) - streamFrozenDepth)/data_step
+
   if(nsub>50000)then
     write(message,'(a,i0)') trim(cmessage)//'number of sub-steps > 50000 for HRU ', hruId
     err=20; return
@@ -2416,6 +2420,18 @@ contains
     enth = enthTemp - iden_water*LH_fus*volIce
   end function layerEnth
 end subroutine aquiferRockHeat
+
+! ************************************************************************************************
+! private function streamFrozenWater: water a stream column holds frozen, as liquid water equivalent (m)
+! ************************************************************************************************
+! The ice of all lake layers (cover and frazil in the water) and the liquid held in the cover layers
+pure function streamFrozenWater(nSnow,nLake,nLakeFrz,depth,volFracIce,volFracLiq) result(frozen)
+  integer(i4b),intent(in) :: nSnow,nLake,nLakeFrz          ! numbers of snow, lake and ice cover layers
+  real(rkind),intent(in)  :: depth(:),volFracIce(:),volFracLiq(:) ! layer depth (m) and volumetric ice and liquid fractions (-)
+  real(rkind)             :: frozen                        ! frozen water (m)
+  frozen = sum(depth(nSnow+1:nSnow+nLake)*volFracIce(nSnow+1:nSnow+nLake))*(iden_ice/iden_water) &
+         + sum(depth(nSnow+1:nSnow+nLakeFrz)*volFracLiq(nSnow+1:nSnow+nLakeFrz))
+end function streamFrozenWater
 
 ! *********************************************************************************************************
 ! private subroutine streamSnowMelt: melt the "snow without a layer" on an open stream with the heat of its liquid column
