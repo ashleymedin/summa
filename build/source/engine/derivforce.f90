@@ -29,6 +29,7 @@ USE data_types,only:var_i                                   ! data structure: x%
 
 ! model constants
 USE multiconst,only:Tfreeze                                 ! freezing point of pure water (K)
+USE multiconst,only:sb                                      ! Stefan Boltzman constant (W m-2 K-4)
 USE multiconst,only:secprday                                ! number of seconds in a day
 USE multiconst,only:secprhour                               ! number of seconds in an hour
 USE multiconst,only:minprhour                               ! number of minutes in an hour
@@ -154,6 +155,7 @@ contains
  glacierWindFactor       => mpar_data%var(iLookPARAM%glacierWindFactor)%dat(1)    , & ! wind speed factor to account for glacier sheltering and katabatic wind profile (-)
  glacierTempReduction    => mpar_data%var(iLookPARAM%glacierTempReduction)%dat(1) , & ! air temperature factor decrease to account for down-glacier katabatic wind (-)
  wetlandPoolCooling      => mpar_data%var(iLookPARAM%wetlandPoolCooling)%dat(1)   , & ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
+ streamShadeFrac         => mpar_data%var(iLookPARAM%streamShadeFrac)%dat(1)      , & ! fraction of a stream's sky hidden by its banks and valley walls (-)
  precipElevGrad          => mpar_data%var(iLookPARAM%precipElevGrad)%dat(1)       , & ! fractional change in precipitation per metre above the HRU elevation (m-1)
  tempLapseRate           => mpar_data%var(iLookPARAM%tempLapseRate)%dat(1)        , & ! air temperature decrease per metre above the HRU elevation (K m-1)
  ! radiation geometry variables
@@ -350,6 +352,14 @@ contains
   airtempDOM = airtempHRU - (DOMelev - elevation) * tempLapseRate
   spechum  = RELHM2SPHM(min(1._rkind, SPHM2RELHM(spechum, airpresHRU, airtempHRU)), airpres, airtempDOM)
   LWRadAtm = LWRadAtm * (airtempDOM/airtempHRU)**4
+ endif
+
+ ! a stream's banks and valley walls hide part of its sky: they block that share of the sun and radiate at the air temperature
+ if(on_water .and. .not.is_wetland .and. streamShadeFrac > 0._rkind)then
+  SWRadAtm                = (1._rkind - streamShadeFrac)*SWRadAtm
+  spectralIncomingDirect  = (1._rkind - streamShadeFrac)*spectralIncomingDirect
+  spectralIncomingDiffuse = (1._rkind - streamShadeFrac)*spectralIncomingDiffuse
+  LWRadAtm                = (1._rkind - streamShadeFrac)*LWRadAtm + streamShadeFrac*sb*airtemp**4
  endif
 
  ! compute relative humidity (-)
