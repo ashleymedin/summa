@@ -584,20 +584,26 @@ contains
   !-----------------------------------------------------------------------
   ! Reach hydraulics after a routing step: discharge, lateral inflow, volume, depth, velocity
   !-----------------------------------------------------------------------
-  ! Uses the first configured routing method. The volume is only carried by
-  ! the IRF, KW, MC and DW methods; for the others the depth falls back to
-  ! the Manning normal depth. The depth passed to SUMMA is the reach volume
-  ! spread over the reach planform area (length x width of the routing
-  ! geometry), so the SUMMA column has the mean depth of the reach. It is the
-  ! depth of the liquid water of the reach.
+  ! Uses the first configured routing method (KW, MC or DW). The reach volume
+  ! is the Manning flow area along the method's sub-reach discharge profile,
+  ! with the lateral inflow the method adds at the outlet spread evenly along
+  ! the reach; a reach the method does not route is at the outflow's normal
+  ! depth. mizuRoute's REACH_VOL is not used: these methods route
+  ! discharge, and its running sum of inflow minus outflow keeps their
+  ! volume error. The depth passed to SUMMA is that volume over the wetted
+  ! planform area (length x wetted width), so the SUMMA column has the mean
+  ! depth of the reach, the depth of its liquid water.
   subroutine get_mizuroute_reach_hydraulics(summaStruct, ierr, message)
-  USE public_var, only: realMissing
+  USE public_var, only: kinematicWave, muskingumCunge, diffusiveWave
+  USE globalData, only: routeMethods, nMolecule
   USE hydraulic,  only: flow_depth, flow_area
   type(summa1_type_dec), intent(inout) :: summaStruct
   integer(i4b),          intent(out)   :: ierr
   character(*),          intent(out)   :: message
-  integer(i4b)                         :: iSeg
-  real(rkind)                          :: yNorm, aFlow, reachArea, wetWidth
+  integer(i4b)                         :: iSeg, iNode, nNode
+  real(rkind)                          :: yNorm, aFlow, reachArea, wetWidth, qLatOut, qNode, yNode
+  real(rkind), allocatable             :: qProfile(:)              ! routed discharge at the sub-reach nodes, inlet to outlet (m3 s-1)
+  real(rkind), allocatable             :: aNode(:)                 ! flow area at the sub-reach nodes (m2)
   real(rkind), parameter               :: wetFracMin = 0.05_rkind  ! narrowest wetted width, over the full width (-)
   real(rkind), parameter               :: minVol = 1.e-6_rkind
 
@@ -609,25 +615,45 @@ contains
     net%qOut(iSeg) = core%flux(iSeg)%ROUTE(1)%REACH_Q
     net%qUp(iSeg)  = core%flux(iSeg)%ROUTE(1)%REACH_INFLOW
     net%qLat(iSeg) = core%flux(iSeg)%BASIN_QR(1)
-    net%vol(iSeg)  = core%flux(iSeg)%ROUTE(1)%REACH_VOL(1)
     ! the wetted width follows the discharge below the reference flow, w = W*min(1, (Q/Q_ref)^b)
     net%wetFrac(iSeg) = 1._rkind
     if(net%widthExp(iSeg) > 0._rkind .and. net%refFlow(iSeg) > 0._rkind) &
       net%wetFrac(iSeg) = max(min((max(net%qOut(iSeg), 0._rkind)/net%refFlow(iSeg))**net%widthExp(iSeg), 1._rkind), wetFracMin)
     wetWidth  = core%param(iSeg)%R_WIDTH*net%wetFrac(iSeg)
     reachArea = net%length(iSeg)*wetWidth
-    ! Manning normal depth for the discharge: the depth where the routing method carries no volume, and the
-    ! floor for the velocity (a reach whose volume has not caught up with its discharge is not moving at Q L/V)
+    ! Manning normal depth for the outflow, the floor for the velocity
     yNorm = 0._rkind
     if(net%qOut(iSeg) > 0._rkind) &
       yNorm = flow_depth(net%qOut(iSeg), wetWidth, core%param(iSeg)%SIDE_SLOPE, &
                          core%param(iSeg)%R_SLOPE, core%param(iSeg)%R_MAN_N, &
                          zf=core%param(iSeg)%FLDP_SLOPE, bankDepth=core%param(iSeg)%R_DEPTH)
-    if(net%vol(iSeg) > minVol .and. reachArea > 0._rkind)then
+    ! KW and DW keep one node past the outlet; MC keeps the inflow and outflow
+    select case(routeMethods(1))
+      case(kinematicWave);  qProfile = core%state(iSeg)%KW_ROUTE%molecule%Q(1:nMolecule%KW_ROUTE-1)
+      case(diffusiveWave);  qProfile = core%state(iSeg)%DW_ROUTE%molecule%Q(1:nMolecule%DW_ROUTE-1)
+      case(muskingumCunge); qProfile = core%state(iSeg)%MC_ROUTE%molecule%Q(1:nMolecule%MC_ROUTE)
+      case default; ierr=20; message=trim(message)//'reach depth needs the KW, MC or DW routing method'; return
+    end select
+    nNode = size(qProfile)
+    if(maxval(qProfile) > 0._rkind .and. reachArea > 0._rkind)then
+      qLatOut = max(net%qOut(iSeg) - qProfile(nNode), 0._rkind)
+      if(allocated(aNode)) deallocate(aNode)
+      allocate(aNode(nNode))
+      do iNode=1,nNode
+        qNode = max(qProfile(iNode), 0._rkind) + qLatOut*real(iNode-1,rkind)/real(nNode-1,rkind)
+        yNode = 0._rkind
+        if(qNode > 0._rkind) &
+          yNode = flow_depth(qNode, wetWidth, core%param(iSeg)%SIDE_SLOPE, core%param(iSeg)%R_SLOPE, core%param(iSeg)%R_MAN_N, &
+                             zf=core%param(iSeg)%FLDP_SLOPE, bankDepth=core%param(iSeg)%R_DEPTH)
+        aNode(iNode) = flow_area(yNode, wetWidth, core%param(iSeg)%SIDE_SLOPE, zf=core%param(iSeg)%FLDP_SLOPE, bankDepth=core%param(iSeg)%R_DEPTH)
+      end do
+      ! trapezoid rule over the evenly spaced nodes
+      net%vol(iSeg)   = net%length(iSeg)*(sum(aNode) - 0.5_rkind*(aNode(1) + aNode(nNode)))/real(nNode-1,rkind)
       net%depth(iSeg) = net%vol(iSeg)/reachArea
     else
-      net%vol(iSeg)   = realMissing
+      ! a headwater reach fed at its outlet, or a reach too short to route: the outflow at normal depth
       net%depth(iSeg) = yNorm
+      net%vol(iSeg)   = yNorm*reachArea
     endif
     if(net%qOut(iSeg) > 0._rkind)then
       aFlow = flow_area(max(net%depth(iSeg),yNorm), wetWidth, core%param(iSeg)%SIDE_SLOPE, &

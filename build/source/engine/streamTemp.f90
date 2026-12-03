@@ -155,6 +155,7 @@ subroutine run_streamNetwork(&
   integer(i4b)                              :: iGRU,iHRU,iDOM       ! indices of the stream domain
   real(rkind)                               :: qUpSum,eUpSum        ! discharge and energy flux arriving from upstream
   real(rkind)                               :: drop                 ! fall the reach's flow dissipates (m)
+  real(rkind)                               :: qFall                ! discharge that falls the whole drop (m3 s-1)
   logical(lgt)                              :: computeVegFluxFlag   ! flag to indicate if we are computing fluxes over vegetation
   real(rkind),parameter                     :: minFlow=1.e-12_rkind ! flow below which a temperature is not defined (m3 s-1)
   ! ----------------------------------------------------------------------------------------------------------------------
@@ -196,15 +197,19 @@ subroutine run_streamNetwork(&
         diagDOM%var(iLookDIAG%scalarStreamDepth)%dat(1)         = net%depth(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamVelocity)%dat(1)      = net%velocity(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamWetFrac)%dat(1)       = net%wetFrac(iSeg)
-        ! the flow leaving the reach has fallen its open length, or from the glacier front to the reach outlet when that is given,
-        ! and friction turns that drop into heat
+        ! friction turns the fall into heat: upstream inflow falls the reach's open length, lateral inflow spread along it half that;
+        ! below a glacier front given an outlet elevation, all the water falls from the front to the outlet
         drop = net%slope(iSeg)*net%length(iSeg)*min(1._rkind, progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1) &
                                                               /attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea))
+        qFall = net%qUp(iSeg) + 0.5_rkind*net%qLat(iSeg)
         associate(outletElev => mparStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPARAM%reachOutletElev)%dat(1), &
                   frontElev => bvarStruct%gru(iGRU)%var(iLookBVAR%basin__TerminusElev)%dat(1))
-          if(outletElev > 0._rkind .and. frontElev > outletElev) drop = frontElev - outletElev
+          if(outletElev > 0._rkind .and. frontElev > outletElev)then
+            drop  = frontElev - outletElev
+            qFall = net%qUp(iSeg) + net%qLat(iSeg)
+          end if
         end associate
-        fluxDOM%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1)  = iden_water*gravity*net%qOut(iSeg)*drop &
+        fluxDOM%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1)  = iden_water*gravity*max(qFall, 0._rkind)*drop &
                                                                   /(progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)*net%wetFrac(iSeg))
       end associate
       computeVegFluxFlag = (computeVegFlux%gru(iGRU)%hru(iHRU) == yes)

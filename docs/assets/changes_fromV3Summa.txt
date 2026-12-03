@@ -360,6 +360,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Reach water gives its heat above freezing to the base of the ice or snow over it, h = 1622 U^0.8/D^0.2 (Ashton 1986), commits c1fd4411, 68728d52 Dec 1, 2026
      Snow on an open stream melts with the heat of the whole liquid column and joins the reach, commit a08a7fa1 Dec 3, 2026
      Parameter streamShadeFrac hides that share of a stream's sky: blocks that share of the sun, radiates at air temperature in its place, commit a700ac5c Dec 1, 2026
+     A routed reach's depth is its discharge profile at normal depth, not mizuRoute's drifting REACH_VOL, commit a1d59859 Dec 3, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
@@ -441,4 +442,5 @@ AFTER tag of v4.0.0-exp-Sundials
  97) The 'end' restart is written on the last time step, so a run ending at hour 24 now writes its ending state, commit 1ed0e3ff Nov 26, 2026
  98) File manager names starting with '/' are absolute paths, not joined to settingsPath; with statePath set, the initial conditions file falls back to settingsPath if not in statePath, commit f68ed875 Nov 27, 2026
 -99) Lateral soil flow perches on an ice-held soil base (permafrost), not only on a wet one; unfrozen and glacier columns unchanged, commit d17918f8 Nov 26, 2026
--100) Faster van Genuchten and soil thermal conductivity powers: derivatives built from two powers each, and reused for a repeated head or soil (per-thread memos), commits 3d80d903 Oct 29, 028791f3, 20bfcd5d Dec 3, 2026
+-100) Faster van Genuchten and soil thermal conductivity powers: derivatives built from two powers each, reused for a repeated head or soil (per-thread memos), and an unused dPsi_dTheta dropped, commits 3d80d903 Oct 29, 028791f3, 20bfcd5d, 3d876a33 Dec 3, 2026
+-101) Surface runoff on soil thawed above frozen ground runs through the thawed layers and leaves at the lowest one's temperature, their heat exchanged; other columns unchanged, commit e19400d7 Dec 3, 2026
