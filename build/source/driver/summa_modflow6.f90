@@ -234,10 +234,13 @@ contains
         trim(config_file)
       error stop 1
     end if
-    ! -- without GWE a reach takes MODFLOW's baseflow at the soil-base temperature --
-    if (streamDomains .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6: WARNING - stream domains with '// &
-      'gwTemp = soilBase: groundwater reaches a reach at the soil-base temperature, not the aquifer''s; for that '// &
-      'set gwTemp = aquiferTemp and gwe_model_name in '//trim(config_file)
+    ! -- without GWE the aquifer holds no heat, so a reach's heat budget would not close: stream domains need GWE --
+    if (streamDomains .and. .not. gwe_feedback) then
+      write(*,'(a)') 'summa_modflow6: stream domains need gwTemp = aquiferTemp and a MODFLOW 6 GWE model, so the '// &
+        'groundwater reaching a reach carries the aquifer heat (without GWE the aquifer holds none, so stream heat '// &
+        'is not conserved); set gwe_model_name in '//trim(config_file)
+      error stop 1
+    end if
     if (coupler%have_gwe .and. .not. gwe_feedback) write(*,'(a)') 'summa_modflow6: NOTE - GWE receives '// &
       'the recharge temperature, but gwTemp = soilBase so SUMMA keeps the soil-base temperature for groundwater'
 

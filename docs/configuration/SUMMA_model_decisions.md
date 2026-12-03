@@ -647,9 +647,12 @@ lost with the water, even where the layer is frozen. With `bedrockLyrs` that is 
 active layers, not of the bedrock. It needs drainage that leaves the column directly: with a bucket
 aquifer the baseflow would leave at the soil base's temperature, not with the heat its recharge
 carried in, so in a run with stream domains `soilBase` is rejected with `bigBuckt` and `bbLatflow`,
-and under MODFLOW coupling without GWE a stream domain takes groundwater at the soil-base
-temperature, with a warning; `aquiferTemp` and a GWE model give it the aquifer's. Without stream
-domains no reach takes the heat, and the aquifer temperature is not computed.
+and under MODFLOW coupling stream domains need `aquiferTemp` and a GWE model. Without GWE the
+MODFLOW aquifer holds no heat: recharge takes its heat out of SUMMA and seepage into the soil brings
+heat in at the bottom soil layer's temperature (floored at freezing), so heat is not conserved
+between SUMMA and MODFLOW. That is allowed only without stream domains, where no stream temperature
+is computed. Without stream domains no reach takes the heat, and the aquifer temperature is not
+computed.
 
 `aquiferTemp` gives the aquifer its own temperature, `scalarAquiferTemp` (an optional restart
 variable). Recharge arrives at the temperature of the deepest soil layer that carries water and
