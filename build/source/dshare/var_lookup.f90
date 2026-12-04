@@ -452,6 +452,7 @@ MODULE var_lookup
   ! running means of the air temperature, for the temperature of the groundwater reaching the channel
   ! sediment in a wetland basin
   integer(i4b)    :: scalarWetlandSediment       = integerMissing    ! volume of sediment a wetland has trapped (m3)
+  integer(i4b)    :: scalarStreamBedIce          = integerMissing    ! ice a stream's flow runs over, left on its bed by overflow (kg m-2)
  endtype iLook_prog
 
  ! ***********************************************************************************************************
@@ -736,6 +737,7 @@ MODULE var_lookup
   integer(i4b)    :: mLayerLatInflowNrgFlux          = integerMissing ! energy source in each soil layer from the lateral inflow, at its own temperature (J m-3 s-1)
   integer(i4b)    :: mLayerSoilAdvNrgFlux            = integerMissing ! energy source in each soil layer from the water entering it from the layers above and below (J m-3 s-1)
   integer(i4b)    :: scalarRunoffMatHeat             = integerMissing ! heat the surface runoff takes up running through thawed soil over frozen ground (W m-2)
+  integer(i4b)    :: scalarStreamBedIceHeat          = integerMissing ! heat the reach water gives the bed ice beneath it (W m-2)
  endtype iLook_flux
 
  ! ***********************************************************************************************************
@@ -1150,7 +1152,7 @@ MODULE var_lookup
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
-                                                                         31, 32, 33, 34)
+                                                                         31, 32, 33, 34, 35)
  ! named variables: model diagnostic variables
  type(iLook_diag),    public,parameter :: iLookDIAG     =iLook_diag    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1176,7 +1178,7 @@ MODULE var_lookup
                                                                          71, 72, 73, 74, 75, 76, 77, 78, 79, 80,&
                                                                          81, 82, 83, 84, 85, 86, 87, 88, 89, 90,&
                                                                          91, 92, 93, 94, 95, 96, 97, 98, 99,100,&
-                                                                        101,102,103,104,105,106,107,108,109)
+                                                                        101,102,103,104,105,106,107,108,109,110)
  ! named variables: derivatives in model fluxes w.r.t. relevant state variables
  type(iLook_deriv),   public,parameter :: iLookDERIV    =iLook_deriv   (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&

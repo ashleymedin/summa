@@ -32,6 +32,9 @@ module lakeIceCover_module
 !     returns to the water beneath, mass and latent heat conserved; the same happens when forced,
 !     after a step failed because the cover could not absorb the step's energy (the lake analog of
 !     the snow layer merge on too much melt);
+!   * overflow: on a stream whose cover rests on the bed (at least as thick as the flow is deep), spring flow runs over
+!     it; once the cover is free of snow layers and near freezing it leaves the layers as bed ice (scalarStreamBedIce), at
+!     freezing, which the open water above melts (snowLakeSoilGlceNrgFlux); its cold content freezes water onto it;
 !   * white ice: snow heavy enough to push the cover below the water line floods from beneath, and
 !     the bottom snow, with the lake water that fills it, becomes slush at the white-ice density
 !     (lakeWhiteIceDensity), which the solver then freezes (Lepparanta, 2015).
@@ -49,6 +52,14 @@ module lakeIceCover_module
 !     enthalpy as layer_combine of layerMerge does, before the breakup test on the bottom one;
 !   * on a forced breakup, return the bottom ice layer to the water and let the next step decide
 !     about the rest, or merge the cover into one layer first.
+! Mechanical breakup of a floating cover (a big river, where the cover holds less water than the flow is deep) belongs at
+! the overflow test, its other branch, and needs:
+!   * the freeze-up stage, the flow depth when the cover formed, kept as a state;
+!   * the onset test, a stage rise above freeze-up of n*delta*h0 for an ice thickness h0 (Beltaos, 2003, eq 8), with the
+!     coefficient site-specific (0, 0.80 and 1.35 on the Restigouche, SW Miramichi and Peace), or Beltaos' (1997) onset
+!     index where the channel width, curvature and ice strength are known;
+!   * the ice run: the broken cover joins the water as ice and leaves with the outflow, its mass and latent heat added to
+!     the next reach's column (streamTemp), and at the network outlet leaving the basin as ice.
 
 USE nr_type
 USE data_types,only:var_ilength,var_dlength,var_info ! data vectors with variable length dimension, and metadata
@@ -60,10 +71,11 @@ USE globalData,only:nLakeIceLayers_poss              ! number of ice cover layer
 USE globalData,only:verySmall                        ! a small number
 USE globalData,only:icefrz_mult                      ! freezing curve scaling factor multiplier of snow to ice
 USE globalData,only:wetland                          ! horizontal domain type for a wetland
+USE globalData,only:stream                           ! horizontal domain type for a stream reach
 USE wetlandArea_module,only:wetMinLiquid             ! water depth a wetland keeps, liquid or ice (m)
 USE wetlandArea_module,only:wetlandSill              ! mean depth of a wetland's water at its outlet (m)
 USE globalData,only:prog_meta,diag_meta,flux_meta,indx_meta ! metadata, to resize the data structures
-USE var_lookup,only:iLookPROG,iLookINDEX,iLookPARAM,iLookVarType ! named variables
+USE var_lookup,only:iLookPROG,iLookDIAG,iLookINDEX,iLookPARAM,iLookVarType ! named variables
 USE snow_utils_module,only:isWhiteIce               ! a lake ice cover layer with air in it is white ice
 
 implicit none
@@ -71,6 +83,7 @@ private
 public::lakeIceCover
 real(rkind),parameter :: floodSnowMax=0.99_rkind    ! share of the bottom snow layer one flooding takes, leaving the rest to layerMerge (-)
 real(rkind),parameter :: floodSnowMin=1.e-3_rkind   ! flooded snow mass below which no white ice forms (kg m-2)
+real(rkind),parameter :: overflowCold=0.5_rkind    ! coldest a cover layer can be and still go to the bed in an overflow (K below freezing)
 
 contains
 
@@ -127,6 +140,9 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   real(rkind)                     :: frzSlush        ! liquid the cold content freezes (kg m-2)
   real(rkind)                     :: tempSlush       ! temperature of the white ice layer (K)
   real(rkind)                     :: depthWhite      ! depth of the white ice layer (m)
+  real(rkind)                     :: coverWat        ! water the cover holds, ice and liquid, as liquid water depth (m)
+  real(rkind)                     :: coldCover       ! energy to bring the cover to freezing (J m-2)
+  real(rkind)                     :: frzBed          ! water the cover's cold content freezes onto the bed ice (kg m-2)
   ! ----------------------------------------------------------------------------------------------------------------
   err=0; message='lakeIceCover/'
   modifiedLayers = .false.
@@ -145,6 +161,59 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
 
   ! minimum ice cover mass is sized for the minimum thickness at ice density, with no liquid
   minMassIce = mpar_data%var(iLookPARAM%lakeIceMinThick)%dat(1)*iden_ice*(1._rkind - iceResidWaterFrac)
+
+  ! ***** overflow: a stream's grounded cover, warmed to near freezing with no snow layers on it, goes to the bed under the flow
+  if(nLakeFrz > 0 .and. nSnow == 0 .and. indx_data%var(iLookINDEX%domType)%dat(1)==stream)then
+    coverWat = 0._rkind; coldCover = 0._rkind
+    do iLayer=nSnow+1,nSnow+nLakeFrz
+      coverWat  = coverWat + depth(iLayer)*(ice(iLayer)*iden_ice + liq(iLayer)*iden_water)/iden_water
+      coldCover = coldCover + Cp_ice*depth(iLayer)*ice(iLayer)*iden_ice*max(Tfreeze - temp(iLayer), 0._rkind)
+    end do
+    ixWat = nSnow + nLakeFrz + 1
+    massLiqWat = 0._rkind; tempWat = 0._rkind
+    do iLayer=ixWat,nSnow+nLake
+      massLiqWat = massLiqWat + depth(iLayer)*liq(iLayer)*iden_water
+      tempWat    = tempWat    + depth(iLayer)*liq(iLayer)*iden_water*temp(iLayer)
+    end do
+    if(massLiqWat > verySmall) tempWat = tempWat/massLiqWat
+    ! the cold content freezes water from beneath, which leaves its heat above freezing to the ice as well
+    frzBed = coldCover/(LH_fus + Cp_water*max(tempWat - Tfreeze, 0._rkind))
+    associate(flowDepth => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), minDepth => mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
+      if(flowDepth > minDepth .and. coverWat >= flowDepth .and. frzBed <= 0.5_rkind*massLiqWat .and. &
+         all(prog_data%var(iLookPROG%mLayerTemp)%dat(nSnow+1:nSnow+nLakeFrz) >= Tfreeze - overflowCold))then
+        ! the cover's ice and the frozen water go to the bed; its liquid joins the water at freezing
+        massIceCover = 0._rkind; massLiqCover = 0._rkind
+        do iLayer=nSnow+1,nSnow+nLakeFrz
+          massIceCover = massIceCover + depth(iLayer)*ice(iLayer)*iden_ice
+          massLiqCover = massLiqCover + depth(iLayer)*liq(iLayer)*iden_water
+        end do
+        prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1) = prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1) + massIceCover + frzBed
+        do iLayer=ixWat,nSnow+nLake
+          massLiq  = depth(iLayer)*liq(iLayer)*iden_water*(1._rkind - frzBed/massLiqWat) + massLiqCover*depth(iLayer)*liq(iLayer)*iden_water/massLiqWat
+          massIce  = depth(iLayer)*ice(iLayer)*iden_ice
+          depthNew = massLiq/iden_water + massIce/iden_ice
+          if(massLiq > 0._rkind) call setTemp(iLayer, (depth(iLayer)*liq(iLayer)*iden_water*(1._rkind - frzBed/massLiqWat)*temp(iLayer) &
+                                                       + massLiqCover*depth(iLayer)*liq(iLayer)*iden_water/massLiqWat*Tfreeze)/massLiq)
+          call setLiq(iLayer, massLiq/(iden_water*depthNew))
+          call setIce(iLayer, massIce/(iden_ice*depthNew))
+          call setDepth(iLayer, depthNew)
+        end do
+        do iLayer=nSnow+nLakeFrz,nSnow+1,-1
+          call rmLakeLayer(prog_data,prog_meta,iLayer,nSnow,nLake,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+          call rmLakeLayer(diag_data,diag_meta,iLayer,nSnow,nLake,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+          call rmLakeLayer(flux_data,flux_meta,iLayer,nSnow,nLake,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+          call rmLakeLayer(indx_data,indx_meta,iLayer,nSnow,nLake,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+          nLake = nLake - 1; nLayers = nLayers - 1
+        end do
+        nLakeFrz = 0
+        modifiedLayers = .true.
+      else if(coverWat < flowDepth)then
+        ! a floating cover breaks up mechanically once the stage rises n*delta*h0 above its freeze-up stage (Beltaos, 2003,
+        ! eq 8) and its ice runs downstream; neither is represented (see the module header), so it melts in place
+        continue
+      end if
+    end associate
+  end if
 
   ! ***** breakup: an ice cover too thin to stand, or one that could not absorb the step's energy, returns to the water beneath
   if(nLakeFrz > 0)then

@@ -475,6 +475,10 @@ USE globalData,only:gru_struc                           ! gru-hru mapping struct
      ! a wetland basin starts empty of sediment unless the initial conditions carry it
      if(progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarWetlandSediment)%dat(1) < 0._rkind) &
        progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarWetlandSediment)%dat(1) = 0._rkind
+     ! a stream starts with no bed ice unless the initial conditions carry it; other domains never have it
+     if(progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamBedIce)%dat(1) < 0._rkind .or. &
+        gru_struc(iGRU)%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=stream) &
+       progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamBedIce)%dat(1) = 0._rkind
 
      ! compute the maximum volumetric ice content for the layer domains
      if(nGlce>0)then ! snow can be firn

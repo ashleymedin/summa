@@ -433,6 +433,7 @@ subroutine popMetadat(err,message)
   prog_meta(iLookPROG%scalarAquiferStorage)            = var_info('scalarAquiferStorage'           , 'water required to bring aquifer to the bottom of the soil profile', 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarAquiferTemp)               = var_info('scalarAquiferTemp'              , 'temperature of the water in the aquifer'                          , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarWetlandSediment)           = var_info('scalarWetlandSediment'          , 'volume of sediment a wetland has trapped'                         , 'm3'              , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  prog_meta(iLookPROG%scalarStreamBedIce)              = var_info('scalarStreamBedIce'             , 'ice a stream flow runs over, left on its bed by overflow'         , 'kg m-2'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   prog_meta(iLookPROG%scalarSurfaceTemp)               = var_info('scalarSurfaceTemp'              , 'surface temperature (just a copy of the upper-layer temperature)' , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! define coordinate variables
   prog_meta(iLookPROG%mLayerDepth)                     = var_info('mLayerDepth'                    , 'depth of each layer'                                              , 'm'               , get_ixVarType('midToto'), iMissVec, iMissVec, .false.)
@@ -718,6 +719,7 @@ subroutine popMetadat(err,message)
   flux_meta(iLookFLUX%mLayerLatInflowNrgFlux)          = var_info('mLayerLatInflowNrgFlux'         , 'energy source in each soil layer from the lateral inflow, at its own temperature', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%mLayerSoilAdvNrgFlux)            = var_info('mLayerSoilAdvNrgFlux'           , 'energy source in each soil layer from the water entering it from above and below', 'J m-3 s-1', get_ixVarType('midSoil'), iMissVec, iMissVec, .false.)
   flux_meta(iLookFLUX%scalarRunoffMatHeat)             = var_info('scalarRunoffMatHeat'            , 'heat the surface runoff takes up running through thawed soil over frozen ground', 'W m-2', get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  flux_meta(iLookFLUX%scalarStreamBedIceHeat)          = var_info('scalarStreamBedIceHeat'         , 'heat the reach water gives the bed ice beneath it'                , 'W m-2'           , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! -----
   ! * local flux derivatives...
   ! ---------------------------
