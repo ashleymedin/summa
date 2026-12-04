@@ -52,6 +52,14 @@ module lakeIceCover_module
 !     enthalpy as layer_combine of layerMerge does, before the breakup test on the bottom one;
 !   * on a forced breakup, return the bottom ice layer to the water and let the next step decide
 !     about the rest, or merge the cover into one layer first.
+! Mechanical breakup of a floating cover (a big river, where the cover holds less water than the flow is deep) belongs at
+! the overflow test, its other branch, and needs:
+!   * the freeze-up stage, the flow depth when the cover formed, kept as a state;
+!   * the onset test, a stage rise above freeze-up of n*delta*h0 for an ice thickness h0 (Beltaos, 2003, eq 8), with the
+!     coefficient site-specific (0, 0.80 and 1.35 on the Restigouche, SW Miramichi and Peace), or Beltaos' (1997) onset
+!     index where the channel width, curvature and ice strength are known;
+!   * the ice run: the broken cover joins the water as ice and leaves with the outflow, its mass and latent heat added to
+!     the next reach's column (streamTemp), and at the network outlet leaving the basin as ice.
 
 USE nr_type
 USE data_types,only:var_ilength,var_dlength,var_info ! data vectors with variable length dimension, and metadata
@@ -75,7 +83,7 @@ private
 public::lakeIceCover
 real(rkind),parameter :: floodSnowMax=0.99_rkind    ! share of the bottom snow layer one flooding takes, leaving the rest to layerMerge (-)
 real(rkind),parameter :: floodSnowMin=1.e-3_rkind   ! flooded snow mass below which no white ice forms (kg m-2)
-real(rkind),parameter :: overflowCold=0.5_rkind     ! coldest a cover layer can be and still go to the bed in an overflow (K below freezing)
+real(rkind),parameter :: overflowCold=0.5_rkind    ! coldest a cover layer can be and still go to the bed in an overflow (K below freezing)
 
 contains
 
@@ -199,6 +207,10 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
         end do
         nLakeFrz = 0
         modifiedLayers = .true.
+      else if(coverWat < flowDepth)then
+        ! a floating cover breaks up mechanically once the stage rises n*delta*h0 above its freeze-up stage (Beltaos, 2003,
+        ! eq 8) and its ice runs downstream; neither is represented (see the module header), so it melts in place
+        continue
       end if
     end associate
   end if
