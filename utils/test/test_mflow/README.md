@@ -214,7 +214,7 @@ halves of that: `parallel_utils` for the GRU split (as `summa_mpi.exe` does) and
 `bmif`/`MF6_LIB` for driving MODFLOW 6 (as the plain `summa_modflow6.exe` does). Run it
 directly; it takes the same file manager/config arguments as the plain coupler:
 
-    cd MODFLOW_CASE && mpirun -n <nranks> /path/to/summa_modflow6_mpi.exe SUMMA_FILEMANAGER CONFIG
+    cd MODFLOW_CASE && OPENBLAS_NUM_THREADS=1 mpirun -n <nranks> /path/to/summa_modflow6_mpi.exe SUMMA_FILEMANAGER CONFIG
 
 `<nranks>` must not exceed the number of GRUs in the run domain - a rank left with zero
 GRUs hits a pre-existing SUMMA-core limitation in forcing-file reading, independent of
