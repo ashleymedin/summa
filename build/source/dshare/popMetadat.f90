@@ -342,6 +342,7 @@ subroutine popMetadat(err,message)
   mpar_meta(iLookPARAM%lakeSnowDensity)                = var_info('lakeSnowDensity'                , 'least density of new snow on a wetland or stream, wind-packed'    , 'kg m-3'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandPoolCooling)             = var_info('wetlandPoolCooling'             , 'cold-air pooling over a wetland while its HRU upland holds snow'  , 'K'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%streamShadeFrac)                = var_info('streamShadeFrac'                , 'fraction of a stream''s sky hidden by its banks and valley walls' , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  mpar_meta(iLookPARAM%precipMultip)                   = var_info('precipMultip'                   , 'precipitation multiplier, rain and snow'                          , '-'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandStorageK)                = var_info('wetlandStorageK'                , 'storage time constant of the wetland outflow'                     , 's'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   mpar_meta(iLookPARAM%wetlandMinDepth)                = var_info('wetlandMinDepth'                , 'mean liquid depth of a wetland filled to its outlet'              , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! lower boundary condition for thermodynamics
