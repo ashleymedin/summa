@@ -449,3 +449,4 @@ AFTER tag of v4.0.0-exp-Sundials
 -104) frozen area from the root-zone ice capping the surface; ice under a thawed layer (permafrost) no longer seals the ground, commit d820622c Dec 3, 2026
  105) derivforce.f90 rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
 -106) Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
+ 107) IDA tolerance on a layer enthalpy is its temperature tolerance (absolute plus relative times temperature, K) times the layer heat capacity, commit 8e34124f Dec 4, 2026
