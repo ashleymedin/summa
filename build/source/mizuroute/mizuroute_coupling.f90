@@ -404,7 +404,7 @@ contains
 
   ierr = 0
   message = 'write_mizuroute_output_from_summa/'
-  if(any(summaStruct%stream_net%ixDOM > 0))then
+  if(any(summaStruct%stream_net%ixDOM > 0) .and. summaStruct%config%stream_temp)then ! as defined in define_mizuroute_output_from_summa
     call write_mizuroute_output(ncid, istart, numtim, summaStruct%config%mizu_info, summaStruct%mizu_domain, ierr, cmessage, &
                                 tReach=summaStruct%stream_net%tOutHist, vReach=summaStruct%stream_net%velHist,           &
                                 nReach=summaStruct%stream_net%manNHist, iceReach=summaStruct%stream_net%iceHist)
