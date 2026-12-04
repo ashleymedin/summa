@@ -36,6 +36,7 @@ USE multiconst,only:&
                     LH_sub,       & ! latent heat of sublimation           (J kg-1)
                     iden_ice,     & ! intrinsic density of ice             (kg m-3)
                     iden_water,   & ! intrinsic density of liquid water    (kg m-3)
+                    Cp_water,     & ! specific heat of liquid water        (J kg-1 K-1)
                     secprday,     & ! number of seconds in a day           (s)
                     secprhour       ! number of seconds in an hour         (s)
 USE globalData,only: verySmall      ! a small number
@@ -226,6 +227,7 @@ subroutine coupled_em(&
   integer(i4b)                         :: nLake                    ! number of lake layers
   integer(i4b)                         :: nLakeFrz                 ! number of frozen (ice cover) lake layers at the top of the lake
   real(rkind)                          :: streamFrozenDepth        ! water the stream column holds frozen, as liquid water equivalent (m)
+  real(rkind)                          :: bedMelt                  ! bed ice the water melted over the data step (kg m-2)
   real(rkind)                          :: liqImpose                ! liquid depth imposed on the water column of a stream or wetland (m)
   logical(lgt)                         :: openStream               ! flag: a stream with no snow layers and no ice cover
   real(rkind)                          :: wetDepth                 ! liquid depth of a wetland at the start of the data step (m)
@@ -407,7 +409,8 @@ subroutine coupled_em(&
     associate(mLayerDepth => prog_data%var(iLookPROG%mLayerDepth)%dat, mLayerVolFracIce => prog_data%var(iLookPROG%mLayerVolFracIce)%dat, &
               mLayerVolFracLiq => prog_data%var(iLookPROG%mLayerVolFracLiq)%dat)
       if(indx_data%var(iLookINDEX%domType)%dat(1)==stream)then
-        streamFrozenDepth = streamFrozenWater(nSnow,nLake,nLakeFrz,mLayerDepth,mLayerVolFracIce,mLayerVolFracLiq)
+        streamFrozenDepth = streamFrozenWater(nSnow,nLake,nLakeFrz,mLayerDepth,mLayerVolFracIce,mLayerVolFracLiq, &
+                                              prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1))
         liqImpose = max(diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
       else
         associate(kStore => mpar_data%var(iLookPARAM%wetlandStorageK)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1), &
@@ -1655,6 +1658,20 @@ subroutine coupled_em(&
                     err,cmessage)
     if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; end if
 
+    ! bed ice melts with the heat the water gave it over the step; heat beyond the ice left returns to the water, then all liquid
+    if(indx_data%var(iLookINDEX%domType)%dat(1)==stream .and. prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1) > 0._rkind)then
+      associate(bedIce => prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1), &
+                bedHeat => flux_mean%var(childFLUX_MEAN(iLookFLUX%scalarStreamBedIceHeat))%dat(1))
+        bedMelt = bedHeat*data_step/LH_fus
+        if(bedMelt > bedIce)then
+          call bedIceExcess((bedMelt - bedIce)*LH_fus)
+          bedIce = 0._rkind
+        else
+          bedIce = bedIce - bedMelt
+        end if
+      end associate
+    end if
+
     ! lake column summary: the liquid depth, the ice cover thickness, and the liquid-weighted temperature, which for a stream is the reach outlet temperature
     associate(&
       mLayerDepth        => prog_data%var(iLookPROG%mLayerDepth)%dat                ,& ! depth of each layer (m)
@@ -2174,7 +2191,8 @@ subroutine coupled_em(&
   if(indx_data%var(iLookINDEX%domType)%dat(1)==stream) flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) = &
     flux_data%var(iLookFLUX%scalarStreamRunoff)%dat(1) + floodSnowTotal/(iden_water*data_step) &
     - (streamFrozenWater(nSnow,nLake,indx_data%var(iLookINDEX%nLakeFrz)%dat(1),prog_data%var(iLookPROG%mLayerDepth)%dat, &
-                         prog_data%var(iLookPROG%mLayerVolFracIce)%dat,prog_data%var(iLookPROG%mLayerVolFracLiq)%dat) - streamFrozenDepth)/data_step
+                         prog_data%var(iLookPROG%mLayerVolFracIce)%dat,prog_data%var(iLookPROG%mLayerVolFracLiq)%dat, &
+                         prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1)) - streamFrozenDepth)/data_step
 
   if(nsub>50000)then
     write(message,'(a,i0)') trim(cmessage)//'number of sub-steps > 50000 for HRU ', hruId
@@ -2249,6 +2267,28 @@ contains
    end do
   end associate
  end subroutine restoreGlceLayers
+
+ ! heat the water gave bed ice beyond what melted it warms the liquid water layers again, evenly
+ subroutine bedIceExcess(heat)
+  real(rkind),intent(in) :: heat                  ! heat to return to the water (J m-2)
+  integer(i4b)           :: kLayer                ! layer index
+  integer(i4b)           :: kTop                  ! index of the top water layer
+  real(rkind)            :: liqDepth              ! depth of liquid in the water layers free of ice (m)
+  real(rkind)            :: dTemp                 ! warming of those layers (K)
+  associate(mLayerDepth => prog_data%var(iLookPROG%mLayerDepth)%dat, mLayerTemp => prog_data%var(iLookPROG%mLayerTemp)%dat, &
+            mLayerVolFracLiq => prog_data%var(iLookPROG%mLayerVolFracLiq)%dat, mLayerVolFracIce => prog_data%var(iLookPROG%mLayerVolFracIce)%dat, &
+            mLayerEnthalpy => prog_data%var(iLookPROG%mLayerEnthalpy)%dat)
+    kTop = nSnow + indx_data%var(iLookINDEX%nLakeFrz)%dat(1) + 1
+    liqDepth = sum(mLayerDepth(kTop:nSnow+nLake)*mLayerVolFracLiq(kTop:nSnow+nLake), mask=mLayerVolFracIce(kTop:nSnow+nLake)<=0._rkind)
+    if(liqDepth <= 0._rkind) return
+    dTemp = heat/(iden_water*Cp_water*liqDepth)
+    do kLayer=kTop,nSnow+nLake
+      if(mLayerVolFracIce(kLayer) > 0._rkind) cycle
+      mLayerTemp(kLayer)     = mLayerTemp(kLayer) + dTemp
+      mLayerEnthalpy(kLayer) = mLayerEnthalpy(kLayer) + iden_water*Cp_water*mLayerVolFracLiq(kLayer)*dTemp ! liquid water above freezing
+    end do
+  end associate
+ end subroutine bedIceExcess
 
  subroutine initialize_coupled_em
   ! *** Initialize steps for coupled_em subroutine ***
@@ -2424,13 +2464,14 @@ end subroutine aquiferRockHeat
 ! ************************************************************************************************
 ! private function streamFrozenWater: water a stream column holds frozen, as liquid water equivalent (m)
 ! ************************************************************************************************
-! The ice of all lake layers (cover and frazil in the water) and the liquid held in the cover layers
-pure function streamFrozenWater(nSnow,nLake,nLakeFrz,depth,volFracIce,volFracLiq) result(frozen)
+! The ice of all lake layers (cover and frazil in the water), the liquid held in the cover layers, and the bed ice
+pure function streamFrozenWater(nSnow,nLake,nLakeFrz,depth,volFracIce,volFracLiq,bedIce) result(frozen)
   integer(i4b),intent(in) :: nSnow,nLake,nLakeFrz          ! numbers of snow, lake and ice cover layers
   real(rkind),intent(in)  :: depth(:),volFracIce(:),volFracLiq(:) ! layer depth (m) and volumetric ice and liquid fractions (-)
+  real(rkind),intent(in)  :: bedIce                        ! ice left on the bed by overflow (kg m-2)
   real(rkind)             :: frozen                        ! frozen water (m)
   frozen = sum(depth(nSnow+1:nSnow+nLake)*volFracIce(nSnow+1:nSnow+nLake))*(iden_ice/iden_water) &
-         + sum(depth(nSnow+1:nSnow+nLakeFrz)*volFracLiq(nSnow+1:nSnow+nLakeFrz))
+         + sum(depth(nSnow+1:nSnow+nLakeFrz)*volFracLiq(nSnow+1:nSnow+nLakeFrz)) + bedIce/iden_water
 end function streamFrozenWater
 
 ! *********************************************************************************************************
@@ -2438,7 +2479,7 @@ end function streamFrozenWater
 ! *********************************************************************************************************
 ! Each water layer gives the same fraction of its heat above freezing; the melt, at freezing, joins the reach.
 subroutine streamSnowMelt(nLake,doEnthalpy,prog_data,diag_data,melt)
-  USE multiconst,only:Cp_water,Cp_air,iden_air                 ! specific heats (J kg-1 K-1), density of air (kg m-3)
+  USE multiconst,only:Cp_air,iden_air                          ! specific heat (J kg-1 K-1) and density (kg m-3) of air
   implicit none
   integer(i4b),intent(in)          :: nLake                    ! number of water layers (no snow layers above)
   logical(lgt),intent(in)          :: doEnthalpy               ! flag to keep the layer enthalpy

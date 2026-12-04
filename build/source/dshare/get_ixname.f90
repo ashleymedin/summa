@@ -542,6 +542,7 @@ contains
   case('scalarAquiferStorage'           ); get_ixProg = iLookPROG%scalarAquiferStorage             ! relative aquifer storage -- above bottom of the soil profile (m)
   case('scalarAquiferTemp'              ); get_ixProg = iLookPROG%scalarAquiferTemp                ! temperature of the water in the aquifer (K)
   case('scalarWetlandSediment'          ); get_ixProg = iLookPROG%scalarWetlandSediment            ! volume of sediment a wetland has trapped (m3)
+  case('scalarStreamBedIce'             ); get_ixProg = iLookPROG%scalarStreamBedIce               ! ice a stream flow runs over, left on its bed by overflow (kg m-2)
   case('scalarSurfaceTemp'              ); get_ixProg = iLookPROG%scalarSurfaceTemp                ! surface temperature (K)
   ! coordinate variables
   case('mLayerDepth'                    ); get_ixProg = iLookPROG%mLayerDepth                      ! depth of each layer (m)
@@ -858,6 +859,7 @@ contains
   case('mLayerLatInflowNrgFlux'         ); get_ixFlux = iLookFLUX%mLayerLatInflowNrgFlux           ! energy source in each soil layer from the lateral inflow (J m-3 s-1)
   case('mLayerSoilAdvNrgFlux'           ); get_ixFlux = iLookFLUX%mLayerSoilAdvNrgFlux             ! energy source in each soil layer from water entering from above and below (J m-3 s-1)
   case('scalarRunoffMatHeat'            ); get_ixFlux = iLookFLUX%scalarRunoffMatHeat              ! heat the surface runoff takes up running through thawed soil over frozen ground (W m-2)
+  case('scalarStreamBedIceHeat'         ); get_ixFlux = iLookFLUX%scalarStreamBedIceHeat           ! heat the reach water gives the bed ice beneath it (W m-2)
   ! return missing if variable not found
   case default
    get_ixFlux = integerMissing
