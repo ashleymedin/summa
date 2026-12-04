@@ -181,6 +181,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
     scalarStreamVelocity       => diag_data%var(iLookDIAG%scalarStreamVelocity)%dat(1),     & ! intent(in):    reach mean velocity (m s-1)
     scalarStreamWetFrac        => diag_data%var(iLookDIAG%scalarStreamWetFrac)%dat(1),      & ! intent(in):    wetted width of the reach over its full width (-)
     scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic bed layer at the start of the substep (K)
+    scalarStreamOutflow        => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1),     & ! intent(in):    discharge leaving the reach (m3 s-1)
     scalarStreamBedIce         => prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1),      & ! intent(in):    ice the flow runs over, left on the bed by overflow (kg m-2)
     scalarStreamBedIceHeat     => flux_data%var(iLookFLUX%scalarStreamBedIceHeat)%dat(1),  & ! intent(out):   heat the reach water gives the bed ice (W m-2)
     scalarStreamFrictionHeat   => flux_data%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1),& ! intent(in):    heat the reach flow dissipates falling through the reach (W m-2)
@@ -273,10 +274,12 @@ subroutine snowLakeSoilGlceNrgFlux(&
       iceBase   = nSnow + nLakeFrz
       hIceWater = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind
     end if
-    ! the water over bed ice gives it its heat above freezing the same way, with the bed ice at freezing
+    ! the water over bed ice gives it its heat above freezing the same way, with the bed ice at freezing; once the flow has cut
+    ! down to the gravel it touches the ice along its banks only, 2*D/W of the area, with the wetted width W = Q/(U*D)
     hBedIce = 0._rkind
     if(domType==stream .and. scalarStreamBedIce>0._rkind .and. scalarStreamDepth>0._rkind .and. scalarStreamVelocity>0._rkind) &
-      hBedIce = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind
+      hBedIce = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind &
+                *min(1._rkind, 2._rkind*scalarStreamVelocity*scalarStreamDepth**2/max(scalarStreamOutflow, verySmall))
     ! hyporheic flow enters a thawed bed at the water's temperature and returns at the bed's, rho*c*q*(T_water - T_bed) down
     bedTop = integerMissing; hHyp = 0._rkind
     if(domType==stream .and. ix_hyporhTdyn==hyporheicBed .and. nLakeFrz<nLake .and. nSoil>0 .and. DOMarea>0._rkind .and. scalarHypTemp>Tfreeze)then
