@@ -361,6 +361,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Snow on an open stream melts with the heat of the whole liquid column and joins the reach, commit a08a7fa1 Dec 3, 2026
      Parameter streamShadeFrac hides that share of a stream's sky: blocks that share of the sun, radiates at air temperature in its place, commit a700ac5c Dec 1, 2026
      A routed reach's depth is its discharge profile at normal depth, not mizuRoute's drifting REACH_VOL, commit a1d59859 Dec 3, 2026
+     Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
@@ -449,8 +450,5 @@ AFTER tag of v4.0.0-exp-Sundials
 -102) Lateral soil flow on a constant conductivity profile: each layer drains at its own macropore conductivity; uniform columns unchanged, commit 3dd5bd43 Dec 2, 2026
 -103) Frozen area from the root-zone ice capping the surface; ice under a thawed layer (permafrost) no longer seals the ground, commit d820622c Dec 3, 2026
  104) Rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
--105) Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
- 106) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 8e34124f Dec 4, 2026 and 0f8b2704 Dec 7, 2026
--107) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
--108) BE glacier ice: water squeezed out as the ice thins counts in the averaged melt over the whole step, not only the last substep's share, commit 1260eca1 Dec 7, 2026
--109) Glacier and lake ice thickened by refreezing keeps its liquid mass, no longer gaining water at a constant liquid fraction, commit 129418b1 Dec 7, 2026
+ 105) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 8e34124f Dec 4, 2026 and 0f8b2704 Dec 7, 2026
+-106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
