@@ -380,6 +380,7 @@ AFTER tag of v4.0.0-exp-Sundials
          building more. The parameter file still holds only the soil layers the user set up; the bedrock entries of the
          depth-varying parameters take the deepest soil value and are then overwritten with thCond_bedrock (2.5 W m-1 K-1)
          and theta_sat_bedrock (0.05), the bedrock starting saturated at zero matric head.
+         IDA keeps the bedrock head, no longer set missing so the bedrock drained to theta_res, commit accc4887 Dec 7, 2026
       6) MODFLOW coupling: gwTemp = aquiferTemp means baseflow contribution to channel heat comes from its baseflow and seepage at the groundwater temperature using GWE package, commit 3543a39b Sep 29, 2026
       7) MODFLOW coupling: bcLowrTdyn = presTemp with gwTemp = aquiferTemp conducts to the GWE aquifer temperature at the water table, the flux going to GWE's ESL package, commits 89265caf and f0ea8dde Sep 29-30, 2026; bedrockLyrs is not allowed with a MODFLOW aquifer; solved stream columns need GWE, since without it the aquifer holds no heat and stream heat is not conserved, commit 2d294e42
          MODFLOW seepage into the soil arrives at the GWE temperature, without GWE at the bottom soil layer's floored at freezing, heat not conserved so only without a stream temperature, commits 314ab5a2, 42c5c29d, e7e106e0 Dec 3, 2026
