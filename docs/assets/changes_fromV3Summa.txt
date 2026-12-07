@@ -362,6 +362,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Parameter streamShadeFrac hides that share of a stream's sky: blocks that share of the sun, radiates at air temperature in its place, commit a700ac5c Dec 1, 2026
      A routed reach's depth is its discharge profile at normal depth, not mizuRoute's drifting REACH_VOL, commit a1d59859 Dec 3, 2026
      Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
+     Stream ice run: a floating cover breaks up at a stage rise of streamBreakupRatio ice thicknesses above freeze-up (Beltaos 2003, default off) and goes to the next reach, commit 4bb6b889 Dec 7, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.

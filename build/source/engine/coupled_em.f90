@@ -189,6 +189,7 @@ subroutine coupled_em(&
   USE wetlandArea_module,only:wetMinLiquid                      ! water depth a wetland keeps, liquid or ice (m)
   USE wetlandArea_module,only:wetlandSill                       ! mean depth of a wetland's water at its outlet (m)
   USE lakeIceCover_module,only:lakeIceCover                     ! grow or break up the ice cover of the lake layers
+  USE lakeIceCover_module,only:lakeIceRunIn                     ! the water layers of a stream take the ice arriving from upstream
   USE snow_utils_module,only:isWhiteIce                         ! a lake ice cover layer with air in it is white ice
   USE convertEnthalpyTemp_module,only:T2enthTemp_veg            ! convert temperature to enthalpy for vegetation
   USE convertEnthalpyTemp_module,only:T2enthTemp_cas            ! convert temperature to enthalpy for the canopy air space
@@ -291,6 +292,8 @@ subroutine coupled_em(&
   real(rkind)                          :: oldSWE                   ! SWE at the start of the substep
   real(rkind)                          :: floodSnow                ! snow one call of lakeIceCover flooded into white ice (kg m-2)
   real(rkind)                          :: floodSnowTotal           ! snow the water took over the data step, flooded into white ice or melted (kg m-2)
+  real(rkind)                          :: iceRun                   ! ice one call of lakeIceCover sent downstream with a broken stream cover (kg m-2)
+  real(rkind)                          :: iceRunTotal,iceRunSave   ! ice sent downstream over the data step, and its copy for a failed step (kg m-2)
   real(rkind)                          :: floodSnowSave            ! the same at the start of the outer step, kept for a failed step (kg m-2)
   real(rkind)                          :: delSWE                   ! change in SWE over the subtep
   real(rkind)                          :: innerEffRainfall         ! inner step average effective rainfall into snow (kg m-2 s-1)
@@ -412,6 +415,9 @@ subroutine coupled_em(&
       if(indx_data%var(iLookINDEX%domType)%dat(1)==stream)then
         streamFrozenDepth = streamFrozenWater(nSnow,nLake,nLakeFrz,mLayerDepth,mLayerVolFracIce,mLayerVolFracLiq, &
                                               prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1))
+        ! ice from upstream came as part of the routed flow, so ice the water keeps leaves the reach's runoff (below)
+        call lakeIceRunIn(flux_data%var(iLookFLUX%scalarStreamIceInflow)%dat(1)*data_step/prog_data%var(iLookPROG%DOMarea)%dat(1), &
+                          mpar_data,indx_data,prog_data)
         liqImpose = max(diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
       else
         associate(kStore => mpar_data%var(iLookPARAM%wetlandStorageK)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1), &
@@ -609,6 +615,7 @@ subroutine coupled_em(&
     ! save SWE
     oldSWE = prog_data%var(iLookPROG%scalarSWE)%dat(1)
     floodSnowTotal = 0._rkind; floodSnowSave = 0._rkind
+    iceRunTotal = 0._rkind; iceRunSave = 0._rkind
 
     ! *** compute phenology...
     ! ------------------------
@@ -890,8 +897,8 @@ subroutine coupled_em(&
 
         ! save/recover the snow flooded into white ice with the prognostic variables
         select case(stepFailure)
-          case(.false.); floodSnowSave  = floodSnowTotal
-          case(.true.);  floodSnowTotal = floodSnowSave
+          case(.false.); floodSnowSave  = floodSnowTotal; iceRunSave  = iceRunTotal
+          case(.true.);  floodSnowTotal = floodSnowSave;  iceRunTotal = iceRunSave
         end select
 
         ! save/recover copies of prognostic variables
@@ -942,9 +949,10 @@ subroutine coupled_em(&
 
         ! *** grow or break up the ice cover of the lake layers...
         ! ---------------------------------------------------------
-        call lakeIceCover(doLakeBreakup,mpar_data,indx_data,prog_data,diag_data,flux_data,modifiedIce,floodSnow,err,cmessage)
+        call lakeIceCover(doLakeBreakup,mpar_data,indx_data,prog_data,diag_data,flux_data,modifiedIce,floodSnow,iceRun,err,cmessage)
         if(err/=0)then; err=55; message=trim(message)//trim(cmessage); return; end if
         floodSnowTotal = floodSnowTotal + floodSnow
+        iceRunTotal    = iceRunTotal + iceRun
         modifiedLayers = modifiedLayers .or. modifiedIce
 
         ! save the number of layers
@@ -1032,6 +1040,7 @@ subroutine coupled_em(&
 
           ! the snow flooded into white ice so far goes with the state a failed step returns to
           floodSnowSave = floodSnowTotal
+          iceRunSave    = iceRunTotal
 
           ! create temporary data structures for prognostic variables
           call resizeData(prog_meta(:),prog_data,prog_temp,copy=.true.,err=err,message=cmessage)
@@ -2196,6 +2205,8 @@ subroutine coupled_em(&
     - (streamFrozenWater(nSnow,nLake,indx_data%var(iLookINDEX%nLakeFrz)%dat(1),prog_data%var(iLookPROG%mLayerDepth)%dat, &
                          prog_data%var(iLookPROG%mLayerVolFracIce)%dat,prog_data%var(iLookPROG%mLayerVolFracLiq)%dat, &
                          prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1)) - streamFrozenDepth)/data_step
+  ! the broken cover left the column in that runoff; the network hands it to the next reach as ice
+  flux_data%var(iLookFLUX%scalarStreamIceRun)%dat(1) = iceRunTotal/data_step
 
   if(nsub>50000)then
     write(message,'(a,i0)') trim(cmessage)//'number of sub-steps > 50000 for HRU ', hruId

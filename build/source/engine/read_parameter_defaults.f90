@@ -388,6 +388,11 @@ contains
     parFallback(iLookPARAM%precipMultip)%lower_limit = 0.2_rkind
     parFallback(iLookPARAM%precipMultip)%upper_limit = 5._rkind
   end if
+  if (parFallback(iLookPARAM%streamBreakupRatio)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookPARAM%streamBreakupRatio)%default_val = -1._rkind ! no mechanical breakup; 0 to 1.35 on the Restigouche, SW Miramichi and Peace (Beltaos, 2003)
+    parFallback(iLookPARAM%streamBreakupRatio)%lower_limit = 0._rkind
+    parFallback(iLookPARAM%streamBreakupRatio)%upper_limit = 3._rkind
+  end if
   if (parFallback(iLookPARAM%wetlandPoolCooling)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%wetlandPoolCooling)%default_val = 0._rkind ! no pooling, the HRU's air (K)
     parFallback(iLookPARAM%wetlandPoolCooling)%lower_limit = 0._rkind

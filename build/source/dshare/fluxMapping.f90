@@ -198,6 +198,8 @@ contains
  flux2state_orig(iLookFLUX%scalarRunoffMatHeat)             = flux2state(state1=iname_nrgLayer,  state2=iname_matLayer)
  flux2state_orig(iLookFLUX%scalarStreamRunoff)              = flux2state(state1=iname_watLake,   state2=iname_watLayer)
  flux2state_orig(iLookFLUX%scalarStreamBedIceHeat)          = flux2state(state1=iname_nrgLayer,  state2=integerMissing)
+ flux2state_orig(iLookFLUX%scalarStreamIceRun)              = flux2state(state1=integerMissing,  state2=integerMissing)
+ flux2state_orig(iLookFLUX%scalarStreamIceInflow)           = flux2state(state1=integerMissing,  state2=integerMissing)
 
  ! ** copy across flux metadata
  do iVar=1,nFlux

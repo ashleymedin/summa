@@ -210,6 +210,7 @@ These are the spatially constant, HRU-level parameters set in the [local paramet
 | `streamMinDepth` | minimum liquid depth of the stream water column prescribed from mizuRoute | m |
 | `lakeMixingThermalC` | effective thermal conductivity between liquid lake layers (turbulent mixing) | W m-1 K-1 |
 | `lakeIceMinThick` | ice cover thinner than this breaks up and returns to the water | m |
+| `streamBreakupRatio` | stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover into an ice run (Beltaos 2003 n·δ); negative for none | - |
 | `wetlandStorageK` | storage time constant of the wetland outflow | s |
 | `wetlandMinDepth` | liquid depth below which a wetland does not drain | m |
 | `lowerBoundNrgFlux` | energy flux at the lower boundary, the geothermal heat flux | W m-2 |

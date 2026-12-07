@@ -29,6 +29,8 @@ module streamTemp_module
 !     the reach depth and velocity, and runs the column 
 !   * reads back the column temperature as the temperature of the water leaving the reach, and its liquid
 !     depth and ice cover, from which the coupling sets the roughness of the reach for the next routing step.
+! Ice of a broken cover runs from reach to reach here too, within the walk: mizuRoute carries its mass as water in the
+! runoff of the reach it left, and the reach that takes it gives that mass back while it holds the ice.
 
 ! data types
 USE nr_type
@@ -154,6 +156,7 @@ subroutine run_streamNetwork(&
   integer(i4b)                              :: jSeg                 ! index of an upstream reach
   integer(i4b)                              :: iGRU,iHRU,iDOM       ! indices of the stream domain
   real(rkind)                               :: qUpSum,eUpSum        ! discharge and energy flux arriving from upstream
+  real(rkind)                               :: iceUpSum             ! ice arriving from upstream, at freezing (kg s-1)
   real(rkind)                               :: drop                 ! fall the reach's flow dissipates (m)
   real(rkind)                               :: qFall                ! discharge that falls the whole drop (m3 s-1)
   logical(lgt)                              :: computeVegFluxFlag   ! flag to indicate if we are computing fluxes over vegetation
@@ -166,11 +169,12 @@ subroutine run_streamNetwork(&
     iSeg = net%rchOrder(iSeq)
 
     ! temperature of the water arriving from upstream: flow-weighted over the upstream reaches
-    qUpSum = 0._rkind; eUpSum = 0._rkind
+    qUpSum = 0._rkind; eUpSum = 0._rkind; iceUpSum = 0._rkind
     do iUps=1,net%nUps(iSeg)
-      jSeg   = net%ixUps(iUps,iSeg)
-      qUpSum = qUpSum + net%qOut(jSeg)
-      eUpSum = eUpSum + net%qOut(jSeg)*net%tOut(jSeg)
+      jSeg     = net%ixUps(iUps,iSeg)
+      qUpSum   = qUpSum + net%qOut(jSeg)
+      eUpSum   = eUpSum + net%qOut(jSeg)*net%tOut(jSeg)
+      iceUpSum = iceUpSum + net%iceOut(jSeg)
     end do
     if(qUpSum > minFlow)then
       net%tUp(iSeg) = eUpSum/qUpSum
@@ -194,6 +198,7 @@ subroutine run_streamNetwork(&
         fluxDOM%var(iLookFLUX%scalarStreamLatInflow)%dat(1)     = net%qLat(iSeg)
         fluxDOM%var(iLookFLUX%scalarStreamLatInflowTemp)%dat(1) = net%tLat(iSeg)
         fluxDOM%var(iLookFLUX%scalarStreamOutflow)%dat(1)       = net%qOut(iSeg)
+        fluxDOM%var(iLookFLUX%scalarStreamIceInflow)%dat(1)     = iceUpSum
         diagDOM%var(iLookDIAG%scalarStreamDepth)%dat(1)         = net%depth(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamVelocity)%dat(1)      = net%velocity(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamWetFrac)%dat(1)       = net%wetFrac(iSeg)
@@ -242,9 +247,13 @@ subroutine run_streamNetwork(&
       net%tOut(iSeg)     = diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookDIAG%scalarStreamTemp)%dat(1)
       net%liqDepth(iSeg) = diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookDIAG%scalarLakeLiqDepth)%dat(1)
       net%iceThick(iSeg) = diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookDIAG%scalarLakeIceThick)%dat(1)
+      ! a broken cover runs downstream as ice
+      net%iceOut(iSeg)   = fluxStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookFLUX%scalarStreamIceRun)%dat(1) &
+                           *progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
 
     else
-      ! ***** no stream domain: the reach only mixes what reaches it (no exchange with the atmosphere or bed)
+      ! ***** no stream domain: the reach only mixes what reaches it (no exchange with the atmosphere or bed), and passes on its ice
+      net%iceOut(iSeg) = iceUpSum
       if(net%qUp(iSeg) + net%qLat(iSeg) > minFlow)then
         net%tOut(iSeg) = (net%qUp(iSeg)*net%tUp(iSeg) + net%qLat(iSeg)*net%tLat(iSeg))/(net%qUp(iSeg) + net%qLat(iSeg))
       else
@@ -276,6 +285,7 @@ subroutine stream_water_only(net,forcStruct,fluxStruct)
     end associate
     net%liqDepth(iSeg) = net%depth(iSeg)
     net%iceThick(iSeg) = 0._rkind
+    net%iceOut(iSeg)   = 0._rkind
   end do
 end subroutine stream_water_only
 

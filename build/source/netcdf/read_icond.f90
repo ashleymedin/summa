@@ -543,6 +543,7 @@ else
    if(prog_meta(iVar)%varName=='scalarAquiferTemp'         )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: stays realMissing and check_icond sets it from the soil column
    if(prog_meta(iVar)%varName=='scalarWetlandSediment'     )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond starts it at zero
    if(prog_meta(iVar)%varName=='scalarStreamBedIce'        )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond starts it at zero
+   if(prog_meta(iVar)%varName=='scalarStreamFrzStage'      )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: a cover without it never breaks up mechanically
    if(prog_meta(iVar)%varName=='scalarCanairEnthalpy' .or. &
       prog_meta(iVar)%varName=='scalarCanopyEnthalpy' .or. &  
       prog_meta(iVar)%varName=='mLayerEnthalpy'            )then; err=nf90_noerr; no_icond_enth=.true.; cycle; endif ! skip enthalpy variables if not in file

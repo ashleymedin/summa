@@ -516,7 +516,7 @@ contains
   allocate(net%segId(net%nSeg), net%rchOrder(net%nSeg), net%nUps(net%nSeg), net%ixUps(max(maxUps,1),net%nSeg), &
            net%ixGRU(net%nSeg), net%ixHRU(net%nSeg), net%ixDOM(net%nSeg), net%length(net%nSeg), net%slope(net%nSeg), &
            net%qUp(net%nSeg), net%qLat(net%nSeg), net%qOut(net%nSeg), net%vol(net%nSeg), net%depth(net%nSeg),     &
-           net%velocity(net%nSeg), net%wetFrac(net%nSeg), net%widthExp(net%nSeg), net%refFlow(net%nSeg), net%eLat(net%nSeg), net%tLat(net%nSeg), net%tUp(net%nSeg), net%tOut(net%nSeg),   &
+           net%velocity(net%nSeg), net%wetFrac(net%nSeg), net%widthExp(net%nSeg), net%refFlow(net%nSeg), net%eLat(net%nSeg), net%tLat(net%nSeg), net%tUp(net%nSeg), net%tOut(net%nSeg), net%iceOut(net%nSeg),   &
            net%manN(net%nSeg), net%manNeff(net%nSeg), net%liqDepth(net%nSeg), net%iceThick(net%nSeg),               &
            net%tOutHist(net%nSeg,summaStruct%n_write), net%velHist(net%nSeg,summaStruct%n_write),                   &
            net%manNHist(net%nSeg,summaStruct%n_write), net%iceHist(net%nSeg,summaStruct%n_write), stat=ierr)
@@ -575,7 +575,7 @@ contains
   ! initial values; the bed roughness is the routing parameter, kept here since the routing is handed the effective one
   net%qUp(:) = 0._rkind; net%qLat(:) = 0._rkind; net%qOut(:) = 0._rkind
   net%vol(:) = realMissing; net%depth(:) = 0._rkind; net%velocity(:) = 0._rkind
-  net%eLat(:) = 0._rkind; net%tLat(:) = Tfreeze; net%tUp(:) = Tfreeze; net%tOut(:) = Tfreeze
+  net%eLat(:) = 0._rkind; net%tLat(:) = Tfreeze; net%tUp(:) = Tfreeze; net%tOut(:) = Tfreeze; net%iceOut(:) = 0._rkind
   net%manN(:) = core%param(:)%R_MAN_N; net%manNeff(:) = net%manN(:); net%liqDepth(:) = 0._rkind; net%iceThick(:) = 0._rkind
 
   end associate
