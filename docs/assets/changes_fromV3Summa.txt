@@ -450,3 +450,4 @@ AFTER tag of v4.0.0-exp-Sundials
  105) derivforce.f90 rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
 -106) Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
  107) IDA tolerance on a layer enthalpy is its temperature tolerance (absolute plus relative times temperature, K) times the layer heat capacity, commit 8e34124f Dec 4, 2026
+ 108) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 0f8b2704 Dec 7, 2026
