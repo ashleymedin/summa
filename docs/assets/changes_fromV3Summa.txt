@@ -453,3 +453,6 @@ AFTER tag of v4.0.0-exp-Sundials
  104) Rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
  105) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 8e34124f Dec 4, 2026 and 0f8b2704 Dec 7, 2026
 -106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
+ 107) IDA starts the trial matric head from the stored head, as BE does, commit accc4887 Dec 7, 2026
+ 108) Balance diagnostics of a state a solve does not have are realMissing, not a stale value re-added each substep, commit 56b9c6ce Dec 8, 2026
+ 109) IDA energy tolerances are dimensionless like the water ones (default 1e-5), times 100 K and, under an enthalpy form, the heat capacity, commit 16c1c18f Dec 8, 2026
