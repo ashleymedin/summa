@@ -262,6 +262,7 @@ MODULE data_types
    real(rkind), allocatable              :: tLat(:)                       ! temperature of the lateral inflow (K)
    real(rkind), allocatable              :: tUp(:)                        ! flow-weighted temperature of the upstream inflow (K)
    real(rkind), allocatable              :: tOut(:)                       ! temperature of the water leaving the reach (K)
+   real(rkind), allocatable              :: iceOut(:)                     ! ice leaving the reach with its outflow, at freezing (kg s-1)
    real(rkind), allocatable              :: tOutHist(:,:)                 ! tOut per output buffer step (nSeg, n_write)
    real(rkind), allocatable              :: velHist(:,:)                  ! velocity per output buffer step (nSeg, n_write)
    real(rkind), allocatable              :: manNHist(:,:)                 ! manNeff per output buffer step (nSeg, n_write)
