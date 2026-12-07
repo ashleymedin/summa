@@ -450,3 +450,4 @@ AFTER tag of v4.0.0-exp-Sundials
  104) Rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
 -105) Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
  106) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 8e34124f Dec 4, 2026 and 0f8b2704 Dec 7, 2026
+-107) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
