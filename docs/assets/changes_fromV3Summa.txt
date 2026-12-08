@@ -452,7 +452,7 @@ AFTER tag of v4.0.0-exp-Sundials
 -101) Surface runoff on soil thawed above frozen ground runs through the thawed layers and leaves at the lowest one's temperature, their heat exchanged; other columns unchanged, commit e19400d7 Dec 3, 2026
 -102) Lateral soil flow on a constant conductivity profile: each layer drains at its own macropore conductivity; uniform columns unchanged, commit 3dd5bd43 Dec 2, 2026
 -103) Frozen area from the root-zone ice capping the surface; ice under a thawed layer (permafrost) no longer seals the ground, commit d820622c Dec 3, 2026
- 104) Rain and snow times precipMultip (default 1), snow then times frozenPrecipMultip, commit df1e5ac9 Dec 3, 2026
+ 104) derivforce.f90 rain times liquidPrecipMultip (default 1), commit dc3a600c Dec 9, 2026
  105) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit 8e34124f Dec 4, 2026 and 0f8b2704 Dec 7, 2026
 -106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits a5a046f1, 8faacc68, 2b27a1f5 and b0990ee6 Dec 8, 2026
