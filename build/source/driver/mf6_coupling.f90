@@ -306,10 +306,13 @@ module mf6_coupling
     real(c_double), pointer :: uzf_thst(:) => null()      ! UZF wave water content    <MODEL>/<UZF>/UZTHST (-, likewise)
     real(c_double), pointer :: uzf_flst(:) => null()      ! UZF wave flux             <MODEL>/<UZF>/UZFLST (m s-1, likewise)
     real(c_double), pointer :: uzf_spst(:) => null()      ! UZF wave speed            <MODEL>/<UZF>/UZSPST (m s-1, likewise)
+    real(c_double), pointer :: uzf_thtr(:) => null()      ! UZF residual water content  <MODEL>/<UZF>/THTR (-, per UZF cell)
+    real(c_double), pointer :: uzf_thts(:) => null()      ! UZF saturated water content <MODEL>/<UZF>/THTS (-, per UZF cell)
     real(c_double), allocatable :: uzf_rst(:)             ! restart UZF waves, water table, water content and hold
     integer, allocatable    :: uzf_rst_nwavst(:)          ! restart UZF waves in use
     integer                 :: uzf_rst_kstep = 0          ! restart steps into the UZF hold
     integer                 :: uzf_rst_nw = 0             ! restart waves per UZF cell, the most any cell uses
+    real(c_double), allocatable :: uzf_rst_tht(:)         ! restart THTR then THTS, the range its water contents lie in
     logical                 :: grid_reduced = .false.
 
     ! ---- implicit base exchange: one GHB and one DRN row per top cell ----
@@ -839,11 +842,14 @@ contains
     this%uzf_thst     => null()
     this%uzf_flst     => null()
     this%uzf_spst     => null()
+    this%uzf_thtr     => null()
+    this%uzf_thts     => null()
     if (allocated(this%uzf_of_cell)) deallocate(this%uzf_of_cell)
     if (allocated(this%uzf_held)) deallocate(this%uzf_held)
     if (allocated(this%uzf_rate)) deallocate(this%uzf_rate)
     if (allocated(this%uzf_rst)) deallocate(this%uzf_rst)
     if (allocated(this%uzf_rst_nwavst)) deallocate(this%uzf_rst_nwavst)
+    if (allocated(this%uzf_rst_tht)) deallocate(this%uzf_rst_tht)
     if (associated(this%bnrg_cell)) deallocate(this%bnrg_cell)
     this%mf6_mshape   => null()
     this%mf6_nodered  => null()
@@ -1226,6 +1232,8 @@ contains
                mf6_try_ptr_double(trim(pkg)//'/UZTHST', this%uzf_thst) .and. &
                mf6_try_ptr_double(trim(pkg)//'/UZFLST', this%uzf_flst) .and. &
                mf6_try_ptr_double(trim(pkg)//'/UZSPST', this%uzf_spst))) this%uzf_dpst => null()
+    if (.not. (mf6_try_ptr_double(trim(pkg)//'/THTR', this%uzf_thtr) .and. &
+               mf6_try_ptr_double(trim(pkg)//'/THTS', this%uzf_thts))) this%uzf_thtr => null()
     do iuz = 1, min(size(nodelist), size(landflag))
       if (landflag(iuz) /= 1) cycle
       node = nodelist(iuz)
@@ -2121,6 +2129,18 @@ contains
         else
           write(*,'(a,i0,a)') 'summa_modflow6: restarted UZF from the state of ', n, ' cells in '//trim(path)
         end if
+      else if (magic == 'SUMMF6UT') then
+        if (allocated(this%uzf_rst_tht)) deallocate(this%uzf_rst_tht)
+        allocate(this%uzf_rst_tht(2*n))
+        read(fu, iostat=rc) this%uzf_rst_tht
+        if (rc /= 0) then
+          close(fu); message = 'error reading the UZF water content range from '//trim(path); err = 20; return
+        end if
+        if (.not. associated(this%uzf_thtr)) then
+          deallocate(this%uzf_rst_tht)
+        else if (n /= size(this%uzf_thtr)) then
+          close(fu); message = trim(path)//' holds the state of a different UZF package'; err = 20; return
+        end if
       else
         exit
       end if
@@ -2149,11 +2169,33 @@ contains
     this%uzf_held     = this%uzf_rst(4*m+3*n+1:4*m+4*n)
     this%uzf_rate     = this%uzf_rst(4*m+4*n+1:4*m+5*n)
     this%uzf_nwavst   = this%uzf_rst_nwavst
+    if (allocated(this%uzf_rst_tht)) call remap_waves()
     this%uzf_kstep    = min(this%uzf_rst_kstep, this%uzf_nbatch - 1)
     this%bud_held0    = sum(this%uzf_area * (this%uzf_held + &
                             this%uzf_rate * this%bud_dt * (this%uzf_nbatch - this%uzf_kstep)))
     deallocate(this%uzf_rst, this%uzf_rst_nwavst)
+    if (allocated(this%uzf_rst_tht)) deallocate(this%uzf_rst_tht)
   contains
+    ! water contents written for another THTR/THTS keep their place in it, so the fluxes are unchanged
+    ! and the speeds, flux over water content, scale inversely
+    subroutine remap_waves()
+      real(c_double), pointer :: th(:,:), sp(:,:)
+      real(c_double) :: r0, r
+      integer :: i, k
+      th(1:size(this%uzf_thst)/n, 1:n) => this%uzf_thst
+      sp(1:size(this%uzf_spst)/n, 1:n) => this%uzf_spst
+      do i = 1, n
+        r0 = this%uzf_rst_tht(n+i) - this%uzf_rst_tht(i)
+        r  = this%uzf_thts(i) - this%uzf_thtr(i)
+        if (r0 <= 0._c_double .or. r <= 0._c_double) cycle
+        if (r == r0 .and. this%uzf_thtr(i) == this%uzf_rst_tht(i)) cycle
+        do k = 1, max(1, this%uzf_nwavst(i))
+          th(k,i) = this%uzf_thtr(i) + (th(k,i) - this%uzf_rst_tht(i)) * (r/r0)
+          sp(k,i) = sp(k,i) * (r0/r)
+        end do
+        this%uzf_wcnew(i) = this%uzf_thtr(i) + (this%uzf_wcnew(i) - this%uzf_rst_tht(i)) * (r/r0)
+      end do
+    end subroutine remap_waves
     ! the first nw of each cell's waves; those past them stay as UZF set them
     subroutine put_waves(flat, val)
       real(c_double), pointer, intent(in) :: flat(:)
@@ -2195,6 +2237,10 @@ contains
       write(fu) 'SUMMF6UZ', n, nw
       write(fu) dpst(1:nw,:), thst(1:nw,:), flst(1:nw,:), spst(1:nw,:), this%uzf_watab, this%uzf_watabold, &
                 this%uzf_wcnew, this%uzf_held, this%uzf_rate, this%uzf_nwavst, this%uzf_kstep
+      if (associated(this%uzf_thtr)) then
+        write(fu) 'SUMMF6UT', n
+        write(fu) this%uzf_thtr, this%uzf_thts
+      end if
     end if
     close(fu)
     write(*,'(a,i0,a)') 'summa_modflow6: wrote ', size(this%mf6_head), ' MODFLOW heads to '//trim(path)

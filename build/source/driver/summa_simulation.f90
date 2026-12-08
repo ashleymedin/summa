@@ -414,7 +414,7 @@ contains
     real(rkind),       allocatable :: values(:)
     logical(lgt),      allocatable :: isMf6(:)
     logical(lgt) :: fromCli
-    integer(i4b) :: i, ix
+    integer(i4b) :: i
 
     summaName  = param_name
     summaValue = param_value
@@ -435,9 +435,8 @@ contains
     summa_struct%mf6_multiplier = 1._rkind
     allocate(isMf6(size(names)))
     do i=1,size(names)
-      ix = findloc(summa_struct%config%calib%mf6_params(:)%name, trim(names(i)), dim=1)
-      isMf6(i) = ix > 0
-      if(isMf6(i)) summa_struct%mf6_multiplier(ix) = values(i)
+      isMf6(i) = any(summa_struct%config%calib%mf6_params(:)%name == trim(names(i)))
+      where(summa_struct%config%calib%mf6_params(:)%name == trim(names(i))) summa_struct%mf6_multiplier = values(i)
     enddo
 
     summaName  = pack(names,  .not.isMf6)
@@ -455,7 +454,7 @@ contains
   subroutine mf6_multipliers_from_adapter(summa_struct, calibration)
     type(summa1_type_dec),           intent(inout) :: summa_struct
     type(summa_calibration_adapter), intent(in)    :: calibration
-    integer(i4b) :: i, ix
+    integer(i4b) :: i
 
     if(.not.allocated(summa_struct%config%calib%mf6_params)) return
     if(size(summa_struct%config%calib%mf6_params) == 0) return
@@ -465,8 +464,8 @@ contains
     endif
     do i=1,size(calibration%map)
       if(.not.calibration%map(i)%external) cycle
-      ix = findloc(summa_struct%config%calib%mf6_params(:)%name, trim(calibration%calibration%spec%params(i)%name), dim=1)
-      if(ix > 0) summa_struct%mf6_multiplier(ix) = calibration%calibration%fields(i)%effective%hspatial(1)%dat(1)
+      where(summa_struct%config%calib%mf6_params(:)%name == trim(calibration%calibration%spec%params(i)%name)) &
+        summa_struct%mf6_multiplier = calibration%calibration%fields(i)%effective%hspatial(1)%dat(1)
     enddo
 
   end subroutine mf6_multipliers_from_adapter

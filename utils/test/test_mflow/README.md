@@ -296,6 +296,31 @@ multiplier is searched like any parameter, and `transformation = "log"` in its t
 a log scale. The trials file and a failed trial's `rerun.sh` carry it by name. A missing file, zone
 or column is refused at start-up.
 
+Tables that repeat a name are one searched parameter that scales each table's files, so one
+multiplier can reach arrays and list columns together; they must repeat its bounds and transformation.
+A specific yield multiplier needs this when UZF is on. A rising water table hands UZF's overtaken water
+above THTR to the aquifer as recharge, and the aquifer stores only SY per metre of rise, so once SY falls
+below THTS - THTR the rise feeds itself and MODFLOW diverges. Scale UZF's water contents with SY:
+
+```toml
+[[calibration.modflow_parameter]]
+name  = "Sy_mult"
+files = ["sy.txt"]
+lower = 0.5
+upper = 1.5
+
+[[calibration.modflow_parameter]]
+name   = "Sy_mult"
+files  = "sagehen.uzf"
+block  = "PACKAGEDATA"
+column = 9                # THTR; repeat for 10 (THTS) and 11 (THTI)
+lower  = 0.5
+upper  = 1.5
+```
+
+A trial restarts UZF from waves spun up at the model's own THTR and THTS; the coupler moves their
+water contents into the trial's range, keeping each wave's flux.
+
 The spinup runs at the model's own values, so every trial starts from heads spun up with the default
 K and Sy, as it starts from SUMMA's default-parameter spinup.
 

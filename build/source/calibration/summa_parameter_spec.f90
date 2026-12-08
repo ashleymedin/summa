@@ -56,6 +56,7 @@ contains
     character(len=64), allocatable :: param_names(:)
     logical(lgt),      allocatable :: sampled(:)
     logical(lgt),      allocatable :: isMf6(:)
+    integer(i4b),      allocatable :: mf6Ix(:)     ! first [[calibration.modflow_parameter]] entry of each MODFLOW parameter
     integer(i4b) :: i
     integer(i4b) :: j
     integer(i4b) :: ix
@@ -127,7 +128,7 @@ contains
         nMax = nMax + 1 + size(config%calib%remainder(i)%sources)
       enddo
     endif
-    allocate(param_names(nMax),sampled(nMax),isMf6(nMax),stat=err)
+    allocate(param_names(nMax),sampled(nMax),isMf6(nMax),mf6Ix(nMax),stat=err)
     if(err/=0)then
       message=trim(message)//'unable to allocate SUMMA parameter registry'
       return
@@ -135,6 +136,7 @@ contains
     param_names = ''
     sampled     = .false.
     isMf6       = .false.
+    mf6Ix       = 0
     nParam      = 0
 
     ! -----------------------------------------------------------------------------------------------
@@ -153,6 +155,18 @@ contains
     do i=1,nMf6
       ix = find_parameter(trim(config%calib%mf6_params(i)%name), param_names(1:nParam))
       if(ix > 0)then
+        ! a repeated MODFLOW name is one parameter that scales more inputs, with the same bounds
+        if(isMf6(ix))then
+          j = mf6Ix(ix)
+          if(config%calib%mf6_params(i)%lower /= config%calib%mf6_params(j)%lower .or. &
+             config%calib%mf6_params(i)%upper /= config%calib%mf6_params(j)%upper .or. &
+             config%calib%mf6_params(i)%transformation /= config%calib%mf6_params(j)%transformation)then
+            message=trim(message)//'MODFLOW parameter "'//trim(config%calib%mf6_params(i)%name)// &
+                    '" is repeated with a different lower, upper or transformation'
+            err=20; return
+          endif
+          cycle
+        endif
         message=trim(message)//'duplicate calibration parameter: '// trim(config%calib%mf6_params(i)%name)
         err=20; return
       endif
@@ -165,6 +179,7 @@ contains
       param_names(nParam) = trim(config%calib%mf6_params(i)%name)
       sampled(nParam)     = .true.
       isMf6(nParam)       = .true.
+      mf6Ix(nParam)       = i
     enddo
     ! -----------------------------------------------------------------------------------------------
     ! Add parameters required only by ordered dependencies.
@@ -265,7 +280,7 @@ contains
       spec%params(i)%sampled = sampled(i)
       spec%params(i)%transformation = 'none'
       if(isMf6(i))then
-        ix = i - nSumma
+        ix = mf6Ix(i)
         spec%params(i)%trial_value    = 1._rkind
         spec%params(i)%lower          = config%calib%mf6_params(ix)%lower
         spec%params(i)%upper          = config%calib%mf6_params(ix)%upper
