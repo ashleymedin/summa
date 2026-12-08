@@ -111,7 +111,6 @@ subroutine run_streamNetwork(&
                       net,                & ! intent(inout): per-reach hydraulics (in) and temperatures (out)
                       ! model control
                       gru_struc,          & ! intent(inout): HRU information for each GRU (# HRUs, #layers)
-                      dt_init,            & ! intent(inout): used to initialize the length of the sub-step for each HRU
                       computeVegFlux,     & ! intent(inout): flag to indicate if we are computing fluxes over vegetation
                       ! data structures (input)
                       typeStruct,         & ! intent(in):    local classification of soil veg etc. for each HRU
@@ -133,7 +132,6 @@ subroutine run_streamNetwork(&
   type(stream_network),intent(inout)        :: net                  ! per-reach hydraulics and temperatures
   ! model control
   type(gru2hru_map),intent(inout)           :: gru_struc(:)         ! HRU information for each GRU
-  type(gru_hru_dom_d),intent(inout)         :: dt_init              ! used to initialize the length of the sub-step for each domain
   type(gru_hru_i),intent(inout)             :: computeVegFlux       ! flag to indicate if we are computing fluxes over vegetation
   ! data structures (input)
   type(gru_hru_int),intent(in)              :: typeStruct           ! local classification of soil veg etc. for each HRU
@@ -222,7 +220,6 @@ subroutine run_streamNetwork(&
                      ! model control
                      gru_struc(iGRU)%hruInfo(iHRU)%hru_nc,   & ! intent(in):    hru count Id
                      gru_struc(iGRU)%hruInfo(iHRU)%hru_id,   & ! intent(in):    hruId
-                     dt_init%gru(iGRU)%hru(iHRU),            & ! intent(inout): initial time step
                      computeVegFluxFlag,                     & ! intent(inout): flag to indicate if we are computing fluxes over vegetation
                      gru_struc(iGRU)%hruInfo(iHRU)%domCount, & ! intent(in):    total number of domains
                      gru_struc(iGRU)%hruInfo(iHRU)%domInfo,  & ! intent(inout): domain type and layer information
