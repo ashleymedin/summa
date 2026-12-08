@@ -383,10 +383,10 @@ contains
     parFallback(iLookPARAM%streamShadeFrac)%lower_limit = 0._rkind
     parFallback(iLookPARAM%streamShadeFrac)%upper_limit = 1._rkind
   end if
-  if (parFallback(iLookPARAM%precipMultip)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%precipMultip)%default_val = 1._rkind ! the forcing's precipitation
-    parFallback(iLookPARAM%precipMultip)%lower_limit = 0.2_rkind
-    parFallback(iLookPARAM%precipMultip)%upper_limit = 5._rkind
+  if (parFallback(iLookPARAM%liquidPrecipMultip)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookPARAM%liquidPrecipMultip)%default_val = 1._rkind ! the forcing's rain
+    parFallback(iLookPARAM%liquidPrecipMultip)%lower_limit = 0.2_rkind
+    parFallback(iLookPARAM%liquidPrecipMultip)%upper_limit = 5._rkind
   end if
   if (parFallback(iLookPARAM%streamBreakupRatio)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%streamBreakupRatio)%default_val = -1._rkind ! no mechanical breakup; 0 to 1.35 on the Restigouche, SW Miramichi and Peace (Beltaos, 2003)

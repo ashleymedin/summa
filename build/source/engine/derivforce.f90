@@ -142,7 +142,7 @@ contains
  tempCritRain            => mpar_data%var(iLookPARAM%tempCritRain)%dat(1)         , & ! critical temperature where precipitation is rain (K)
  tempRangeTimestep       => mpar_data%var(iLookPARAM%tempRangeTimestep)%dat(1)    , & ! temperature range over the time step (K)
  frozenPrecipMultip      => mpar_data%var(iLookPARAM%frozenPrecipMultip)%dat(1)   , & ! frozen precipitation multiplier (-)
- precipMultip            => mpar_data%var(iLookPARAM%precipMultip)%dat(1)         , & ! precipitation multiplier, rain and snow (-)
+ liquidPrecipMultip      => mpar_data%var(iLookPARAM%liquidPrecipMultip)%dat(1)   , & ! rainfall multiplier (-)
  newSnowDenMin           => mpar_data%var(iLookPARAM%newSnowDenMin)%dat(1)        , & ! minimum new snow density (kg m-3)
  lakeSnowDensity         => mpar_data%var(iLookPARAM%lakeSnowDensity)%dat(1)      , & ! least density of new snow on a wetland or stream (kg m-3)
  newSnowDenMult          => mpar_data%var(iLookPARAM%newSnowDenMult)%dat(1)       , & ! multiplier for new snow density (kg m-3)
@@ -408,8 +408,8 @@ contains
   snowfall     = 0._rkind
  else
   ! compute rainfall and snowfall
-  rainfall = fracrain*pptrate*precipMultip
-  snowfall = (1._rkind - fracrain)*pptrate*precipMultip*frozenPrecipMultip
+  rainfall = fracrain*pptrate*liquidPrecipMultip
+  snowfall = (1._rkind - fracrain)*pptrate*frozenPrecipMultip
  end if
 
  ! compute density of new snow

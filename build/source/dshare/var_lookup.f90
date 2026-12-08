@@ -400,7 +400,7 @@ MODULE var_lookup
   integer(i4b)    :: lakeSnowDensity       = integerMissing    ! least density of new snow on a wetland or stream, packed by the wind over open ice (kg m-3)
   integer(i4b)    :: wetlandPoolCooling    = integerMissing    ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
   integer(i4b)    :: streamShadeFrac       = integerMissing    ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
-  integer(i4b)    :: precipMultip          = integerMissing    ! precipitation multiplier, rain and snow (-)
+  integer(i4b)    :: liquidPrecipMultip    = integerMissing    ! rainfall multiplier (-)
   integer(i4b)    :: streamBreakupRatio    = integerMissing    ! stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover; negative for none (-)
  endtype iLook_param
 
