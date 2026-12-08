@@ -546,6 +546,8 @@ contains
   case('scalarWetlandSediment'          ); get_ixProg = iLookPROG%scalarWetlandSediment            ! volume of sediment a wetland has trapped (m3)
   case('scalarStreamBedIce'             ); get_ixProg = iLookPROG%scalarStreamBedIce               ! ice a stream flow runs over, left on its bed by overflow (kg m-2)
   case('scalarStreamFrzStage'           ); get_ixProg = iLookPROG%scalarStreamFrzStage             ! flow depth of a stream when its ice cover formed (m)
+  case('scalarCanopyAirVPlast'          ); get_ixProg = iLookPROG%scalarCanopyAirVPlast            ! canopy air vapor pressure at the end of the data step (Pa)
+  case('mLayerEnthTempLast'             ); get_ixProg = iLookPROG%mLayerEnthTempLast               ! temperature component of enthalpy at the end of the data step (J m-3)
   case('scalarSurfaceTemp'              ); get_ixProg = iLookPROG%scalarSurfaceTemp                ! surface temperature (K)
   ! coordinate variables
   case('mLayerDepth'                    ); get_ixProg = iLookPROG%mLayerDepth                      ! depth of each layer (m)
