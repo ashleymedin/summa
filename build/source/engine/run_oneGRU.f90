@@ -1111,7 +1111,7 @@ contains
     integer(i4b), intent(out) :: err
     character(*), intent(out) :: message
     integer(i4b) :: jH, jD, k, nS, nL, nO, maxD, maxS
-    real(rkind)  :: A, sweL, snowH, canH, aqH, enth, wSoil, hSoil
+    real(rkind)  :: A, snowH, canH, aqH, enth, wSoil, hSoil
     err=0; message='areaContent/'
     if(ipass==1)then
       maxD = maxval(gruInfo%hruInfo(:)%domCount); maxS = 1
@@ -1143,7 +1143,6 @@ contains
           else
             snowH = -LH_fus*pr(iLookPROG%scalarSWE)%dat(1)
           endif
-          sweL = pr(iLookPROG%scalarSWE)%dat(1) + diagHRU%hru(jH)%dom(jD)%var(iLookDIAG%scalarSfcMeltPond)%dat(1)
           canH = -LH_fus*pr(iLookPROG%scalarCanopyIce)%dat(1)
           aqH = 0._rkind
           if(pr(iLookPROG%scalarAquiferTemp)%dat(1) > 0._rkind) &
@@ -1164,7 +1163,7 @@ contains
             aq0(jH,jD) = max(pr(iLookPROG%scalarAquiferStorage)%dat(1),0._rkind); aqH0(jH,jD) = aqH
           endif
           if(A <= 0._rkind) cycle
-          areaW(ipass) = areaW(ipass) + A*((sweL + pr(iLookPROG%scalarCanopyLiq)%dat(1) + pr(iLookPROG%scalarCanopyIce)%dat(1))/iden_water &
+          areaW(ipass) = areaW(ipass) + A*((pr(iLookPROG%scalarSWE)%dat(1) + pr(iLookPROG%scalarCanopyLiq)%dat(1) + pr(iLookPROG%scalarCanopyIce)%dat(1))/iden_water &
                                            + wSoil + max(pr(iLookPROG%scalarAquiferStorage)%dat(1),0._rkind))
           areaH(ipass) = areaH(ipass) + A*(snowH + canH + aqH + hSoil)
         end associate
