@@ -440,6 +440,9 @@ subroutine enthalpy2T_snLaGlWat(Hy,BulkDenWater,fc_param,Tk,do_snow,snowTab,err,
     ind = 2  ! index for ice lookup table
   end if
  
+  ! at or above the top of the look-up table all water is liquid, so the temperature follows directly
+  if(H_spec >= snowTab%H(nlook,ind))then; Tk = Tfreeze + H_spec/Cp_water; return; end if
+
   ! ***** get initial guess and derivative assuming all water is frozen
   if(H_spec<snowTab%H(1,ind))then ! process cases below the limit of the look-up table
     ! get temperature guess
