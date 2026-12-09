@@ -206,7 +206,7 @@ contains
   ! Absolute Tolerances
   do i = 1, size(absTolTemp_paramIndx)
     if (parFallback(absTolTemp_paramIndx(i))%default_val < 0.99_rkind*realMissing) then
-      parFallback(absTolTemp_paramIndx(i))%default_val = default_absTol*1.e2_rkind ! K for every energy form; tol4ida converts it for enthalpy
+      parFallback(absTolTemp_paramIndx(i))%default_val = default_absTol ! dimensionless; tol4ida scales it to the energy state
     end if
   end do
   do i = 1, size(absTolWat_paramIndx)
@@ -220,7 +220,7 @@ contains
     parFallback(iLookPARAM%idaMaxOrder)%default_val = 5
   end if
   if (parFallback(iLookPARAM%idaMaxInternalSteps)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%idaMaxInternalSteps)%default_val = 999999 ! IDA default is 500, this is often too small for us
+    parFallback(iLookPARAM%idaMaxInternalSteps)%default_val = 10000 ! steps in one solve; the worst test-case solve takes about 6100 at 1e-8 tolerances
   end if
   if (parFallback(iLookPARAM%idaInitStepSize)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%idaInitStepSize)%default_val = 0
@@ -296,10 +296,10 @@ contains
     parFallback(iLookPARAM%glacierTempReduction)%lower_limit = 0._rkind
     parFallback(iLookPARAM%glacierTempReduction)%upper_limit = 1._rkind
   end if
-  if (parFallback(iLookPARAM%precipMultip)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%precipMultip)%default_val = 1._rkind ! the forcing's precipitation
-    parFallback(iLookPARAM%precipMultip)%lower_limit = 0.2_rkind
-    parFallback(iLookPARAM%precipMultip)%upper_limit = 5._rkind
+  if (parFallback(iLookPARAM%liquidPrecipMultip)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookPARAM%liquidPrecipMultip)%default_val = 1._rkind ! the forcing's rain
+    parFallback(iLookPARAM%liquidPrecipMultip)%lower_limit = 0.2_rkind
+    parFallback(iLookPARAM%liquidPrecipMultip)%upper_limit = 5._rkind
   end if
   ! energy flux at the base of the soil column, the geothermal heat flux, only used with bcLowrTdyn = presFlux
   if (parFallback(iLookPARAM%lowerBoundNrgFlux)%default_val < 0.99_rkind*realMissing) then
