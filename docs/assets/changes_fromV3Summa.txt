@@ -358,8 +358,5 @@ AFTER tag of v4.0.0-exp-Sundials
  105) IDA tolerance on every energy state (canopy air, vegetation, layers) is its temperature tolerance times its heat capacity under an enthalpy form, commit bbd757f6 Dec 4, 2026 and 52c2051c Dec 7, 2026
 -106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commits fe23f971 and a3516ba0 Dec 7, 2026
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits f84d3b63, 545d5491, f81c3575 and fd9eebb5 Dec 8, 2026
--108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights
-     all from calcHeight, commits f900c1ae, cf840074 and 63f9c9a6 Dec 9, 2026
- 109) convertEnthalpyTemp.f90 layer enthalpy at or above the lookup table top (all liquid) gives its temperature directly, not a lookup-table error, commit 41016d95 Dec 9, 2026
- 110) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
- 111) run_oneGRU.f90 note on HRUs draining out of a GRU printed only with --print-cascade, commit 50dfd02d Dec 10, 2026
+-108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits f900c1ae, cf840074 and 63f9c9a6 Dec 9, 2026
+ 109) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
