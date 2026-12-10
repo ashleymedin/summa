@@ -36,6 +36,7 @@ USE globalData,only:noNewFiles,newFileEveryOct1
 
 ! global data
 USE globalData, only: iulog              ! I/O unit for logging messages
+USE globalData, only: printCascadeNotes  ! flag to print the notes on HRUs draining out of a GRU
 USE globalData, only: integerMissing     ! missing integer value
 USE globalData, only: realMissing        ! missing double precision value
 
@@ -162,6 +163,10 @@ contains
       opts%home_path = trim(v)
       write(iulog,*) "home_path is '"//trim(opts%home_path)//"'."
       i = i + 2
+
+    case ('--print-cascade')
+      printCascadeNotes = .true.
+      i = i + 1
 
     case ('--persistent-output')
       call require_next(i, n_arg, a, v, err, cmessage)
@@ -571,6 +576,7 @@ contains
  print "(A)",  '                      - TOML values take precedence over corresponding control-file values'
  print "(A)",  '                      - Coupled mizuRoute requires a TOML configuration file'
  print "(A)",  ' --home              Override the home path defined in the TOML configuration'
+ print "(A)",  ' --print-cascade     Print a note for each GRU with several HRUs draining out of it'
  print "(A)",  ' --persistent-output Copy completed calibration output to this directory'
  print "(A)",  ' -n --newFile        Define frequency [noNewFiles,newFileEveryOct1] of new output files'
  print "(A)",  ' -s --suffix         Add fileSuffix to the output files'
