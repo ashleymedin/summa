@@ -460,3 +460,4 @@ AFTER tag of v4.0.0-exp-Sundials
      all from calcHeight, commits feef29ed, 96306f02 and d6d203f7 Dec 9, 2026
  109) convertEnthalpyTemp.f90 layer enthalpy at or above the lookup table top (all liquid) gives its temperature directly, not a lookup-table error, commit 1ef8271a Dec 9, 2026
  110) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit 1e35c5cf Dec 9, 2026
+ 111) convertEnthalpyTemp.f90 lookup cell index clamped, so an enthalpy on a table node no longer fails the bracket check on rounding, commit eec76960 Dec 10, 2026
