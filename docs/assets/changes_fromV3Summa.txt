@@ -362,3 +362,4 @@ AFTER tag of v4.0.0-exp-Sundials
  109) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
  110) run_oneGRU.f90 note on HRUs draining out of a GRU printed only with --print-cascade, commit 50dfd02d Dec 10, 2026
  111) test_calibration gulkana_wolverine: one rain multiplier for upland and glaciers and a low-flow target, commit c5400342 Dec 10, 2026
+ 112) test_calibration gulkana_wolverine: discharge scored with NSE, as the glacier calibrations, commit 24956edb Dec 10, 2026
