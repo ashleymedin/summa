@@ -2,7 +2,7 @@
 # ---------------------------------------------------------------------------------------
 # Multi-objective calibration over two GRUs: Gulkana (GRU 1) and Wolverine (GRU 2) glaciers.
 #
-# NSGA-II on each basin's routed discharge (KGE) and its GRACE storage anomaly (RMSE, relative to the run
+# NSGA-II on each basin's routed discharge (NSE) and its GRACE storage anomaly (RMSE, relative to the run
 # period) and Gulkana's low flow (KGE on its lowest half of days), Oct 2016 - Jul 2018 after a spin-up from Oct 2015, over seven snow, glacier and groundwater
 # parameters, the snowfall multiplier apart on the upland and the glaciers and one rain multiplier for both. It tests that a calibration scores several targets on several GRUs and reaches; the budget is
 # tiny, so it calibrates nothing.
@@ -160,7 +160,7 @@ spatial_id   = 1
 obs_path  = "${DATA}/observations/"
 obs_file  = "gulkana_USGS_15478040_daily_flow.nc"
 vname_obs = "q_obs"
-metric    = "kge"
+metric    = "nse"
 
 
 [[calibration.target]]
@@ -185,7 +185,7 @@ spatial_id   = 2
 obs_path  = "${DATA}/observations/"
 obs_file  = "wolverine_USGS_15236900_daily_flow.nc"
 vname_obs = "q_obs"
-metric    = "kge"
+metric    = "nse"
 
 
 [[calibration.target]]
