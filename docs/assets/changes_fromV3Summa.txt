@@ -458,3 +458,4 @@ AFTER tag of v4.0.0-exp-Sundials
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits a5a046f1, 8faacc68, 2b27a1f5 and b0990ee6 Dec 8, 2026
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits feef29ed, 96306f02 and d6d203f7 Dec 9, 2026
  109) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit 1e35c5cf Dec 9, 2026 112) test_calibration gulkana_wolverine: one rain multiplier for upland and glaciers and a low-flow target, commit 57d2b00d Dec 10, 2026
+-112) groundwatr.f90 exfiltration drawn from the layers that gain water in proportion to their net gain, not from the top layer, which an ice-filled top cannot supply from below, commit dc732a25 Dec 10, 2026
