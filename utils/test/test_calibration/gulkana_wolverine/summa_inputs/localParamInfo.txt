@@ -252,3 +252,4 @@ wetlandSedConc            |   7.5000e-04 |       0.0000 |       0.0100
 lakeFetch                 |   200.000000 |       0.0000 |  100000.0000
 wetlandSettleVel          |   1.0000e-05 |       0.0000 |       1.0000
 wetlandPoolCooling        |     0.000000 |       0.0000 |      10.0000
+liquidPrecipMultip        |     1.000000 |       0.2000 |       5.0000
