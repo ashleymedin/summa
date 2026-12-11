@@ -310,6 +310,7 @@ AFTER tag of v4.0.0-exp-Sundials
 -72) Exfiltrate the surplus a nearly full soil column cannot store, whatever face it arrived through, commit a7126fbc Sep 24, 2026
      exfilDrive = totalColumnInflow + (iLayerLiqFluxSoil(0) - iLayerLiqFluxSoil(nSoil)) - totalColumnOutflow, was lateral only.
      Closes the debris-column water balance; a qTopmodl upland is unchanged in practice, its exfiltration identically zero either way, since the relief opens only below 2 mm available storage.
+     Exfiltration drawn from the layers that gain water in proportion to their net gain, not from the top layer, which an ice-filled top cannot supply from below, commit dc732a25 Dec 10, 2026
 -73) Root density normalisation only trims an excess, no longer fills a deficit, commit 0dd366a3 Sep 25, 2026
      scalarAquiferRootFrac was forced to zero, so bigAquifer's aquifer transpiration was unreachable for bigBuckt too.
  74) aquiferIni=emptyStart empties the aquifer on a cold start only, stamping aqEmptyStarted=1 on every restart file, commit c350f6f2 Sep 25, 2026
@@ -359,4 +360,4 @@ AFTER tag of v4.0.0-exp-Sundials
 -106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commits fe23f971 and a3516ba0 Dec 7, 2026
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits f84d3b63, 545d5491, f81c3575 and fd9eebb5 Dec 8, 2026
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits f900c1ae, cf840074 and 63f9c9a6 Dec 9, 2026
- 109) thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
+ 109) New decision choice thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
