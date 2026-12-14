@@ -74,7 +74,7 @@ module calibration_types
   character(len=:),  allocatable :: obs_path                ! path to the observation file
   character(len=:),  allocatable :: obs_file                ! observation file
   character(len=:),  allocatable :: vname_obs               ! name of the observed variable within that file
-  character(len=16)              :: metric = 'kge'          ! kge, kgep, nse, mae, rmse
+  character(len=16)              :: metric = 'kge'          ! kge, kgep, nse, corr, mae, rmse
   character(len=16)              :: obs_transform = 'none'  ! none, log, power, boxcox
   real(rkind)                    :: lambda = 0.25_rkind     ! exponent used in power and boxcox
   real(rkind)                    :: weight = 1.0_rkind      ! DDS weight: positive = active, zero = diagnostic

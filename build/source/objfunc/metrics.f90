@@ -45,6 +45,7 @@ contains
   !   nse   : Nash-Sutcliffe efficiency
   !   mae   : mean absolute error
   !   rmse  : root mean square error
+  !   corr  : Pearson correlation (timing and shape, not amount)
   !
   ! Missing values are removed and the selected streamflow transformation is
   ! applied before evaluating the metric.
@@ -71,7 +72,7 @@ contains
 
     ! Validate the metric even when the series contain no usable observations.
     select case(trim(metric))
-      case ('kge','kgep','nse','mae','rmse')
+      case ('kge','kgep','nse','mae','rmse','corr')
       case default
         message=trim(message)//'unknown objective-function metric "'//trim(metric)//'"'
         err=20; return
@@ -84,7 +85,7 @@ contains
     ! Check denominators before evaluating efficiencies. Do not turn undefined
     ! scores into finite penalties: those would look like valid diagnostics.
     select case(trim(metric))
-      case ('kge','kgep','nse')
+      case ('kge','kgep','nse','corr')
         if(size(obsUse)<2)then
           message=trim(message)//'efficiency requires at least two valid pairs'
           err=metric_undefined; return
@@ -94,12 +95,12 @@ contains
           err=metric_undefined; return
         endif
     end select
-    if(trim(metric)=='kge' .or. trim(metric)=='kgep')then
+    if(trim(metric)=='kge' .or. trim(metric)=='kgep' .or. trim(metric)=='corr')then
       if(all(simUse==simUse(1)) .or. sum((simUse-sum(simUse)/size(simUse))**2)<=0._rkind)then
         message=trim(message)//'simulated series has zero variance for KGE'
         err=metric_undefined; return
       endif
-      if(sum(obsUse)/size(obsUse)==0._rkind)then
+      if(trim(metric)/='corr' .and. sum(obsUse)/size(obsUse)==0._rkind)then
         message=trim(message)//'observed series has zero mean for KGE'
         err=metric_undefined; return
       endif
@@ -118,6 +119,7 @@ contains
       case ('nse');  objective = get_nse( obsUse,simUse)
       case ('mae');  objective = get_mae( obsUse,simUse)
       case ('rmse'); objective = get_rmse(obsUse,simUse)
+      case ('corr'); objective = get_corr(obsUse,simUse)
       case default
         message=trim(message)//'unknown objective-function metric "'//trim(metric)//'"'
         err=20; return
@@ -455,6 +457,21 @@ contains
     nse = 1._rkind - sum((obs-sim)**2) / sum((obs-sum(obs)/size(obs))**2)
 
   end function get_nse
+
+  ! **************************************************************************************************
+  ! Compute the Pearson correlation of the simulated and observed series.
+  ! **************************************************************************************************
+  function get_corr(obs,sim) result(r)
+    real(rkind), intent(in) :: obs(:)
+    real(rkind), intent(in) :: sim(:)
+    real(rkind) :: r
+    real(rkind) :: dObs(size(obs)), dSim(size(sim))
+
+    dObs = obs - sum(obs)/size(obs)
+    dSim = sim - sum(sim)/size(sim)
+    r = sum(dObs*dSim) / sqrt(sum(dObs**2)*sum(dSim**2))
+
+  end function get_corr
 
   ! **************************************************************************************************
   ! Compute mean absolute error.
