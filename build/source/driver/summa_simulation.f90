@@ -565,6 +565,7 @@ contains
     USE simulated_series, only: collect_simulated_series
 #ifdef MODFLOW_ACTIVE
     USE globalData, only: data_step                           ! length of a SUMMA data step (s)
+    USE globalData, only: mflowCoupledGW                      ! groundwatr is "modflow" or "modLatflow"
 #endif
     ! dummy arguments
     type(summa1_type_dec), intent(inout)       :: summa_struct   ! top-level SUMMA data structure
@@ -607,6 +608,10 @@ contains
 #ifdef MODFLOW_ACTIVE
     ! start the coupled MODFLOW 6 model, if this case is configured for one
     coupled = summa_struct%config%use_modflow
+    if(mflowCoupledGW .and. .not.coupled)then
+      message=trim(message)//'groundwatr "modflow" or "modLatflow" needs simulation.use_modflow = true; without MODFLOW use "bbLatflow" or another decision'
+      err=20; return
+    endif
     if(coupled)then
       call start_modflow(summa_struct, coupler,                        &
                          drain_hru, head_hru, stor_hru, bflow_hru,     &
