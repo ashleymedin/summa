@@ -165,6 +165,7 @@ MODULE data_types
   real(rkind)                            :: wetFullArea = -1._rkind       ! area of a wetland filled to its outlet, negative until computed (m2)
   real(rkind)                            :: chainFlow = 0._rkind          ! outflow a wetland hands to the next in series, its inflow at the next step (m3 s-1)
   real(rkind)                            :: chainTemp = 0._rkind          ! temperature of that outflow (K)
+  real(rkind)                            :: seepRunoff = 0._rkind         ! MODFLOW seepage the top soil layer has no room for, run off (m s-1)
  endtype dom_info
 
  ! hru info data structure
