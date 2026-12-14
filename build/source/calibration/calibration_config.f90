@@ -1485,7 +1485,7 @@ contains
     ! Validate metric and determine the default objective-function value.
     select case(trim(calib%metric))
 
-      case('kge','kgep','nse')
+      case('kge','kgep','nse','corr')
         calib%default_metric=-9999._rkind
 
       case('mae','rmse')
@@ -1493,7 +1493,7 @@ contains
 
       case default
         message=trim(message)//'unsupported calibration metric "'//trim(calib%metric)// &
-                '"; expected one of: kge, kgep, nse, mae, rmse (case sensitive)'
+                '"; expected one of: kge, kgep, nse, corr, mae, rmse (case sensitive)'
         err=20
         return
 
