@@ -782,19 +782,19 @@ subroutine run_oneGRU(&
         wDebt = wDebt - qTot*data_step; eDebt = eDebt - basinNrgFlux*data_step
         qTot = 0._rkind; basinNrgFlux = 0._rkind
       endif
-      ! water and heat owed to the runoff are paid at once; what it owes is repaid from up to half of it, with its heat
+      ! water owed to the runoff is paid at once at freezing; water it owes leaves from up to half of it, at its temperature
+      repay = 0._rkind; repayNrg = 0._rkind
       if(wDebt < 0._rkind)then
-        qTot = qTot - wDebt/data_step; basinNrgFlux = basinNrgFlux - eDebt/data_step
-        wDebt = 0._rkind; eDebt = 0._rkind
+        repay = wDebt; repayNrg = iden_water*Cp_water*Tfreeze*repay
       elseif(wDebt > 0._rkind .and. qTot > 0._rkind)then
-        repay = min(wDebt, 0.5_rkind*qTot*data_step)
-        repayNrg = eDebt*repay/wDebt
-        qTot = qTot - repay/data_step; basinNrgFlux = basinNrgFlux - repayNrg/data_step
-        wDebt = wDebt - repay; eDebt = eDebt - repayNrg
+        repay = min(wDebt, 0.5_rkind*qTot*data_step); repayNrg = basinNrgFlux*repay/qTot
       endif
-      ! heat owed with no water left goes with the runoff, at most 0.1 K of it a step
-      if(wDebt <= 0._rkind .and. eDebt /= 0._rkind .and. qTot > 0._rkind)then
-        repayNrg = sign(min(abs(eDebt), 0.1_rkind*iden_water*Cp_water*qTot*data_step), eDebt)
+      qTot = qTot - repay/data_step; basinNrgFlux = basinNrgFlux - repayNrg/data_step
+      wDebt = wDebt - repay; eDebt = eDebt - repayNrg
+      ! the rest of the heat owed, beyond liquid water at freezing, goes with the runoff, at most 0.1 K of it a step
+      repayNrg = eDebt - iden_water*Cp_water*Tfreeze*wDebt
+      if(repayNrg /= 0._rkind .and. qTot > 0._rkind)then
+        repayNrg = sign(min(abs(repayNrg), 0.1_rkind*iden_water*Cp_water*qTot*data_step), repayNrg)
         basinNrgFlux = basinNrgFlux - repayNrg/data_step; eDebt = eDebt - repayNrg
       endif
     end associate
