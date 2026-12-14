@@ -225,13 +225,10 @@ MODFLOW coupling (the same constraint applies to the plain `summa_mpi.exe`).
 A build with `-DUSE_MODFLOW6=ON` names its calibration executable `summa_modflow6_opt.exe`.
 It is the same driver as `summa_opt.exe`; what changes is that each parameter sample can be
 evaluated as a full coupled SUMMA/MODFLOW 6 simulation rather than a plain SUMMA run; the
-calibration settings themselves are in `../test_calibration/README.md`. Turn that on per case in the
+calibration settings themselves are in `../test_calibration/README.md`. Coupling is on when the `groundwatr` decision in `modelDecisions.txt` is `modflow` or `modLatflow`; name the coupler file in the
 TOML configuration:
 
 ```toml
-[simulation]
-use_modflow = true
-
 [modflow]
 config_file = "/abs/path/to/summa_modflow6.config"   # the &coupler namelist, as for the standalone couplers
 run_dir     = "/abs/path/to/the/MODFLOW/model"       # the directory holding mfsim.nam

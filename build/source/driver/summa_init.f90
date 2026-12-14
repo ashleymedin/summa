@@ -652,6 +652,10 @@ contains
       endif
     endif
 
+    ! MODFLOW couples when the groundwatr decision says so
+    call set_use_modflow(config, err, cmessage)
+    if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+
     ! check that the output directory exists
     inquire(file=trim(OUTPUT_PATH), exist=exists)
     if(.not.exists)then
@@ -664,5 +668,48 @@ contains
     if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
  
   end subroutine init_config
+
+  ! **************************************************************************************************
+  ! MODFLOW 6 is coupled exactly when groundwatr is "modflow" or "modLatflow": sets config%use_modflow
+  ! from the decisions file and checks the build and the &coupler file for it.
+  ! **************************************************************************************************
+  subroutine set_use_modflow(config, err, message)
+    USE build_options,    only: modflow_active
+    USE ascii_util_module,only: file_open, linewidth, get_vlines
+    USE summaFileManager, only: settings_file, M_DECISIONS
+    USE globalData,       only: iulog
+    implicit none
+    type(config_info), intent(inout) :: config
+    integer(i4b),      intent(out)   :: err
+    character(*),      intent(out)   :: message
+    character(len=256)                   :: infile, option, decision
+    character(len=linewidth),allocatable :: charline(:)
+    integer(i4b)                         :: unt, i, ios
+    err=0; message='set_use_modflow/'
+    config%use_modflow = .false.
+    infile = settings_file(M_DECISIONS)
+    call file_open(trim(infile),unt,err,message)
+    if(err/=0) return
+    call get_vlines(unt,charline,err,message)
+    if(err/=0) return
+    close(unt)
+    do i=1,size(charline)
+      read(charline(i),*,iostat=ios) option, decision
+      if(ios==0 .and. trim(option)=='groundwatr') config%use_modflow = trim(decision)=='modflow' .or. trim(decision)=='modLatflow'
+    end do
+    if(config%use_modflow)then
+      if(.not.modflow_active)then
+        message=trim(message)//'groundwatr is "'//trim(decision)//'", but this executable was not built with MODFLOW 6 support (-DUSE_MODFLOW6=ON)'
+        err=20; return
+      endif
+      if(.not.allocated(config%modflow_config))then
+        message=trim(message)//'groundwatr is "'//trim(decision)//'", so modflow.config_file must name the &coupler namelist file'
+        err=20; return
+      endif
+      if(.not.allocated(config%modflow_run_dir)) config%modflow_run_dir = '.'
+    elseif(allocated(config%modflow_config))then
+      write(iulog,*) 'WARNING: a [modflow] section was given, but groundwatr is not modflow or modLatflow, so MODFLOW is not coupled'
+    endif
+  end subroutine set_use_modflow
 
 end module summa_init
