@@ -102,6 +102,25 @@ of 89 then one of 11, with 78 workers idle. Each round also lasts as long as its
 slowest trial. Choose `population_size` as a multiple of the workers (ranks - 1),
 e.g. 89 or 178 on 90 ranks; the calibration prints a warning when it is not.
 
+### Surrogate screening
+
+```toml
+[calibration.nsga2]
+surrogate_pool = 2     # candidates bred per trial run; 1 (the default) is off
+surrogate_kappa = 1.0  # standard deviations of uncertainty credited to a candidate
+```
+
+From the third generation on, NSGA-II breeds `surrogate_pool` times the
+population, fits a Gaussian process to each target over every finished trial,
+and runs only the population's worth of candidates that rank best on the
+estimate, mean minus `surrogate_kappa` standard deviations. Each target is
+fitted to the ranks of its values, with the length scale and nugget chosen by
+cross-validation. The generation size and worker use do not change, but each
+trial is more likely to be worth its cost, so a search can use fewer
+generations. A larger `surrogate_kappa` favours unexplored ground. Screening
+waits until 20 trials have finished without failing, and each screened
+generation logs the surrogates' cross-validated Spearman correlations.
+
 ### Reading the generation lines
 
 Each generation prints one line to the log:

@@ -19,7 +19,7 @@
 # Needs bin/summa_modflow6_opt_sundials_mizuroute.exe, built with -DUSE_MPI=ON -DUSE_MIZUROUTE=ON
 # -DUSE_MODFLOW6=ON, and a python3 with netCDF4.
 #
-# Usage:  ./run_test.sh [population] [generations] [n_ranks]
+# Usage:  ./run_test.sh [population] [generations] [n_ranks] [surrogate_pool]
 # ---------------------------------------------------------------------------------------
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1  # one BLAS thread per rank: the matrices are small and idle BLAS threads spin on cores the other ranks need
@@ -30,6 +30,7 @@ SUMMA_ROOT="$(cd "${TEST_DIR}/../../../.." && pwd)"
 POPULATION=${1:-4}
 GENERATIONS=${2:-2}
 N_RANKS=${3:-5}
+SURROGATE_POOL=${4:-1}
 N_SAMPLES=$((POPULATION * GENERATIONS))
 WORK="${TEST_DIR}/run"
 PYTHON=${PYTHON:-python3}
@@ -197,7 +198,7 @@ EOF
       tr = ($5 == "log") ? "transformation = \"log\"\n" : ""
       printf "[[calibration.modflow_parameter]]\n\nname = \"%s\"\n%s\nlower = %s\nupper = %s\n%s\n", $1, spec, lo, hi, tr
     }'
-  [ "${algorithm}" = "nsga2" ] && printf "[calibration.nsga2]\n\npopulation_size = %s\n\n" "${POPULATION}"
+  [ "${algorithm}" = "nsga2" ] && printf "[calibration.nsga2]\n\npopulation_size = %s\nsurrogate_pool = %s\n\n" "${POPULATION}" "${SURROGATE_POOL}"
   cat "${targets}"
   } > "${dir}/config.toml"
 }
@@ -281,6 +282,10 @@ echo "Running nsga2..."
 write_config "${WORK}/search" SUMMA nsga2 "${N_SAMPLES}" "${WORK}/targets.toml" no
 run "${WORK}/search" "${N_RANKS}"
 grep -E "^NSGA-II generation" "${WORK}/search/run.log" | sed 's/^/  /' || true
+if [ "${SURROGATE_POOL}" -gt 1 ] && ! grep -q "surrogate on" "${WORK}/search/run.log"; then
+  echo "FAIL: surrogate_pool = ${SURROGATE_POOL}, but no generation was screened (needs 20 finished trials after generation 2)"
+  exit 1
+fi
 echo
 
 echo "Checking..."

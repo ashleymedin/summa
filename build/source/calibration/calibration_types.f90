@@ -121,6 +121,8 @@ module calibration_types
   real(rkind)                    :: mutation_probability = -1._rkind ! chance each variable mutates; negative is 1/nParam
   real(rkind)                    :: mutation_eta = 20._rkind       ! polynomial-mutation distribution index
   character(len=16)              :: initial_population = 'latin_hypercube' ! first generation: 'latin_hypercube' or 'random'
+  integer(i4b)                   :: surrogate_pool = 1               ! candidates bred per trial run, screened by a surrogate; 1 is off
+  real(rkind)                    :: surrogate_kappa = 1._rkind       ! standard deviations of surrogate uncertainty credited to a candidate
   character(len=1024)            :: resume = ''                    ! calibration file of an earlier search to continue
  end type nsga2_info
 
