@@ -97,7 +97,7 @@ contains
     end select
     if(trim(metric)=='kge' .or. trim(metric)=='kgep' .or. trim(metric)=='corr')then
       if(all(simUse==simUse(1)) .or. sum((simUse-sum(simUse)/size(simUse))**2)<=0._rkind)then
-        message=trim(message)//'simulated series has zero variance for KGE'
+        message=trim(message)//'simulated series has zero variance'
         err=metric_undefined; return
       endif
       if(trim(metric)/='corr' .and. sum(obsUse)/size(obsUse)==0._rkind)then
@@ -119,7 +119,7 @@ contains
       case ('nse');  objective = get_nse( obsUse,simUse)
       case ('mae');  objective = get_mae( obsUse,simUse)
       case ('rmse'); objective = get_rmse(obsUse,simUse)
-      case ('corr'); objective = get_corr(obsUse,simUse)
+      case ('corr'); objective = correlation(simUse,obsUse)
       case default
         message=trim(message)//'unknown objective-function metric "'//trim(metric)//'"'
         err=20; return
@@ -457,21 +457,6 @@ contains
     nse = 1._rkind - sum((obs-sim)**2) / sum((obs-sum(obs)/size(obs))**2)
 
   end function get_nse
-
-  ! **************************************************************************************************
-  ! Compute the Pearson correlation of the simulated and observed series.
-  ! **************************************************************************************************
-  function get_corr(obs,sim) result(r)
-    real(rkind), intent(in) :: obs(:)
-    real(rkind), intent(in) :: sim(:)
-    real(rkind) :: r
-    real(rkind) :: dObs(size(obs)), dSim(size(sim))
-
-    dObs = obs - sum(obs)/size(obs)
-    dSim = sim - sum(sim)/size(sim)
-    r = sum(dObs*dSim) / sqrt(sum(dObs**2)*sum(dSim**2))
-
-  end function get_corr
 
   ! **************************************************************************************************
   ! Compute mean absolute error.

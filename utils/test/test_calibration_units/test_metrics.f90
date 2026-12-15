@@ -9,7 +9,7 @@ program test_metrics
  real(rkind) :: q(5),s(5),qo(5),so(5),v,ref,lambda,qn,inf,empty(0)
  real(rkind),parameter :: lambdas(7)=[0.2_rkind,0.5_rkind,1._rkind,2._rkind, &
                                      -0.5_rkind,-1._rkind,0._rkind]
- character(4),parameter :: names(5)=[character(4)::'kge','kgep','nse','mae','rmse']
+ character(4),parameter :: names(6)=[character(4)::'kge','kgep','nse','corr','mae','rmse']
  integer :: i,j,err,referr,checks
  character(1024) :: message,refmessage
  checks=0
@@ -134,6 +134,12 @@ call kge_formulas(q,s)
  call check(err==0 .and. abs(v-(1._rkind-sqrt(2._rkind)))<1.e-14_rkind,'doubled flow: KGE sees alpha and beta of 2')
  call compute_metric(q,2._rkind*q,'kgep','none',v,err=err,message=message)
  call check(err==0 .and. abs(v)<1.e-14_rkind,'doubled flow: KGE'' sees only beta of 2')
+ call compute_metric(q,2._rkind*q+1._rkind,'corr','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-1._rkind)<1.e-14_rkind,'scaled and shifted flow: correlation is 1')
+ call compute_metric([1._rkind,2._rkind,3._rkind,4._rkind],[4._rkind,3._rkind,2._rkind,1._rkind],'corr','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v+1._rkind)<1.e-14_rkind,'anticorrelated correlation is -1')
+ call compute_metric([-1._rkind,0._rkind,1._rkind],[0._rkind,1._rkind,3._rkind],'corr','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-9._rkind/sqrt(84._rkind))<1.e-14_rkind,'zero observed mean is valid for correlation')
  call compute_metric(q,s,'nse','log',v,err=err,message=message)
  eps=sum(q)/(100*size(q))
  expected=1._rkind-sum((log(q+eps)-log(s+eps))**2)/ &
@@ -154,6 +160,9 @@ call kge_formulas(q,s)
  call undefined(q,spread(1._rkind,1,5),'kge','none','constant simulated KGE')
  call undefined([-1._rkind,1._rkind],[0._rkind,2._rkind],'kge','none','zero observed mean')
  call undefined([1._rkind,2._rkind],[-1._rkind,1._rkind],'kgep','none','zero simulated mean')
+ call undefined(q,spread(1._rkind,1,5),'corr','none','constant simulated correlation')
+ call undefined(spread(1._rkind,1,5),q,'corr','none','constant observed correlation')
+ call undefined([1._rkind],[1._rkind],'corr','none','one-pair correlation')
  call undefined([qn,qn],[1._rkind,2._rkind],'mae','none','no finite pairs')
  call undefined(zero,zero,'nse','log','empty vectors')
  call undefined([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox','negative Box-Cox',0.25_rkind)
@@ -198,6 +207,8 @@ call kge_formulas(q,s)
  expected=1._rkind-sqrt((r-1._rkind)**2+((ss/ms)/(so_/mo)-1._rkind)**2+(ms/mo-1._rkind)**2)
  call compute_metric(obs,sim,'kgep','none',v,err=err,message=message)
  call check(err==0 .and. abs(v-expected)<1.e-14_rkind,'KGE'' formula')
+ call compute_metric(obs,sim,'corr','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-r)<1.e-14_rkind,'correlation formula')
  end subroutine kge_formulas
 
  subroutine undefined(obs,sim,metric,transform,label,lam)

@@ -14,7 +14,7 @@ overflow behaviour.
 
 | Test | Covers |
 |---|---|
-| `test_metrics.f90` | `metrics.f90`: every metric and transformation, KGE and KGE' against their formulas (correlation, spread, bias), the Box-Cox and power exponents (required, formula, limits near zero, overflow guards) and the undefined results that come back as NaN with `metric_undefined` |
+| `test_metrics.f90` | `metrics.f90`: every metric and transformation, KGE, KGE' and the correlation against their formulas (correlation, spread, bias), the Box-Cox and power exponents (required, formula, limits near zero, overflow guards) and the undefined results that come back as NaN with `metric_undefined` |
 | `test_fields.f90` | `parameter_fields`, `parameter_constraints`, `model_calibration`: nested HRU/layer fields, spatial multipliers, ratios, ordered chains and the feasibility check |
 | `test_optimizers.f90` | DDS, random sampling and NSGA-II with the same feasibility check, redrawing infeasible candidates |
 | `test_adapter.f90` | `summa_parameter_fields`: reading SUMMA parameter structures into fields and writing them back |
