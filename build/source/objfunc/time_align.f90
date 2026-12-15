@@ -9,6 +9,7 @@ module timeseries_alignment
 
   public :: align_timeseries
   public :: select_aligned_window
+  public :: select_aligned_months
 
 contains
 
@@ -308,6 +309,70 @@ contains
     call move_alloc(obsKeep,valObs)
 
   end subroutine select_aligned_window
+
+  ! **************************************************************************************************
+  ! Retain only aligned observations whose interval midpoint falls in one of the given calendar months,
+  ! so a daily series dated at the day's end still counts as the day it covers.
+  ! **************************************************************************************************
+  subroutine select_aligned_months(time,bounds,nSteps,valSim,valObs,timeUnits,months,err,message)
+    real(rkind), allocatable, intent(inout) :: time(:),bounds(:,:),valSim(:),valObs(:)
+    integer(i4b), allocatable, intent(inout) :: nSteps(:)
+    character(*), intent(in) :: timeUnits
+    integer(i4b), intent(in) :: months(:)  ! calendar months kept (1-12)
+    integer(i4b), intent(out) :: err
+    character(*), intent(out) :: message
+    real(rkind), allocatable :: midSec(:)
+    logical, allocatable :: keep(:)
+    integer(i4b) :: i,nKeep
+    character(len=256) :: cmessage
+
+    err=0
+    message='select_aligned_months/'
+    call convert_time_to_seconds(0.5_rkind*(bounds(1,:)+bounds(2,:)),timeUnits,midSec,err,cmessage)
+    if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+    allocate(keep(size(time)))
+    do i=1,size(time)
+      keep(i)=any(months==calendar_month(floor(midSec(i)/86400._rkind)))
+    enddo
+    nKeep=count(keep)
+    if(nKeep==0)then
+      message=trim(message)//'no observations within the scored months'
+      err=20; return
+    endif
+    time=pack(time,keep)
+    nSteps=pack(nSteps,keep)
+    valSim=pack(valSim,keep)
+    valObs=pack(valObs,keep)
+    bounds=transpose(reshape([pack(bounds(1,:),keep),pack(bounds(2,:),keep)],[nKeep,2]))
+
+  end subroutine select_aligned_months
+
+  ! **************************************************************************************************
+  ! Calendar month of an absolute day number, the inverse of absolute_day.
+  ! **************************************************************************************************
+  integer(i4b) function calendar_month(nDay)
+    integer(i4b), intent(in) :: nDay
+    integer(i4b) :: year,left
+
+    year=1; left=nDay
+    do
+      if(is_leap_year(year))then
+        if(left<366) exit
+        left=left-366
+      else
+        if(left<365) exit
+        left=left-365
+      endif
+      year=year+1
+    enddo
+    calendar_month=1
+    do while(left>=absolute_day(year,calendar_month+1,1)-absolute_day(year,calendar_month,1))
+      left=left-(absolute_day(year,calendar_month+1,1)-absolute_day(year,calendar_month,1))
+      calendar_month=calendar_month+1
+      if(calendar_month==12) exit
+    enddo
+
+  end function calendar_month
 
 
   ! **************************************************************************************************

@@ -285,6 +285,22 @@ from the retained observed values. These settings are not fully represented in
 the calibration target metadata written by the current output module: retain
 the TOML when using them.
 
+## Seasonal targets
+
+`months` scores only part of each year, for example a melt season:
+
+```toml
+# Additional field within an existing [[calibration.target]] block:
+months = [3, 4, 5, 6, 7]
+```
+
+An observation is kept when the midpoint of its interval (`time_bnds`, or the
+period-ending fallback above) falls in a listed month, so a daily value stamped
+at the end of its day counts as the day it covers. The selection follows
+alignment and baseline removal and precedes `low_flow`, and the written
+evaluation series hold only the kept observations. A target whose window holds
+no observations is an error.
+
 ## Scientific interpretation
 
 A diagnostic target does not independently calibrate another parameter set.
