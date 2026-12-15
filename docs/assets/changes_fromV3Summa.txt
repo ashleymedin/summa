@@ -343,6 +343,7 @@ AFTER tag of v4.0.0-exp-Sundials
      calibration.nsga2.resume continues an NSGA-II search in a new job, and the calibration file is synced after every trial, commit bd8be7d1 Nov 30, 2026
      calibration.resume continues a DDS search too, from the earlier file's finished trials, commit fdb63071 Nov 30, 2026
      The MPI and calibration drivers run OpenBLAS and OpenMP on one thread per rank unless OPENBLAS_NUM_THREADS or OMP_NUM_THREADS is set; threaded OpenBLAS ranks slowed trials ~1000x on Fir, Dec 14, 2026
+     calibration.nsga2.surrogate_pool breeds that many candidates per trial and a Gaussian process per target picks which run, commit d3c5850e Dec 15, 2026
  68) Stream temperature on the coupled river network (stream HRUs, lake layers as a mixed column), commits 035d1efd to ea384f4a Sep 21, 2026
      A GRU may hold one stream HRU: its reach's water column (lake layers over soil/aquifer, linked via streamSegId). mizuRoute returns reach discharge, 
       volume and lateral inflow; new streamTemp.f90 solves the column energy balance upstream to downstream each step, advecting heat from upstream 
