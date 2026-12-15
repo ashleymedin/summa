@@ -39,7 +39,7 @@ module surrogate
   public :: sort_index
   public :: min_train
 
-  real(rkind), parameter :: ls_grid(4)    = [0.15_rkind, 0.25_rkind, 0.4_rkind, 0.6_rkind]
+  real(rkind), parameter :: ls_grid(8)    = [0.15_rkind, 0.23_rkind, 0.35_rkind, 0.53_rkind, 0.81_rkind, 1.25_rkind, 1.9_rkind, 3._rkind]
   real(rkind), parameter :: noise_grid(2) = [0.1_rkind, 0.3_rkind]
   integer(i4b), parameter :: nFold = 5
   integer(i4b), parameter :: min_train = 4*nFold   ! fewest trials a fit is attempted on
