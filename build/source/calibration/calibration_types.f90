@@ -102,6 +102,7 @@ module calibration_types
   real(rkind)                    :: mutation_probability = -1._rkind ! chance each variable mutates; negative is 1/nParam
   real(rkind)                    :: mutation_eta = 20._rkind       ! polynomial-mutation distribution index
   character(len=16)              :: initial_population = 'latin_hypercube' ! first generation: 'latin_hypercube' or 'random'
+  logical(lgt)                   :: asynchronous = .false.           ! breed each trial as a worker frees, not a generation at a time
   character(len=1024)            :: resume = ''                    ! calibration file of an earlier search to continue
  end type nsga2_info
 

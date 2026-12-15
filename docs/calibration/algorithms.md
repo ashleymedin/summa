@@ -101,6 +101,29 @@ of which idles any workers it does not fill: 100 members on 89 workers is a roun
 of 89 then one of 11, with 78 workers idle. Each round also lasts as long as its
 slowest trial. Choose `population_size` as a multiple of the workers (ranks - 1),
 e.g. 89 or 178 on 90 ranks; the calibration prints a warning when it is not.
+Asynchronous trials (below) remove both waits.
+
+### Asynchronous trials
+
+```toml
+[calibration.nsga2]
+asynchronous = true    # default false
+```
+
+A generational search waits for each generation's slowest trial. With
+`asynchronous = true` the search runs in steady state: a worker that returns a
+trial gets a new one at once, bred from the population selected, by front and
+crowding, over every trial finished so far. Bred trials wait only until half the
+first population has returned. The budget, the first population and the
+operators are unchanged, and `population_size` need not be a multiple of the
+workers.
+
+Generation *g* is written once trials (*g*−1)·`population_size`+1 to
+*g*·`population_size` have all returned, as the population selected from the
+first *g*·`population_size` trials; its log line and `resume` read it as usual. A
+trial's `birth_generation` is the block of `population_size` trials it was
+dispatched in. Which parents a trial is bred from depends on which trials have
+returned, so a run does not repeat from its seed.
 
 ### Reading the generation lines
 
