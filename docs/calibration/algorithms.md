@@ -118,10 +118,15 @@ to the targets in turn, each taking its best-estimated candidate not yet
 picked, so every target's leaders run however many targets there are; the rest
 go by front and crowding. Each target is fitted to the ranks of its values,
 with the length scale and nugget chosen by cross-validation. The generation
-size and worker use do not change, but each trial is more likely to be worth
-its cost, so a search can use fewer generations. A larger `surrogate_kappa` favours unexplored ground. Screening
+size and worker use do not change. A larger `surrogate_kappa` favours unexplored ground. Screening
 waits until 20 trials have finished without failing, and each screened
 generation logs the surrogates' cross-validated Spearman correlations.
+
+The screen is experimental. It ranks candidates well, but in a test on the
+Gulkana and Wolverine calibration (four targets, 300 trials, three seeds) the
+screened search reached no better Pareto front than a plain one at equal
+trials; it found somewhat better single-target bests. A high logged Spearman
+does not mean the screen saves trials.
 
 ### Reading the generation lines
 
