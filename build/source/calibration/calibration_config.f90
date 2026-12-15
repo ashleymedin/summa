@@ -929,7 +929,6 @@ contains
     ! Local variables
     type(toml_array), pointer       :: targets         ! Array of calibration targets
     type(toml_table), pointer       :: target_table    ! Current target table
-    type(toml_array), pointer       :: monthList       ! Months a seasonal target scores
     type(toml_key), allocatable     :: target_keys(:)  ! Keys in current target
     character(len=:), allocatable  :: cvalue          ! String setting value
     integer(i4b)                   :: i               ! Target index
@@ -993,7 +992,7 @@ contains
                  'metric','obs_transform','lambda','weight','obs_units', &
                  'spatial_unit','spatial_id','accumulate', &
                  'baseline_start','baseline_end','balance', &
-                 'balance_window','low_flow','flow_duration','months')
+                 'balance_window','low_flow','flow_duration')
               cycle
             
             case('boxcox_lambda','transformation')
@@ -1278,30 +1277,6 @@ contains
         if(istat/=0)then
           message=trim(message)//'invalid flow_duration for calibration target "'// &
                   trim(calib%targets(i)%name)//'"'
-          ierr=20; return
-        endif
-      endif
-
-      ! a seasonal target: only the observations whose interval centres on one of these months
-      if(target_table%has_key('months'))then
-        nullify(monthList)
-        call get_value(target_table,'months',monthList,requested=.false.,stat=istat)
-        if(associated(monthList))then
-          allocate(calib%targets(i)%months(len(monthList)))
-          do j=1,len(monthList)
-            call get_value(monthList,j,calib%targets(i)%months(j),stat=istat)
-            if(istat/=0) calib%targets(i)%months(j)=0
-          enddo
-        endif
-        if(.not.allocated(calib%targets(i)%months))then
-          istat=1
-        else if(size(calib%targets(i)%months)==0 .or. any(calib%targets(i)%months<1) .or. &
-                any(calib%targets(i)%months>12))then
-          istat=1
-        endif
-        if(istat/=0)then
-          message=trim(message)//'calibration target "'//trim(calib%targets(i)%name)// &
-                  '" needs months as a list of integers 1 to 12'
           ierr=20; return
         endif
       endif

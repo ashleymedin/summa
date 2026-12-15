@@ -609,7 +609,7 @@ contains
     use var_lookup, only: iLookFREQ
     use simulated_series, only: sim_series_type, find_simulated_series
     use read_observations_module, only: read_observations
-    use timeseries_alignment, only: align_timeseries, select_aligned_window, select_aligned_months
+    use timeseries_alignment, only: align_timeseries, select_aligned_window
     use series_transform, only: accumulate_series, remove_baseline_mean, &
                                 rebase_matched_series, balance_between_extremes, low_flow_pairs
     use metrics, only: compute_metric, metric_undefined
@@ -768,15 +768,6 @@ contains
           return
         endif
 
-      endif
-
-      if(allocated(calTarget%months))then
-        call select_aligned_months(timeAligned,timeBoundsAligned,nSimAligned,valSimAligned,valObsAligned, &
-                                   timeObsUnits,calTarget%months,err,cmessage)
-        if(err/=0)then
-          message='calibration target "'//trim(calTarget%name)//'": '//trim(cmessage)
-          return
-        endif
       endif
 
       ! Compute the calibration metric, over the low flows only when asked
