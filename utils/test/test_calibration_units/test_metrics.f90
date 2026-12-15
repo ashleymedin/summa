@@ -6,7 +6,7 @@ program test_metrics
  implicit none
  type(calib_info) :: calib
  type(target_info) :: target
- real(rkind) :: q(5),s(5),qo(5),so(5),v,ref,old,lambda,qn,inf,empty(0)
+ real(rkind) :: q(5),s(5),qo(5),so(5),v,ref,lambda,qn,inf,empty(0)
  real(rkind),parameter :: lambdas(7)=[0.2_rkind,0.5_rkind,1._rkind,2._rkind, &
                                      -0.5_rkind,-1._rkind,0._rkind]
  character(4),parameter :: names(5)=[character(4)::'kge','kgep','nse','mae','rmse']
@@ -17,8 +17,12 @@ program test_metrics
  s=[0.02_rkind,0.15_rkind,0.9_rkind,2.2_rkind,9._rkind]
  qn=ieee_value(0._rkind,ieee_quiet_nan)
  inf=ieee_value(0._rkind,ieee_positive_inf)
- call check(calib%boxcox_lambda==0.25_rkind,'calibration default is 0.25')
- call check(target%boxcox_lambda==0.25_rkind,'target default is 0.25')
+ call check(calib%lambda==0.25_rkind,'calibration default is 0.25')
+ call check(target%lambda==0.25_rkind,'target default is 0.25')
+ call compute_metric(q,s,'nse','boxcox',v,err=err,message=message)
+ call check(err==20,'Box-Cox without lambda is a configuration error')
+ call compute_metric(q,s,'nse','power',v,err=err,message=message)
+ call check(err==20,'power without lambda is a configuration error')
  do i=1,size(names)
    ! Exact regression against the old arithmetic, including a zero-flow case.
    do j=1,2
@@ -26,11 +30,8 @@ program test_metrics
      if(j==2)then
        qo(1)=0._rkind; so(1)=0._rkind
      endif
-     call compute_metric(qo,so,trim(names(i)),'boxcox',old,err=err,message=message)
-     call check(err==0,'lambda omitted with keyword errors is valid')
-     call compute_metric(qo,so,trim(names(i)),'boxcox',v,boxcox_lambda=0.25_rkind,err=err,message=message)
-     call check(err==0,'explicit default call remains valid')
-     call check(v==old,'omitted and explicit default agree bit for bit')
+     call compute_metric(qo,so,trim(names(i)),'boxcox',v,lambda=0.25_rkind,err=err,message=message)
+     call check(err==0,'default exponent is valid')
      qo=(qo**0.25_rkind-1._rkind)/0.25_rkind
      so=(so**0.25_rkind-1._rkind)/0.25_rkind
      call compute_metric(qo,so,trim(names(i)),'none',ref,err=referr,message=refmessage)
@@ -45,7 +46,7 @@ program test_metrics
        so=(s**lambda-1._rkind)/lambda
      endif
      call compute_metric(qo,so,trim(names(i)),'none',ref,err=referr,message=refmessage)
-     call compute_metric(q,s,trim(names(i)),'boxcox',v,boxcox_lambda=lambda,err=err,message=message)
+     call compute_metric(q,s,trim(names(i)),'boxcox',v,lambda=lambda,err=err,message=message)
      call check(err==0 .and. referr==0,'custom exponent gives valid metric')
      call check(abs(v-ref)<2.e-13_rkind*max(1._rkind,abs(ref)),'custom exponent matches direct formula')
    enddo
@@ -55,54 +56,54 @@ program test_metrics
    lambda=1.e-12_rkind
    if(j==2) lambda=-lambda
    call compute_metric(log(q),log(s),'nse','none',ref,err=referr,message=refmessage)
-   call compute_metric(q,s,'nse','boxcox',v,boxcox_lambda=lambda,err=err,message=message)
+   call compute_metric(q,s,'nse','boxcox',v,lambda=lambda,err=err,message=message)
    call check(err==0 .and. abs(v-ref)<1.e-11_rkind,'stable near-zero exponent')
  enddo
- call compute_metric([0._rkind,1._rkind],[1._rkind,4._rkind],'mae','boxcox',v,boxcox_lambda=0.5_rkind,err=err, &
+ call compute_metric([0._rkind,1._rkind],[1._rkind,4._rkind],'mae','boxcox',v,lambda=0.5_rkind,err=err, &
                      message=message)
  call check(err==0 .and. v==2._rkind,'zero values allowed for positive lambda')
- call compute_metric(q,s,'mae','boxcox',v,boxcox_lambda=0._rkind,err=err,message=message)
+ call compute_metric(q,s,'mae','boxcox',v,lambda=0._rkind,err=err,message=message)
  call compute_metric(q,s,'mae','log',ref,err=referr,message=refmessage)
  call check(err==0 .and. referr==0 .and. abs(v-ref)>1.e-4_rkind,'unshifted lambda=0 differs from legacy shifted log')
  do j=1,2
    lambda=0._rkind
    if(j==2) lambda=-0.5_rkind
-   call compute_metric([0._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox',v,boxcox_lambda=lambda,err=err, &
+   call compute_metric([0._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox',v,lambda=lambda,err=err, &
                        message=message)
    call check(err==metric_undefined .and. ieee_is_nan(v),'zero invalid for nonpositive lambda')
  enddo
- call compute_metric([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox',v,boxcox_lambda=2._rkind,err=err, &
+ call compute_metric([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox',v,lambda=2._rkind,err=err, &
                      message=message)
  call check(err==metric_undefined,'negative inputs rejected even for integer lambda')
- call compute_metric(q,s,'mae','boxcox',v,boxcox_lambda=qn,err=err,message=message)
+ call compute_metric(q,s,'mae','boxcox',v,lambda=qn,err=err,message=message)
  call check(err==20 .and. ieee_is_nan(v),'NaN lambda is a configuration error')
- call compute_metric(q,s,'mae','boxcox',v,boxcox_lambda=inf,err=err,message=message)
+ call compute_metric(q,s,'mae','boxcox',v,lambda=inf,err=err,message=message)
  call check(err==20,'positive infinite lambda rejected')
- call compute_metric(q,s,'mae','boxcox',v,boxcox_lambda=-inf,err=err,message=message)
+ call compute_metric(q,s,'mae','boxcox',v,lambda=-inf,err=err,message=message)
  call check(err==20,'negative infinite lambda rejected')
- call compute_metric(empty,empty,'mae','boxcox',v,boxcox_lambda=qn,err=err,message=message)
+ call compute_metric(empty,empty,'mae','boxcox',v,lambda=qn,err=err,message=message)
  call check(err==20,'bad lambda not hidden by empty data')
- call compute_metric(empty,empty,'mae','boxcox',v,boxcox_lambda=0.5_rkind,err=err,message=message)
+ call compute_metric(empty,empty,'mae','boxcox',v,lambda=0.5_rkind,err=err,message=message)
  call check(err==metric_undefined,'empty valid configuration remains an undefined metric')
- call compute_metric(q,s,'nse','none',v,boxcox_lambda=-0.7_rkind,err=err,message=message)
+ call compute_metric(q,s,'nse','none',v,lambda=-0.7_rkind,err=err,message=message)
  call compute_metric(q,s,'nse','none',ref,err=referr,message=refmessage)
  call check(err==0 .and. v==ref,'lambda does not affect non-Box-Cox transformations')
- call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,boxcox_lambda=2._rkind,err=err,message=message)
+ call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,lambda=2._rkind,err=err,message=message)
  call check(err==metric_undefined,'power overflow is reported without an FPE')
- call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,boxcox_lambda=huge(1._rkind),err=err, &
+ call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,lambda=huge(1._rkind),err=err, &
                      message=message)
  call check(err==metric_undefined,'lambda*log(Q) overflow is guarded')
- call compute_metric([0._rkind],[1._rkind],'mae','boxcox',v,boxcox_lambda=1.e-310_rkind,err=err,message=message)
+ call compute_metric([0._rkind],[1._rkind],'mae','boxcox',v,lambda=1.e-310_rkind,err=err,message=message)
  call check(err==metric_undefined,'zero-flow reciprocal overflow is guarded')
- call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,boxcox_lambda=-huge(1._rkind),err=err, &
+ call compute_metric([1.e300_rkind],[1._rkind],'mae','boxcox',v,lambda=-huge(1._rkind),err=err, &
                      message=message)
  call check(err==0 .and. ieee_is_finite(v),'extreme negative exponent avoids spurious overflow')
- call compute_metric([exp(7.1_rkind)],[1._rkind],'mae','boxcox',v,boxcox_lambda=100._rkind,err=err, &
+ call compute_metric([exp(7.1_rkind)],[1._rkind],'mae','boxcox',v,lambda=100._rkind,err=err, &
                      message=message)
  ref=exp(710._rkind-log(100._rkind))-0.01_rkind
  call check(err==0 .and. abs(v/ref-1._rkind)<1.e-12_rkind,'scaled result survives intermediate power overflow')
  call undefined_metrics()
- write(*,'(A,I0,A)') 'PASS: metrics, Box-Cox exponent and undefined results (',checks,' assertions).'
+ write(*,'(A,I0,A)') 'PASS: metrics, KGE correlation, Box-Cox and power exponents, undefined results (',checks,' assertions).'
 contains
  subroutine check(ok,label)
  logical,intent(in) :: ok
@@ -114,7 +115,7 @@ contains
  endif
  end subroutine
 
-! Metric formulas and undefined (NaN) results, without a Box-Cox exponent.
+! Metric formulas and undefined (NaN) results.
  subroutine undefined_metrics()
  real(rkind) :: q(5),s(5),v,expected,eps,zero(0)
  integer :: err
@@ -124,6 +125,15 @@ contains
  inf=ieee_value(0._rkind,ieee_positive_inf)
  call compute_metric(q,q,'kge','none',v,err=err,message=message)
  call check(err==0 .and. abs(v-1._rkind)<1.e-14_rkind,'perfect KGE')
+call kge_formulas(q,s)
+ call compute_metric([1._rkind,2._rkind,3._rkind,4._rkind],[4._rkind,3._rkind,2._rkind,1._rkind],'kge','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v+1._rkind)<1.e-14_rkind,'anticorrelated KGE is -1 (r = -1, alpha = beta = 1)')
+ call compute_metric([1._rkind,2._rkind,3._rkind,4._rkind],[4._rkind,3._rkind,2._rkind,1._rkind],'kgep','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v+1._rkind)<1.e-14_rkind,'anticorrelated KGE'' is -1')
+ call compute_metric(q,2._rkind*q,'kge','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-(1._rkind-sqrt(2._rkind)))<1.e-14_rkind,'doubled flow: KGE sees alpha and beta of 2')
+ call compute_metric(q,2._rkind*q,'kgep','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v)<1.e-14_rkind,'doubled flow: KGE'' sees only beta of 2')
  call compute_metric(q,s,'nse','log',v,err=err,message=message)
  eps=sum(q)/(100*size(q))
  expected=1._rkind-sum((log(q+eps)-log(s+eps))**2)/ &
@@ -146,9 +156,9 @@ contains
  call undefined([1._rkind,2._rkind],[-1._rkind,1._rkind],'kgep','none','zero simulated mean')
  call undefined([qn,qn],[1._rkind,2._rkind],'mae','none','no finite pairs')
  call undefined(zero,zero,'nse','log','empty vectors')
- call undefined([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox','negative Box-Cox')
- call undefined([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','0.5','fractional negative base')
- call undefined([0._rkind,0._rkind],[0._rkind,0._rkind],'mae','-1','reciprocal zero')
+ call undefined([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','boxcox','negative Box-Cox',0.25_rkind)
+ call undefined([-1._rkind,1._rkind],[1._rkind,2._rkind],'mae','power','fractional negative base',0.5_rkind)
+ call undefined([0._rkind,0._rkind],[0._rkind,0._rkind],'mae','power','reciprocal zero',-1._rkind)
  call compute_metric(q,q,'mae','typo',v,err=err,message=message)
  call check(err==20,'bad transformation is a configuration error')
  call compute_metric(zero,zero,'nse','typo',v,err=err,message=message)
@@ -157,18 +167,46 @@ contains
  call check(err==20,'bad metric not hidden by missing pairs')
  call compute_metric(q,q(1:4),'nse','none',v,err=err,message=message)
  call check(err==20,'dimension mismatch is a configuration error')
- call compute_metric(q,q,'nse','NaN',v,err=err,message=message)
+ call compute_metric(q,q,'nse','power',v,lambda=qn,err=err,message=message)
  call check(err==20,'NaN power exponent rejected')
- call compute_metric([-1._rkind,1._rkind],[-2._rkind,2._rkind],'mae','2',v,err=err,message=message)
+ call compute_metric(q,q,'nse','power',v,lambda=0._rkind,err=err,message=message)
+ call check(err==20,'zero power exponent rejected')
+ call compute_metric([-1._rkind,1._rkind],[-2._rkind,2._rkind],'mae','power',v,lambda=2._rkind,err=err,message=message)
  call check(err==0 .and. v==3._rkind,'integer power accepts negative arguments')
+ call compute_metric(sqrt(q),sqrt(s),'nse','none',expected,err=err,message=message)
+ call compute_metric(q,s,'nse','power',v,lambda=0.5_rkind,err=err,message=message)
+ call check(err==0 .and. abs(v-expected)<1.e-14_rkind,'positive power is Q**lambda, no offset')
+ eps=sum(q)/(100*size(q))
+ call compute_metric((q+eps)**(-0.5_rkind),(s+eps)**(-0.5_rkind),'nse','none',expected,err=err,message=message)
+ call compute_metric(q,s,'nse','power',v,lambda=-0.5_rkind,err=err,message=message)
+ call check(err==0 .and. abs(v-expected)<1.e-14_rkind,'negative power offsets by mean(Q)/100')
  end subroutine undefined_metrics
 
- subroutine undefined(obs,sim,metric,transform,label)
+ ! KGE and KGE' against direct formulas: sample standard deviations and Pearson r.
+ subroutine kge_formulas(obs,sim)
+ real(rkind),intent(in) :: obs(:),sim(:)
+ real(rkind) :: mo,ms,so_,ss,r,v,expected
+ integer :: err,n
+ n=size(obs)
+ mo=sum(obs)/n; ms=sum(sim)/n
+ so_=sqrt(sum((obs-mo)**2)/(n-1)); ss=sqrt(sum((sim-ms)**2)/(n-1))
+ r=sum((obs-mo)*(sim-ms))/((n-1)*so_*ss)
+ call check(r>0.99_rkind .and. r<1._rkind,'test series are correlated but not perfectly')
+ expected=1._rkind-sqrt((r-1._rkind)**2+(ss/so_-1._rkind)**2+(ms/mo-1._rkind)**2)
+ call compute_metric(obs,sim,'kge','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-expected)<1.e-14_rkind,'KGE formula')
+ expected=1._rkind-sqrt((r-1._rkind)**2+((ss/ms)/(so_/mo)-1._rkind)**2+(ms/mo-1._rkind)**2)
+ call compute_metric(obs,sim,'kgep','none',v,err=err,message=message)
+ call check(err==0 .and. abs(v-expected)<1.e-14_rkind,'KGE'' formula')
+ end subroutine kge_formulas
+
+ subroutine undefined(obs,sim,metric,transform,label,lam)
  real(rkind),intent(in) :: obs(:),sim(:)
  character(*),intent(in) :: metric,transform,label
+ real(rkind),optional,intent(in) :: lam
  real(rkind) :: v
  integer :: err
- call compute_metric(obs,sim,metric,transform,v,err=err,message=message)
+ call compute_metric(obs,sim,metric,transform,v,lambda=lam,err=err,message=message)
  call check(err==metric_undefined,trim(label)//' status')
  call check(ieee_is_nan(v),trim(label)//' NaN')
  end subroutine undefined
