@@ -17,13 +17,12 @@ several targets, GRUs and reaches; they calibrate nothing.
 | --- | --- | --- |
 | `gulkana_USGS_15478040_daily_flow.nc` | USGS 15478040 discharge, m3 s-1 | both GRUs' test, reach 1 |
 | `wolverine_USGS_15236900_daily_flow.nc` | USGS 15236900 discharge, open-water season | both tests, reach 2 |
-| `gulkana_grace_tws.nc`, `wolverine_grace_tws.nc` | GRACE JPL mascon anomaly at each GRU's centroid, mm | both GRUs' test |
 | `wolverine_USGS_15236900_daily_temperature.nc` | water temperature, degC, open-water season | Wolverine test, reach 2 |
-| `wolverine_mass_balance_seasonal.nc` | glacier-wide seasonal balance, mm w.e. | Wolverine test, GRU 2 |
+| `gulkana_mass_balance_seasonal.nc` | glacier-wide seasonal balance, mm w.e. | both GRUs' test, GRU 1 |
+| `wolverine_mass_balance_seasonal.nc` | glacier-wide seasonal balance, mm w.e. | both tests, GRU 2 |
 | `wolverine_well_hru5_daily.nc` | synthetic well: HRU 5's aquifer storage in a run at the default parameters, before the wetlands were added, m | Wolverine test, HRU 5 |
 
 The calibration spins up over the year before `start_time`, from the cold state, so the tests score
-October 2016 to July 2018. A GRACE anomaly is referenced to the scored period (`baseline_start`,
-`baseline_end`), since the run cannot reproduce the product's own baseline.
+October 2016 to July 2018.
 
 The reaches are estimates.

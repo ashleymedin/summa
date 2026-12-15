@@ -396,7 +396,7 @@ ranks trials on several targets; with the tiny default budget they calibrate not
 
 | Test | Targets |
 | --- | --- |
-| `test_calibration_gulkana_wolverine.sh` | discharge (KGE) at reaches 1 and 2, GRACE storage (RMSE) on GRUs 1 and 2 |
+| `test_calibration_gulkana_wolverine.sh` | discharge (NSE) at reaches 1 and 2, seasonal mass balance (RMSE) on GRUs 1 and 2, as the glacier calibrations score them |
 | `test_calibration_wolverine.sh` | Wolverine only: discharge (KGE) and water temperature (RMSE) at reach 2, seasonal mass balance (RMSE) on GRU 2, a synthetic well (RMSE) at HRU 5; searches `wetlandPoolCooling` |
 
 ```bash

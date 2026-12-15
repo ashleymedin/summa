@@ -2,8 +2,8 @@
 # ---------------------------------------------------------------------------------------
 # Multi-objective calibration over two GRUs: Gulkana (GRU 1) and Wolverine (GRU 2) glaciers.
 #
-# NSGA-II on each basin's routed discharge (NSE) and its GRACE storage anomaly (RMSE, relative to the run
-# period) and Gulkana's low flow (KGE on its lowest half of days), Oct 2016 - Jul 2018 after a spin-up from Oct 2015, over seven snow, glacier and groundwater
+# NSGA-II on each basin's routed discharge (NSE) and its glacier-wide seasonal mass balance (RMSE), as the glacier
+# calibrations score them, Oct 2016 - Jul 2018 after a spin-up from Oct 2015, over seven snow, glacier and groundwater
 # parameters, the snowfall multiplier apart on the upland and the glaciers and one rain multiplier for both. It tests that a calibration scores several targets on several GRUs and reaches; the budget is
 # tiny, so it calibrates nothing.
 #
@@ -36,7 +36,7 @@ if [ -z "${SUMMA_EXE}" ]; then
 fi
 
 echo "======================================================================"
-echo "SUMMA two-GRU calibration test (discharge + GRACE on Gulkana and Wolverine)"
+echo "SUMMA two-GRU calibration test (discharge + mass balance on Gulkana and Wolverine)"
 echo "======================================================================"
 echo "  executable:  ${SUMMA_EXE}"
 echo "  work dir:    ${WORK}"
@@ -165,19 +165,6 @@ metric    = "nse"
 
 [[calibration.target]]
 
-name      = "gulkana_flow_low"
-variable  = "streamflow"
-spatial_unit = "reach"
-spatial_id   = 1
-obs_path  = "${DATA}/observations/"
-obs_file  = "gulkana_USGS_15478040_daily_flow.nc"
-vname_obs = "q_obs"
-metric    = "kge"
-low_flow  = 0.5
-
-
-[[calibration.target]]
-
 name      = "wolverine_discharge"
 variable  = "streamflow"
 spatial_unit = "reach"
@@ -190,32 +177,30 @@ metric    = "nse"
 
 [[calibration.target]]
 
-name      = "gulkana_grace"
-variable  = "basin__StorageChange"
+name       = "gulkana_mass_balance"
+variable   = "basin__GlacierMassChange"
 spatial_unit = "gru"
 spatial_id   = 1
-obs_path  = "${DATA}/observations/"
-obs_file  = "gulkana_grace_tws.nc"
-vname_obs = "tws_obs"
-metric    = "rmse"
-accumulate     = true
-baseline_start = "2016-10-01"
-baseline_end   = "2018-07-31"
+obs_path   = "${DATA}/observations/"
+obs_file   = "gulkana_mass_balance_seasonal.nc"
+vname_obs  = "mb_obs"
+accumulate = true
+balance    = "seasonal"
+metric     = "rmse"
 
 
 [[calibration.target]]
 
-name      = "wolverine_grace"
-variable  = "basin__StorageChange"
+name       = "wolverine_mass_balance"
+variable   = "basin__GlacierMassChange"
 spatial_unit = "gru"
 spatial_id   = 2
-obs_path  = "${DATA}/observations/"
-obs_file  = "wolverine_grace_tws.nc"
-vname_obs = "tws_obs"
-metric    = "rmse"
-accumulate     = true
-baseline_start = "2016-10-01"
-baseline_end   = "2018-07-31"
+obs_path   = "${DATA}/observations/"
+obs_file   = "wolverine_mass_balance_seasonal.nc"
+vname_obs  = "mb_obs"
+accumulate = true
+balance    = "seasonal"
+metric     = "rmse"
 
 EOF
 
@@ -240,8 +225,8 @@ import numpy as np
 import netCDF4 as nc
 
 work, pop, ngen = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-names = ['gulkana_discharge', 'gulkana_flow_low', 'wolverine_discharge', 'gulkana_grace', 'wolverine_grace']
-senses = ['maximize', 'maximize', 'maximize', 'minimize', 'minimize']
+names = ['gulkana_discharge', 'wolverine_discharge', 'gulkana_mass_balance', 'wolverine_mass_balance']
+senses = ['maximize', 'maximize', 'minimize', 'minimize']
 
 d = nc.Dataset(os.path.join(work, "output", "gulkana_wolverine_run0001_calibration.nc"))
 sense = [s.strip() for s in d["objective"].sense.split(",")]
