@@ -90,6 +90,7 @@ module calibration_types
   real(rkind)                    :: balance_window = 60._rkind ! half-width of the search for an extreme (days)
   real(rkind)                    :: low_flow = 1._rkind     ! fraction of the lowest observed values scored
   logical(lgt)                   :: flow_duration = .false. ! score the sorted series (flow-duration curves)
+  integer(i4b),     allocatable  :: months(:)               ! calendar months scored (1-12); unallocated is every month
  end type target_info
 
  ! -----------------------------------------------------------------------------------------------------------
