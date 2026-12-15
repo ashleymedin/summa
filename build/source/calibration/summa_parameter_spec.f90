@@ -98,7 +98,7 @@ contains
     ! MODFLOW parameters need the coupled model, whose input files they scale
     if(nMf6 > 0)then
       if(.not.config%use_modflow)then
-        message=trim(message)//'[[calibration.modflow_parameter]] needs simulation.use_modflow'
+        message=trim(message)//'[[calibration.modflow_parameter]] needs groundwatr modflow or modLatflow'
         err=20; return
       endif
       call check_mf6_parameters(config%calib%mf6_params, trim(config%modflow_run_dir), err, cmessage)

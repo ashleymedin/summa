@@ -889,7 +889,7 @@ contains
       if(.not.is_mf6_obs(calTarget%variable)) cycle
       if(.not.config%use_modflow)then
         message=trim(message)//'calibration target "'//trim(calTarget%name)//'" scores a MODFLOW observation, '// &
-                'which needs simulation.use_modflow'
+                'which needs groundwatr modflow or modLatflow'
         err=20; return
       endif
       if(trim(calTarget%spatial_unit) /= 'domain')then
