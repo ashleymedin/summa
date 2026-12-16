@@ -47,6 +47,7 @@ USE globalData,only:realMissing            ! missing real number
 
 ! constants
 USE multiconst,only:iden_water             ! intrinsic density of water    (kg m-3)
+USE multiconst,only:LH_fus,gravity,Tfreeze ! latent heat of fusion (J kg-1), gravity (m s-2), freezing point of pure water (K)
 USE globalData,only:veryBig                ! a very big number
 USE globalData,only:verySmall              ! a small number
 USE globalData,only:verySmaller            ! a smaller number than verySmall
@@ -90,7 +91,15 @@ USE mDecisions_module,only:   &
   modflowCpl,                 & ! MODFLOW coupled parameterization
   modLatflow,                 & ! as modflowCpl, plus lateral flow in the soil above
   bigBucket,                  & ! a big bucket (lumped aquifer model)
-  noExplicit                    ! no explicit groundwater parameterization
+  noExplicit,                 & ! no explicit groundwater parameterization
+  ! look-up values for the choice of hydraulic conductivity at soil layer interfaces
+  geomMeanK,                  & ! geometric mean of the two node conductivities
+  logMeanK,                   & ! logarithmic mean of the two node conductivities
+  halfLayerK,                 & ! interface head solved so the fluxes through the two half-layers match
+  halfLayerIceK,              & ! as halfLayerK, with the ice impedance interpolated log-linearly to the interface
+  geomIceK,                   & ! arithmetic mean of the matrix conductivities times the geometric mean of the ice impedances
+  halfLayerFrzK,              & ! as halfLayerK, with a frozen half-layer held at its node conductivity
+  halfLayerCapK                 ! as halfLayerK, with interface K no wetter than the Clapeyron head at the interface temperature
 
 ! -----------------------------------------------------------------------------------------------------------
 implicit none
@@ -162,6 +171,8 @@ subroutine soilLiqFlux(&
   ! diagnostic variables
   real(rkind),allocatable,save,dimension(:)        :: iceImpedeFac        ! ice impedence factor at layer mid-points (-)
   real(rkind),allocatable,save,dimension(:)        :: dHydCond_dTemp      ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
+  real(rkind),allocatable,save,dimension(:)        :: dImpede_dMatric     ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
+  real(rkind),allocatable,save,dimension(:)        :: dImpede_dTemp       ! derivative in the ice impedence factor w.r.t. temperature (K-1)
   real(rkind),allocatable,save,dimension(:)        :: iLayerHydCond       ! hydraulic conductivity at layer interface (m s-1)
   ! compute surface flux
   integer(i4b)                                     :: nRoots              ! number of soil layers with roots or layers that take infiltration
@@ -170,10 +181,10 @@ subroutine soilLiqFlux(&
   ! error control
   logical(lgt)                                     :: return_flag         ! flag for return statements
   ! one copy of the scratch arrays per thread
-  !$omp threadprivate(mLayerTranspireFrac, iceImpedeFac, dHydCond_dTemp, iLayerHydCond, iLayerHeight)
+  !$omp threadprivate(mLayerTranspireFrac, iceImpedeFac, dHydCond_dTemp, dImpede_dMatric, dImpede_dTemp, iLayerHydCond, iLayerHeight)
   ! -------------------------------------------------------------------------------------------------------------------------------------------------
 
-  call sizeScratch(1,in_soilLiqFlux%nSoil,mLayerTranspireFrac,iceImpedeFac,dHydCond_dTemp)
+  call sizeScratch(1,in_soilLiqFlux%nSoil,mLayerTranspireFrac,iceImpedeFac,dHydCond_dTemp,dImpede_dMatric,dImpede_dTemp)
   call sizeScratch(0,in_soilLiqFlux%nSoil,iLayerHydCond,iLayerHeight)
 
   ! ** Initialize indices, error control, and get layer information **
@@ -400,7 +411,7 @@ contains
    message      => out_soilLiqFlux % cmessage & ! error message
   &)
    call out_diagv_node % finalize(iSoil,nSoil,io_soilLiqFlux,iceImpedeFac,&
-                                  &dHydCond_dTemp,err,cmessage)
+                                  &dHydCond_dTemp,dImpede_dMatric,dImpede_dTemp,err,cmessage)
    if(err/=0)then; message=trim(message)//trim(cmessage); return_flag=.true.; return; end if
   end associate
  end subroutine finalize_compute_diagnostic_variables
@@ -509,7 +520,8 @@ contains
   type(in_type_iLayerFlux),intent(out) :: in_iLayerFlux  ! input data object for iLayerFlux
   ! interface local name space to iLayerFlux input object
   call in_iLayerFlux % initialize(iLayer,nSoil,ibeg,iend,in_soilLiqFlux,io_soilLiqFlux,&
-                                 &prog_data,dHydCond_dTemp)
+                                 &model_decisions,prog_data,mpar_data,flux_data,diag_data,&
+                                 &iLayerHeight,iceImpedeFac,dHydCond_dTemp,dImpede_dMatric,dImpede_dTemp)
  end subroutine initialize_compute_interface_fluxes_derivatives
 
  subroutine update_compute_interface_fluxes_derivatives(in_iLayerFlux,out_iLayerFlux)
@@ -731,7 +743,9 @@ contains
    iceImpedeFac  => out_diagv_node % iceImpedeFac , & ! ice impedence factor in each layer (-)
    ! output: transmittance derivatives in ...
    dHydCond_dMatric => out_diagv_node % dHydCond_dMatric, & ! ... hydraulic conductivity w.r.t matric head (s-1)
-   dHydCond_dTemp   => out_diagv_node % dHydCond_dTemp    & ! ... hydraulic conductivity w.r.t temperature (m s-1 K-1)
+   dHydCond_dTemp   => out_diagv_node % dHydCond_dTemp  , & ! ... hydraulic conductivity w.r.t temperature (m s-1 K-1)
+   dImpede_dMatric  => out_diagv_node % dImpede_dMatric , & ! ... ice impedence factor w.r.t. liquid matric head (m-1)
+   dImpede_dTemp    => out_diagv_node % dImpede_dTemp     & ! ... ice impedence factor w.r.t. temperature (K-1)
   &)
 
    ! compute the hydraulic conductivity (m s-1) and diffusivity (m2 s-1) for a given layer
@@ -761,8 +775,10 @@ contains
      dIce_dPsiLiq = 0._rkind
      if (scalarVolFracLiqTrial - theta_res > verySmaller) &
        dIce_dPsiLiq = availPore**2_i4b/(scalarVolFracLiqTrial - theta_res)*dVolFracTot_dPsi(scalarMatricHeadLiqTrial,vGn_alpha,0._rkind,1._rkind,vGn_n,vGn_m)
+     dImpede_dMatric       = -log(10._rkind)*f_impede*iceImpedeFac*dIce_dPsiLiq
      dHydCondMicro_dMatric = -hydCond_noIce*log(10._rkind)*f_impede*iceImpedeFac*dIce_dPsiLiq + dK_dPsi__noIce*iceImpedeFac
    else
+     dImpede_dMatric       = 0._rkind
      dHydCondMicro_dTemp   = 0._rkind
      dHydCondMicro_dMatric = dHydCond_dPsi(scalarMatricHeadLiqTrial,scalarSatHydCond,vGn_alpha,vGn_n,vGn_m)
    end if
@@ -774,6 +790,7 @@ contains
                          dTheta_dTk,            & ! intent(in):  derivative in volumetric liquid water content w.r.t. temperature (K-1)
                          f_impede,              & ! intent(in):  ice impedance parameter (-)
                          dIceImpede_dT          ) ! intent(out): derivative in ice impedance factor w.r.t. temperature (K-1)
+   dImpede_dTemp = dIceImpede_dT
    ! compute derivative in hydraulic conductivity w.r.t. temperature, macropores through the liquid head
    dHydCond_dTemp = hydCond_noIce*dIceImpede_dT + dHydCondMicro_dTemp*iceImpedeFac + dHydCondMacro_dMatric*dPsiLiq_dTemp
 
@@ -1850,6 +1867,11 @@ end subroutine surfaceFlux
 ! private subroutine iLayerFlux: compute the fluxes and derivatives at layer interfaces
 ! ***************************************************************************************************************
 subroutine iLayerFlux(in_iLayerFlux,out_iLayerFlux)
+  USE soil_utils_module,only:hydCond_psi    ! hydraulic conductivity as a function of matric head (m s-1)
+  USE soil_utils_module,only:dHydCond_dPsi  ! derivative in hydraulic conductivity w.r.t. matric head (s-1)
+  USE soil_utils_module,only:volFracLiq     ! volumetric liquid water content as a function of matric head (-)
+  USE soil_utils_module,only:dTheta_dPsi    ! derivative of the soil water characteristic (m-1)
+  USE soil_utils_module,only:hydCondMP_liq  ! hydraulic conductivity of macropores (m s-1)
   ! ---------------------------------------------------------------------------------------------------------------------------
   ! input: model control, state variables, coordinate variables, temperature derivatives, transmittance variables
   type(in_type_iLayerFlux),intent(in)   :: in_iLayerFlux   ! class object for input data
@@ -1859,11 +1881,28 @@ subroutine iLayerFlux(in_iLayerFlux,out_iLayerFlux)
   ! local variables (named variables to provide index of 2-element vectors)
   integer(i4b),parameter           :: ixUpper=1            ! index of upper node in the 2-element vectors
   integer(i4b),parameter           :: ixLower=2            ! index of lower node in the 2-element vectors
-  logical(lgt),parameter           :: useGeometric=.false. ! switch between the arithmetic and geometric mean
   ! local variables (Darcy flux)
   real(rkind)                      :: dPsi                 ! spatial difference in matric head (m)
   real(rkind)                      :: dz                   ! spatial difference in layer mid-points (m)
   real(rkind)                      :: cflux                ! capillary flux (m s-1)
+  real(rkind)                      :: dLogMean_dK(2)       ! derivative of the logarithmic mean w.r.t. each node conductivity (-)
+  real(rkind)                      :: dGeomIce_dPsi(2)     ! derivative of the geomIce conductivity w.r.t. each node's matric head (s-1)
+  real(rkind)                      :: dGeomIce_dTemp(2)    ! derivative of the geomIce conductivity w.r.t. each node's temperature (m s-1 K-1)
+  ! local variables (halfLayer method)
+  real(rkind)                      :: hd(2)                ! node-to-interface distance of each half-layer (m)
+  real(rkind)                      :: kBar(2)              ! half-layer conductivity (m s-1)
+  real(rkind)                      :: grad(2)              ! head gradient plus gravity in each half-layer (-)
+  real(rkind)                      :: q(2)                 ! flux through each half-layer, positive down (m s-1)
+  real(rkind)                      :: kMat(2)              ! matrix conductivity at the interface before ice impedance (m s-1)
+  real(rkind)                      :: dqF(2)               ! derivative of each half-layer flux w.r.t. the interface head (s-1)
+  real(rkind)                      :: impF(2)              ! ice impedance each half-layer applies at the interface (-)
+  real(rkind)                      :: dImpF(2,2)           ! derivative of impF(j) w.r.t. the impedance of node k (-)
+  logical(lgt)                     :: fixK(2)              ! half-layer held at its node conductivity (frozen, liquid head pinned by temperature)
+  real(rkind)                      :: wNode(2)             ! weight of the node conductivity in the half-layer conductivity (-)
+  real(rkind)                      :: psiCap               ! Clapeyron head at the interface temperature, the wettest head K is evaluated at (m)
+  real(rkind)                      :: dCap_dT(2)           ! derivative of psiCap w.r.t. each node's temperature (m K-1)
+  logical(lgt)                     :: capped(2)            ! interface K of each half-layer evaluated at psiCap
+  real(rkind)                      :: dkCap(2)             ! derivative of each half-layer's interface K w.r.t. head, at psiCap (s-1)
   ! error control
   logical(lgt)                     :: return_flag          ! flag for return statements
   ! ---------------------------------------------------------------------------------------------------------------------------
@@ -1890,6 +1929,11 @@ contains
 
  subroutine update_iLayerFlux
   ! **** Update operations for iLayerFlux ****
+
+  if (any(in_iLayerFlux % ixIfcHydCond == [halfLayerK,halfLayerIceK,halfLayerFrzK,halfLayerCapK])) then
+   call update_iLayerFlux_halfLayer; if (return_flag) return
+   return
+  end if
 
   ! ** compute the fluxes
   call update_iLayerFlux_fluxes; if (return_flag) return
@@ -1919,8 +1963,12 @@ contains
 
    ! compute the vertical flux of liquid water
    ! compute the hydraulic conductivity at the interface
-   if (useGeometric) then
+   if (in_iLayerFlux % ixIfcHydCond == geomMeanK) then
      iLayerHydCond   = sqrt(nodeHydCondTrial(ixLower)   * nodeHydCondTrial(ixUpper))
+   else if (in_iLayerFlux % ixIfcHydCond == logMeanK) then
+     call logMean(nodeHydCondTrial(ixUpper),nodeHydCondTrial(ixLower),iLayerHydCond,dLogMean_dK)
+   else if (in_iLayerFlux % ixIfcHydCond == geomIceK) then
+     call geomIce(iLayerHydCond)
    else
      iLayerHydCond   = (nodeHydCondTrial(ixLower)   + nodeHydCondTrial(ixUpper))*0.5_rkind
    end if
@@ -1940,6 +1988,8 @@ contains
   ! derivatives at the layer interface
   real(rkind) :: dHydCondIface_dMatricAbove  ! hydraulic conductivity w.r.t. matric head in layer above
   real(rkind) :: dHydCondIface_dMatricBelow  ! hydraulic conductivity w.r.t. matric head in layer below
+  real(rkind) :: dHydCondIface_dTempAbove    ! hydraulic conductivity w.r.t. temperature in layer above
+  real(rkind) :: dHydCondIface_dTempBelow    ! hydraulic conductivity w.r.t. temperature in layer below
   associate(&
    ! input: temperature derivatives
    dPsiLiq_dTemp   => in_iLayerFlux % dPsiLiq_dTemp , & ! derivative in liquid water matric potential w.r.t. temperature (m K-1)
@@ -1962,22 +2012,262 @@ contains
   &)
 
    ! derivatives in hydraulic conductivity
-   if (useGeometric) then
+   if (in_iLayerFlux % ixIfcHydCond == geomMeanK) then
      dHydCondIface_dMatricAbove = dHydCond_dMatric(ixUpper)*nodeHydCondTrial(ixLower) * 0.5_rkind/max(iLayerHydCond,verySmaller)
      dHydCondIface_dMatricBelow = dHydCond_dMatric(ixLower)*nodeHydCondTrial(ixUpper) * 0.5_rkind/max(iLayerHydCond,verySmaller)
+     dHydCondIface_dTempAbove   = dHydCond_dTemp(ixUpper)*nodeHydCondTrial(ixLower) * 0.5_rkind/max(iLayerHydCond,verySmaller)
+     dHydCondIface_dTempBelow   = dHydCond_dTemp(ixLower)*nodeHydCondTrial(ixUpper) * 0.5_rkind/max(iLayerHydCond,verySmaller)
+   else if (in_iLayerFlux % ixIfcHydCond == geomIceK) then
+     dHydCondIface_dMatricAbove = dGeomIce_dPsi(ixUpper)
+     dHydCondIface_dMatricBelow = dGeomIce_dPsi(ixLower)
+     dHydCondIface_dTempAbove   = dGeomIce_dTemp(ixUpper)
+     dHydCondIface_dTempBelow   = dGeomIce_dTemp(ixLower)
+   else if (in_iLayerFlux % ixIfcHydCond == logMeanK) then
+     dHydCondIface_dMatricAbove = dHydCond_dMatric(ixUpper)*dLogMean_dK(ixUpper)
+     dHydCondIface_dMatricBelow = dHydCond_dMatric(ixLower)*dLogMean_dK(ixLower)
+     dHydCondIface_dTempAbove   = dHydCond_dTemp(ixUpper)*dLogMean_dK(ixUpper)
+     dHydCondIface_dTempBelow   = dHydCond_dTemp(ixLower)*dLogMean_dK(ixLower)
    else
      dHydCondIface_dMatricAbove = dHydCond_dMatric(ixUpper)/2._rkind
      dHydCondIface_dMatricBelow = dHydCond_dMatric(ixLower)/2._rkind
+     dHydCondIface_dTempAbove   = dHydCond_dTemp(ixUpper)/2._rkind
+     dHydCondIface_dTempBelow   = dHydCond_dTemp(ixLower)/2._rkind
    end if
    ! derivatives in the flux w.r.t. matric head
    dq_dHydStateAbove = -dHydCondIface_dMatricAbove*dPsi/dz + iLayerHydCond/dz + dHydCondIface_dMatricAbove
    dq_dHydStateBelow = -dHydCondIface_dMatricBelow*dPsi/dz - iLayerHydCond/dz + dHydCondIface_dMatricBelow
    ! derivative in the flux w.r.t. temperature
-   dq_dNrgStateAbove = -(dHydCond_dTemp(ixUpper)/2._rkind)*dPsi/dz + iLayerHydCond*dPsiLiq_dTemp(ixUpper)/dz + dHydCond_dTemp(ixUpper)/2._rkind
-   dq_dNrgStateBelow = -(dHydCond_dTemp(ixLower)/2._rkind)*dPsi/dz - iLayerHydCond*dPsiLiq_dTemp(ixLower)/dz + dHydCond_dTemp(ixLower)/2._rkind
+   dq_dNrgStateAbove = -dHydCondIface_dTempAbove*dPsi/dz + iLayerHydCond*dPsiLiq_dTemp(ixUpper)/dz + dHydCondIface_dTempAbove
+   dq_dNrgStateBelow = -dHydCondIface_dTempBelow*dPsi/dz - iLayerHydCond*dPsiLiq_dTemp(ixLower)/dz + dHydCondIface_dTempBelow
 
   end associate
  end subroutine update_iLayerFlux_derivatives
+
+ subroutine geomIce(kIfc)
+  ! **** interface K as the arithmetic mean of the matrix K times the geometric mean of the ice impedances, plus the mean macropore K ****
+  real(rkind),intent(out) :: kIfc                   ! interface conductivity (m s-1)
+  real(rkind) :: kMatN(2),dKmatN(2),kMP(2),dKmp(2)  ! node matrix K before impedance, its head derivative, macropore K, its head derivative
+  real(rkind) :: impG,kMatBar                       ! geometric mean impedance (-), arithmetic mean matrix K (m s-1)
+  real(rkind) :: dImp_dPsi(2),dImp_dT(2)            ! impedance derivatives at the nodes
+  integer(i4b) :: j
+  associate(psiNode => in_iLayerFlux % nodeMatricHeadLiqTrial, imp => in_iLayerFlux % iceImpedeFac, &
+            kNode => in_iLayerFlux % nodeHydCondTrial, dK_dPsi => in_iLayerFlux % dHydCond_dMatric, &
+            dK_dTemp => in_iLayerFlux % dHydCond_dTemp, dPsi_dT => in_iLayerFlux % dPsiLiq_dTemp)
+   dImp_dPsi = in_iLayerFlux % dImpede_dMatric; dImp_dT = in_iLayerFlux % dImpede_dTemp
+   do j=1,2
+     kMatN(j)  = hydCond_psi(psiNode(j),in_iLayerFlux%satHydCond(j),in_iLayerFlux%vGn_alpha(j),in_iLayerFlux%vGn_n(j),in_iLayerFlux%vGn_m(j))
+     dKmatN(j) = dHydCond_dPsi(psiNode(j),in_iLayerFlux%satHydCond(j),in_iLayerFlux%vGn_alpha(j),in_iLayerFlux%vGn_n(j),in_iLayerFlux%vGn_m(j))
+     kMP(j)    = kNode(j) - kMatN(j)*imp(j)
+     dKmp(j)   = dK_dPsi(j) - dKmatN(j)*imp(j) - kMatN(j)*dImp_dPsi(j) ! node K = kMat*imp + kMP, so the remainder is the macropore part
+   end do
+   impG    = sqrt(imp(1)*imp(2))
+   kMatBar = 0.5_rkind*(kMatN(1) + kMatN(2))
+   kIfc    = kMatBar*impG + 0.5_rkind*(kMP(1) + kMP(2))
+   do j=1,2
+     dGeomIce_dPsi(j)  = 0.5_rkind*dKmatN(j)*impG + kMatBar*0.5_rkind*impG/imp(j)*dImp_dPsi(j) + 0.5_rkind*dKmp(j)
+     dGeomIce_dTemp(j) = 0.5_rkind*dKmatN(j)*dPsi_dT(j)*impG + kMatBar*0.5_rkind*impG/imp(j)*dImp_dT(j) &
+                         + 0.5_rkind*(dK_dTemp(j) - dKmatN(j)*imp(j)*dPsi_dT(j) - kMatN(j)*dImp_dT(j)) ! last term: macropores
+   end do
+  end associate
+ end subroutine geomIce
+
+ subroutine logMean(a,b,kLog,dK)
+  ! **** logarithmic mean (a-b)/ln(a/b) of two conductivities, exact for K varying exponentially between the nodes, and its derivatives ****
+  real(rkind),intent(in)  :: a,b    ! node conductivities (m s-1)
+  real(rkind),intent(out) :: kLog   ! logarithmic mean (m s-1)
+  real(rkind),intent(out) :: dK(2)  ! derivatives w.r.t. a and b (-)
+  real(rkind)             :: x      ! log ratio ln(a/b) (-)
+  if (min(a,b) <= 0._rkind) then
+    kLog = 0._rkind; dK = 0._rkind; return
+  end if
+  x = log(a/b)
+  if (abs(x) < 1.e-4_rkind) then ! series about a=b: the mean is sqrt(ab)*(1 + x**2/24)
+    kLog  = sqrt(a*b)*(1._rkind + x*x/24._rkind)
+    dK(1) = kLog/(2._rkind*a) + sqrt(a*b)*x/(12._rkind*a)
+    dK(2) = kLog/(2._rkind*b) - sqrt(a*b)*x/(12._rkind*b)
+  else
+    kLog  = (a - b)/x
+    dK(1) = (1._rkind - kLog/a)/x
+    dK(2) = (kLog/b - 1._rkind)/x
+  end if
+ end subroutine logMean
+
+ subroutine update_iLayerFlux_halfLayer
+  ! **** flux and derivatives with the interface head solved so the fluxes through the two half-layers match ****
+  ! Each half-layer conducts the mean of its node K and its own K(psi) at the interface, the latter with the node's
+  ! ice impedance, so a K break between layers (e.g. from ice) limits the flux as resistances in series.
+  ! Derivatives w.r.t. the node states follow from the implicit function theorem on the matched fluxes.
+  integer(i4b),parameter :: maxIter=60             ! maximum iterations of the interface head solve
+  real(rkind),parameter  :: qTol=1.e-8_rkind       ! convergence tolerance on the flux mismatch, relative to the flux (-)
+  real(rkind),parameter  :: psiTol=1.e-12_rkind    ! bracket width at which the solve stops regardless (m)
+  real(rkind) :: psiF,psiLo,psiHi     ! interface head and the bracket holding its root (m)
+  real(rkind) :: g,dg,step            ! flux mismatch (m s-1), its derivative (s-1), Newton step (m)
+  real(rkind) :: wU,wL                ! node conductances, for the first guess (s-1)
+  real(rkind) :: dqU_dPsi,dqU_dTemp   ! upper half-layer flux w.r.t. the upper node's head and temperature
+  real(rkind) :: dqL_dPsi,dqL_dTemp   ! lower half-layer flux w.r.t. the lower node's head and temperature
+  integer(i4b) :: iter                ! iteration index
+  associate(&
+   psiNode         => in_iLayerFlux % nodeMatricHeadLiqTrial, & ! liquid matric head at the soil nodes (m)
+   nodeHeight      => in_iLayerFlux % nodeHeight            , & ! height of the soil nodes (m)
+   kNode           => in_iLayerFlux % nodeHydCondTrial      , & ! hydraulic conductivity at the soil nodes (m s-1)
+   dK_dPsi         => in_iLayerFlux % dHydCond_dMatric      , & ! node conductivity w.r.t. matric head (s-1)
+   dK_dTemp        => in_iLayerFlux % dHydCond_dTemp        , & ! node conductivity w.r.t. temperature (m s-1 K-1)
+   dPsiLiq_dTemp   => in_iLayerFlux % dPsiLiq_dTemp         , & ! liquid matric head w.r.t. temperature (m K-1)
+   dImpede_dMatric => in_iLayerFlux % dImpede_dMatric       , & ! ice impedence factor w.r.t. liquid matric head (m-1)
+   dImpede_dTemp   => in_iLayerFlux % dImpede_dTemp         , & ! ice impedence factor w.r.t. temperature (K-1)
+   iLayerHydCond     => out_iLayerFlux % iLayerHydCond      , & ! effective conductivity at the interface (m s-1)
+   iLayerLiqFluxSoil => out_iLayerFlux % iLayerLiqFluxSoil  , & ! vertical flux at the interface, positive down (m s-1)
+   dq_dHydStateAbove => out_iLayerFlux % dq_dHydStateAbove  , & ! flux w.r.t. matric head above (s-1)
+   dq_dHydStateBelow => out_iLayerFlux % dq_dHydStateBelow  , & ! flux w.r.t. matric head below (s-1)
+   dq_dNrgStateAbove => out_iLayerFlux % dq_dNrgStateAbove  , & ! flux w.r.t. temperature above (m s-1 K-1)
+   dq_dNrgStateBelow => out_iLayerFlux % dq_dNrgStateBelow    & ! flux w.r.t. temperature below (m s-1 K-1)
+  &)
+
+   dz    = nodeHeight(ixLower) - nodeHeight(ixUpper)
+   hd(1) = in_iLayerFlux % ifcHeight - nodeHeight(ixUpper)
+   hd(2) = nodeHeight(ixLower) - in_iLayerFlux % ifcHeight
+
+   ! a frozen half-layer cannot hold liquid above the head its temperature sets, so it keeps its node conductivity
+   fixK  = (in_iLayerFlux % ixIfcHydCond == halfLayerFrzK) .and. (in_iLayerFlux % iceImpedeFac < 1._rkind)
+   wNode = merge(1._rkind, 0.5_rkind, fixK)
+
+   ! below freezing at the interface, liquid there is no wetter than the Clapeyron head of its temperature
+   psiCap = huge(1._rkind); dCap_dT = 0._rkind
+   if (in_iLayerFlux % ixIfcHydCond == halfLayerCapK) then
+     associate(tN => in_iLayerFlux % nodeTemp)
+     if ((hd(2)*tN(1) + hd(1)*tN(2))/dz < Tfreeze) then
+       psiCap  = (LH_fus/(gravity*Tfreeze))*((hd(2)*tN(1) + hd(1)*tN(2))/dz - Tfreeze)
+       dCap_dT = (LH_fus/(gravity*Tfreeze))*[hd(2)/dz, hd(1)/dz]
+     end if
+     end associate
+   end if
+
+   ! ice impedance at the interface: each node's own, or interpolated in log space between the nodes
+   associate(imp => in_iLayerFlux % iceImpedeFac)
+   dImpF = 0._rkind
+   if (in_iLayerFlux % ixIfcHydCond == halfLayerIceK) then
+     impF = imp(1)**(hd(2)/dz) * imp(2)**(hd(1)/dz)
+     dImpF(:,1) = (hd(2)/dz)*impF(1)/imp(1)
+     dImpF(:,2) = (hd(1)/dz)*impF(1)/imp(2)
+   else
+     impF = imp
+     dImpF(1,1) = 1._rkind; dImpF(2,2) = 1._rkind
+   end if
+   end associate
+
+   ! the upper flux is zero at psiNode(1)+hd(1) and the lower at psiNode(2)-hd(2), so the root lies between them
+   psiLo = min(psiNode(1)+hd(1), psiNode(2)-hd(2))
+   psiHi = max(psiNode(1)+hd(1), psiNode(2)-hd(2))
+   wU = kNode(1)/hd(1); wL = kNode(2)/hd(2)
+   if (wU+wL > verySmaller) then
+     psiF = (wU*(psiNode(1)+hd(1)) + wL*(psiNode(2)-hd(2)))/(wU+wL) ! root with each half at its node K
+   else
+     psiF = 0.5_rkind*(psiLo+psiHi)
+   end if
+
+   ! safeguarded Newton: the mismatch is non-negative at psiLo and non-positive at psiHi
+   do iter=1,maxIter
+     call halfFluxes(psiF)
+     g = q(1) - q(2); dg = dqF(1) - dqF(2)
+     if (abs(g) <= qTol*max(abs(q(1)),abs(q(2))) .or. psiHi-psiLo < psiTol) exit
+     if (g > 0._rkind) then; psiLo = psiF; else; psiHi = psiF; end if
+     if (dg < 0._rkind) then; step = -g/dg; else; step = huge(1._rkind); end if
+     if (psiF+step <= psiLo .or. psiF+step >= psiHi) then
+       ! bisect, in log space when the whole bracket is unsaturated, since K(psi) spans decades there
+       if (psiHi < 0._rkind .and. psiLo < 2._rkind*psiHi) then
+         step = -sqrt(psiLo*psiHi) - psiF
+       else
+         step = 0.5_rkind*(psiLo+psiHi) - psiF
+       end if
+     end if
+     psiF = psiF + step
+   end do
+   iLayerLiqFluxSoil = 0.5_rkind*(q(1) + q(2))
+   if (kBar(1) > verySmaller .and. kBar(2) > verySmaller) then
+     iLayerHydCond = dz/(hd(1)/kBar(1) + hd(2)/kBar(2)) ! series conductance: the flux is iLayerHydCond*((psiUpper-psiLower)/dz + 1)
+   else
+     iLayerHydCond = 0._rkind
+   end if
+
+   ! partial derivatives of each half-layer flux w.r.t. its own node, the interface head held fixed
+   ! upper node: its own half-layer, and the lower one through the shared interface impedance
+   dqU_dPsi  = (wNode(1)*dK_dPsi(1)  + 0.5_rkind*kMat(1)*dImpF(1,1)*dImpede_dMatric(1))*grad(1) + kBar(1)/hd(1)
+   dqU_dTemp = (wNode(1)*dK_dTemp(1) + 0.5_rkind*kMat(1)*dImpF(1,1)*dImpede_dTemp(1))*grad(1)   + kBar(1)*dPsiLiq_dTemp(1)/hd(1)
+   dqL_dPsi  = 0.5_rkind*kMat(2)*dImpF(2,1)*dImpede_dMatric(1)*grad(2)
+   dqL_dTemp = 0.5_rkind*kMat(2)*dImpF(2,1)*dImpede_dTemp(1)*grad(2)
+   ! a capped interface K moves with the interface temperature
+   if (capped(1)) dqU_dTemp = dqU_dTemp + 0.5_rkind*dkCap(1)*dCap_dT(1)*grad(1)
+   if (capped(2)) dqL_dTemp = dqL_dTemp + 0.5_rkind*dkCap(2)*dCap_dT(1)*grad(2)
+   ! total derivatives, the interface head moving to keep the two fluxes equal: dq = (dqF1*dqL - dqF2*dqU)/dg
+   if (abs(dg) > verySmaller) then
+     dq_dHydStateAbove = (dqF(1)*dqL_dPsi  - dqF(2)*dqU_dPsi )/dg
+     dq_dNrgStateAbove = (dqF(1)*dqL_dTemp - dqF(2)*dqU_dTemp)/dg
+   else
+     dq_dHydStateAbove = 0._rkind; dq_dNrgStateAbove = 0._rkind
+   end if
+   ! lower node
+   dqL_dPsi  = (wNode(2)*dK_dPsi(2)  + 0.5_rkind*kMat(2)*dImpF(2,2)*dImpede_dMatric(2))*grad(2) - kBar(2)/hd(2)
+   dqL_dTemp = (wNode(2)*dK_dTemp(2) + 0.5_rkind*kMat(2)*dImpF(2,2)*dImpede_dTemp(2))*grad(2)   - kBar(2)*dPsiLiq_dTemp(2)/hd(2)
+   dqU_dPsi  = 0.5_rkind*kMat(1)*dImpF(1,2)*dImpede_dMatric(2)*grad(1)
+   dqU_dTemp = 0.5_rkind*kMat(1)*dImpF(1,2)*dImpede_dTemp(2)*grad(1)
+   if (capped(1)) dqU_dTemp = dqU_dTemp + 0.5_rkind*dkCap(1)*dCap_dT(2)*grad(1)
+   if (capped(2)) dqL_dTemp = dqL_dTemp + 0.5_rkind*dkCap(2)*dCap_dT(2)*grad(2)
+   if (abs(dg) > verySmaller) then
+     dq_dHydStateBelow = (dqF(1)*dqL_dPsi  - dqF(2)*dqU_dPsi )/dg
+     dq_dNrgStateBelow = (dqF(1)*dqL_dTemp - dqF(2)*dqU_dTemp)/dg
+   else
+     dq_dHydStateBelow = 0._rkind; dq_dNrgStateBelow = 0._rkind
+   end if
+
+  end associate
+ end subroutine update_iLayerFlux_halfLayer
+
+ subroutine halfFluxes(psiF)
+  ! **** fluxes through the two half-layers, and their derivatives w.r.t. the interface head psiF (m) ****
+  real(rkind),intent(in) :: psiF
+  real(rkind) :: kF,dkF,thetaF,dKmp_dPsi
+  real(rkind) :: psiE                    ! head the interface K is evaluated at (m)
+  integer(i4b) :: j
+  associate(&
+   psiNode => in_iLayerFlux % nodeMatricHeadLiqTrial, & ! liquid matric head at the soil nodes (m)
+   kNode   => in_iLayerFlux % nodeHydCondTrial      , & ! hydraulic conductivity at the soil nodes (m s-1)
+   kSat    => in_iLayerFlux % satHydCond            , & ! saturated hydraulic conductivity (m s-1)
+   kSatMP  => in_iLayerFlux % satHydCondMP          , & ! saturated hydraulic conductivity of macropores (m s-1)
+   alpha   => in_iLayerFlux % vGn_alpha             , & ! van Genuchten "alpha" (m-1)
+   vn      => in_iLayerFlux % vGn_n                 , & ! van Genuchten "n" (-)
+   vm      => in_iLayerFlux % vGn_m                 , & ! van Genuchten "m" (-)
+   tSat    => in_iLayerFlux % theta_sat             , & ! porosity (-)
+   tRes    => in_iLayerFlux % theta_res             , & ! residual water content (-)
+   tMP     => in_iLayerFlux % theta_mp              , & ! water content where macropore flow begins (-)
+   mpExp   => in_iLayerFlux % mpExp                   & ! macropore exponent (-)
+  &)
+   do j=1,2
+     capped(j) = psiF > psiCap
+     psiE      = min(psiF, psiCap)
+     kMat(j) = hydCond_psi(psiE,kSat(j),alpha(j),vn(j),vm(j))
+     thetaF  = volFracLiq(psiE,alpha(j),tRes(j),tSat(j),vn(j),vm(j))
+     kF      = kMat(j)*impF(j) + hydCondMP_liq(thetaF,tSat(j),tMP,mpExp,kSatMP(j),kSat(j))
+     dKmp_dPsi = 0._rkind
+     if (thetaF > tMP) dKmp_dPsi = dTheta_dPsi(psiE,alpha(j),tRes(j),tSat(j),vn(j),vm(j))*(kSatMP(j)-kSat(j))/(tSat(j)-tMP) &
+                                   *mpExp*((thetaF-tMP)/(tSat(j)-tMP))**(mpExp-1._rkind)
+     dkF     = dHydCond_dPsi(psiE,kSat(j),alpha(j),vn(j),vm(j))*impF(j) + dKmp_dPsi
+     dkCap(j) = dkF
+     if (capped(j)) dkF = 0._rkind ! a capped K no longer follows the interface head
+     if (fixK(j)) then
+       kF = kNode(j); dkF = 0._rkind; kMat(j) = 0._rkind ! kMat zero drops the interface-impedance terms from the derivatives
+     end if
+     kBar(j) = 0.5_rkind*(kNode(j) + kF)
+     if (j==1) then
+       grad(1) = (psiNode(1) - psiF)/hd(1) + 1._rkind
+       dqF(1)  = 0.5_rkind*dkF*grad(1) - kBar(1)/hd(1)
+     else
+       grad(2) = (psiF - psiNode(2))/hd(2) + 1._rkind
+       dqF(2)  = 0.5_rkind*dkF*grad(2) + kBar(2)/hd(2)
+     end if
+     q(j) = kBar(j)*grad(j)
+   end do
+  end associate
+ end subroutine halfFluxes
 
  subroutine finalize_iLayerFlux
   ! **** Finalize operations for iLayerFlux ****
