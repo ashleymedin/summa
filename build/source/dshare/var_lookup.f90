@@ -402,6 +402,7 @@ MODULE var_lookup
   integer(i4b)    :: streamShadeFrac       = integerMissing    ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   integer(i4b)    :: liquidPrecipMultip    = integerMissing    ! rainfall multiplier (-)
   integer(i4b)    :: streamBreakupRatio    = integerMissing    ! stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover; negative for none (-)
+  integer(i4b)    :: streamIceJamConc      = integerMissing    ! ice volume an open stream carries on per volume of its outflow, the rest jams; negative for no limit (-)
  endtype iLook_param
 
  ! ***********************************************************************************************************
@@ -1153,7 +1154,7 @@ MODULE var_lookup
                                                                         191,192,193,194,195,196,197,198,199,200,&
                                                                         201,202,203,204,205,206,207,208,209,210,&
                                                                         211,212,213,214,215,216,217,218,219,220,&
-                                                                        221,222,223,224,225,226)
+                                                                        221,222,223,224,225,226,227)
  ! named variables: model prognostic (state) variables
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&

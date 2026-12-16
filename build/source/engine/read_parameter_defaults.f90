@@ -393,6 +393,11 @@ contains
     parFallback(iLookPARAM%streamBreakupRatio)%lower_limit = 0._rkind
     parFallback(iLookPARAM%streamBreakupRatio)%upper_limit = 3._rkind
   end if
+  if (parFallback(iLookPARAM%streamIceJamConc)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookPARAM%streamIceJamConc)%default_val = 0.3_rkind ! a run of ice about a third of the flow depth
+    parFallback(iLookPARAM%streamIceJamConc)%lower_limit = 0._rkind
+    parFallback(iLookPARAM%streamIceJamConc)%upper_limit = 1._rkind
+  end if
   if (parFallback(iLookPARAM%wetlandPoolCooling)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%wetlandPoolCooling)%default_val = 0._rkind ! no pooling, the HRU's air (K)
     parFallback(iLookPARAM%wetlandPoolCooling)%lower_limit = 0._rkind

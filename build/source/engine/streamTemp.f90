@@ -51,6 +51,8 @@ USE data_types,only:gru_doubleVec         ! x%gru(:)%var(:)%dat (rkind)
 USE multiconst,only:Tfreeze               ! freezing point of pure water (K)
 USE multiconst,only:iden_water            ! intrinsic density of liquid water (kg m-3)
 USE multiconst,only:gravity               ! acceleration of gravity (m s-2)
+USE multiconst,only:Cp_water              ! specific heat of liquid water (J kg-1 K-1)
+USE multiconst,only:LH_fus                ! latent heat of fusion (J kg-1)
 
 ! named variables
 USE var_lookup,only:iLookTYPE             ! look-up values for classification of veg, soils etc.
@@ -155,6 +157,8 @@ subroutine run_streamNetwork(&
   integer(i4b)                              :: iGRU,iHRU,iDOM       ! indices of the stream domain
   real(rkind)                               :: qUpSum,eUpSum        ! discharge and energy flux arriving from upstream
   real(rkind)                               :: iceUpSum             ! ice arriving from upstream, at freezing (kg s-1)
+  real(rkind)                               :: heatAbove            ! heat of the mixed water above freezing (W)
+  real(rkind)                               :: iceMelt              ! arriving ice the mixed water melts (kg s-1)
   real(rkind)                               :: drop                 ! fall the reach's flow dissipates (m)
   real(rkind)                               :: qFall                ! discharge that falls the whole drop (m3 s-1)
   logical(lgt)                              :: computeVegFluxFlag   ! flag to indicate if we are computing fluxes over vegetation
@@ -249,10 +253,17 @@ subroutine run_streamNetwork(&
                            *progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
 
     else
-      ! ***** no stream domain: the reach only mixes what reaches it (no exchange with the atmosphere or bed), and passes on its ice
+      ! ***** no stream domain: the reach only mixes what reaches it (no exchange with the atmosphere or bed); the mixed water's
+      ! heat above freezing melts the ice arriving, and the rest runs on
       net%iceOut(iSeg) = iceUpSum
       if(net%qUp(iSeg) + net%qLat(iSeg) > minFlow)then
         net%tOut(iSeg) = (net%qUp(iSeg)*net%tUp(iSeg) + net%qLat(iSeg)*net%tLat(iSeg))/(net%qUp(iSeg) + net%qLat(iSeg))
+        if(iceUpSum > 0._rkind)then
+          heatAbove = iden_water*Cp_water*(net%qUp(iSeg) + net%qLat(iSeg))*max(net%tOut(iSeg) - Tfreeze, 0._rkind)
+          iceMelt   = min(iceUpSum, heatAbove/LH_fus)
+          net%iceOut(iSeg) = iceUpSum - iceMelt
+          if(heatAbove > 0._rkind) net%tOut(iSeg) = Tfreeze + (heatAbove - iceMelt*LH_fus)/(iden_water*Cp_water*(net%qUp(iSeg) + net%qLat(iSeg)))
+        end if
       else
         net%tOut(iSeg) = net%tLat(iSeg)
       end if

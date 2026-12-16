@@ -291,6 +291,8 @@ subroutine coupled_em(&
   real(rkind)                          :: floodSnowTotal           ! snow the water took over the data step, flooded into white ice or melted (kg m-2)
   real(rkind)                          :: iceRun                   ! ice one call of lakeIceCover sent downstream with a broken stream cover (kg m-2)
   real(rkind)                          :: iceRunTotal,iceRunSave   ! ice sent downstream over the data step, and its copy for a failed step (kg m-2)
+  real(rkind)                          :: iceCap                   ! ice an open stream carries on over the data step, negative for no limit (kg m-2)
+  real(rkind)                          :: icePass                  ! ice from upstream the stream carries on over the data step (kg m-2)
   real(rkind)                          :: floodSnowSave            ! the same at the start of the outer step, kept for a failed step (kg m-2)
   real(rkind)                          :: delSWE                   ! change in SWE over the subtep
   real(rkind)                          :: innerEffRainfall         ! inner step average effective rainfall into snow (kg m-2 s-1)
@@ -399,6 +401,7 @@ subroutine coupled_em(&
 
   ! initialize variables
   call initialize_coupled_em
+  icePass = 0._rkind
 
   ! *** stream or wetland domain: impose the water column, whose mass is held outside the solver...
   ! ---------------------------------------------------------------------------
@@ -411,9 +414,12 @@ subroutine coupled_em(&
       if(indx_data%var(iLookINDEX%domType)%dat(1)==stream)then
         streamFrozenDepth = streamFrozenWater(nSnow,nLake,nLakeFrz,mLayerDepth,mLayerVolFracIce,mLayerVolFracLiq, &
                                               prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1))
-        ! ice from upstream came as part of the routed flow, so ice the water keeps leaves the reach's runoff (below)
-        call lakeIceRunIn(flux_data%var(iLookFLUX%scalarStreamIceInflow)%dat(1)*data_step/prog_data%var(iLookPROG%DOMarea)%dat(1), &
-                          mpar_data,indx_data,prog_data)
+        ! ice from upstream came as part of the routed flow, so ice the water keeps leaves the reach's runoff (below);
+        ! ice an open reach carries on stays in it and runs to the next reach
+        associate(jamConc => mpar_data%var(iLookPARAM%streamIceJamConc)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1))
+          iceCap = merge(-1._rkind, jamConc*iden_ice*max(flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1), 0._rkind)*data_step/DOMarea, jamConc < 0._rkind)
+          call lakeIceRunIn(flux_data%var(iLookFLUX%scalarStreamIceInflow)%dat(1)*data_step/DOMarea,iceCap,mpar_data,indx_data,prog_data,icePass)
+        end associate
         liqImpose = max(diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), mpar_data%var(iLookPARAM%streamMinDepth)%dat(1))
       else
         associate(kStore => mpar_data%var(iLookPARAM%wetlandStorageK)%dat(1), DOMarea => prog_data%var(iLookPROG%DOMarea)%dat(1), &
@@ -2206,8 +2212,8 @@ subroutine coupled_em(&
     - (streamFrozenWater(nSnow,nLake,indx_data%var(iLookINDEX%nLakeFrz)%dat(1),prog_data%var(iLookPROG%mLayerDepth)%dat, &
                          prog_data%var(iLookPROG%mLayerVolFracIce)%dat,prog_data%var(iLookPROG%mLayerVolFracLiq)%dat, &
                          prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1)) - streamFrozenDepth)/data_step
-  ! the broken cover left the column in that runoff; the network hands it to the next reach as ice
-  flux_data%var(iLookFLUX%scalarStreamIceRun)%dat(1) = iceRunTotal/data_step
+  ! the broken cover left the column in that runoff, as did the ice carried through; the network hands both to the next reach as ice
+  flux_data%var(iLookFLUX%scalarStreamIceRun)%dat(1) = (iceRunTotal + icePass)/data_step
 
   if(nsub>50000)then
     write(message,'(a,i0)') trim(cmessage)//'number of sub-steps > 50000 for HRU ', hruId

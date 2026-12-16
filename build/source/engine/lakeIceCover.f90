@@ -39,6 +39,8 @@ module lakeIceCover_module
 !     above its freeze-up stage (Beltaos, 2003, eq 8), and leaves the column at freezing with the outflow, its cold content
 !     freezing water onto it first; the network hands it to the next reach (streamTemp), whose water takes it (lakeIceRunIn);
 !     snow on the cover goes with it, its ice in the run, its liquid to the water, its cold content freezing water too;
+!     an open reach carries arriving ice on up to streamIceJamConc of its outflow, the excess and any under a cover jamming;
+!     the water a reach mixes melts the ice it can, with or without a stream domain (streamTemp), so the routed temperature sees it;
 !   * white ice: snow heavy enough to push the cover below the water line floods from beneath, and
 !     the bottom snow, with the lake water that fills it, becomes slush at the white-ice density
 !     (lakeWhiteIceDensity), which the solver then freezes (Lepparanta, 2015).
@@ -58,8 +60,6 @@ module lakeIceCover_module
 !     about the rest, or merge the cover into one layer first.
 ! The ice run is a first form of mechanical breakup, for the big rivers (the Yukon, the Kenai). It still needs:
 !   * Beltaos' (1997) onset index in place of the fitted ratio, where the channel width, curvature and ice strength are known;
-!   * the ice arriving at an open reach to pass through, or jam, rather than freeze up as a new cover;
-!   * the ice's latent heat booked in the reach heat flux, so the routed temperature sees it on the way and at the outlet.
 
 USE nr_type
 USE data_types,only:var_ilength,var_dlength,var_info ! data vectors with variable length dimension, and metadata
@@ -533,15 +533,18 @@ end subroutine lakeIceCover
 ! ************************************************************************************************
 ! public subroutine lakeIceRunIn: the water layers of a stream take the ice arriving from upstream
 ! ************************************************************************************************
-! The ice, at freezing, shares out over the water layers by their liquid; each layer's heat above freezing melts what it
-! can, and the ice left stays in the layer on the ice freezing curve, where lakeIceCover raises it into the cover. Called
-! before the liquid depth is imposed, which keeps the layer temperatures and ice and sets the enthalpy.
-subroutine lakeIceRunIn(iceIn,mpar_data,indx_data,prog_data)
+! The ice, at freezing, shares out over the water layers by their liquid, and each layer's heat above freezing melts what
+! it can. Under a cover the rest jams, staying in the layers on the ice freezing curve, where lakeIceCover raises it into the
+! cover; an open reach carries it on up to iceCap and only the excess jams. Called before the liquid depth is imposed, which
+! keeps the layer temperatures and ice and sets the enthalpy.
+subroutine lakeIceRunIn(iceIn,iceCap,mpar_data,indx_data,prog_data,icePass)
   implicit none
   real(rkind),intent(in)          :: iceIn           ! ice arriving over the step (kg m-2)
+  real(rkind),intent(in)          :: iceCap          ! ice an open reach carries on over the step, negative for no limit (kg m-2)
   type(var_dlength),intent(in)    :: mpar_data       ! model parameters
   type(var_ilength),intent(in)    :: indx_data       ! model indices
   type(var_dlength),intent(inout) :: prog_data       ! model prognostic variables
+  real(rkind),intent(out)         :: icePass         ! arriving ice that runs on downstream, at freezing (kg m-2)
   integer(i4b)                    :: iLayer          ! layer index
   integer(i4b)                    :: ixWat,ixEnd     ! indices of the top and bottom water layers
   real(rkind)                     :: massLiqWat      ! liquid mass of the water layers (kg m-2)
@@ -550,7 +553,10 @@ subroutine lakeIceRunIn(iceIn,mpar_data,indx_data,prog_data)
   real(rkind)                     :: massLiq,massIce ! liquid and ice mass of a layer (kg m-2)
   real(rkind)                     :: heatAbove       ! heat of a layer's liquid above freezing (J m-2)
   real(rkind)                     :: melt            ! arriving ice the layer melts (kg m-2)
+  real(rkind)                     :: meltAll         ! arriving ice the water melts (kg m-2)
+  real(rkind)                     :: keepFrac        ! share of the unmelted ice that jams in the reach (-)
   real(rkind)                     :: depthNew        ! updated layer depth (m)
+  icePass = 0._rkind
   if(iceIn <= 0._rkind) return
   ixWat = indx_data%var(iLookINDEX%nSnow)%dat(1) + indx_data%var(iLookINDEX%nLakeFrz)%dat(1) + 1
   ixEnd = indx_data%var(iLookINDEX%nSnow)%dat(1) + indx_data%var(iLookINDEX%nLake)%dat(1)
@@ -558,6 +564,15 @@ subroutine lakeIceRunIn(iceIn,mpar_data,indx_data,prog_data)
             liq => prog_data%var(iLookPROG%mLayerVolFracLiq)%dat, ice => prog_data%var(iLookPROG%mLayerVolFracIce)%dat)
     massLiqWat = sum(depth(ixWat:ixEnd)*liq(ixWat:ixEnd))*iden_water
     depthWat   = sum(depth(ixWat:ixEnd))
+    meltAll = 0._rkind
+    do iLayer=ixWat,ixEnd
+      share   = merge(depth(iLayer)*liq(iLayer)*iden_water/max(massLiqWat, verySmall), depth(iLayer)/depthWat, massLiqWat > verySmall)
+      meltAll = meltAll + min(share*iceIn, Cp_water*depth(iLayer)*liq(iLayer)*iden_water*max(temp(iLayer) - Tfreeze, 0._rkind)/LH_fus)
+    end do
+    if(indx_data%var(iLookINDEX%nLakeFrz)%dat(1) == 0)then
+      icePass = merge(iceIn - meltAll, min(iceIn - meltAll, iceCap), iceCap < 0._rkind)
+    end if
+    keepFrac = merge(1._rkind - icePass/(iceIn - meltAll), 0._rkind, iceIn - meltAll > verySmall)
     do iLayer=ixWat,ixEnd
       share = merge(depth(iLayer)*liq(iLayer)*iden_water/max(massLiqWat, verySmall), depth(iLayer)/depthWat, massLiqWat > verySmall)
       massLiq   = depth(iLayer)*liq(iLayer)*iden_water
@@ -565,7 +580,7 @@ subroutine lakeIceRunIn(iceIn,mpar_data,indx_data,prog_data)
       heatAbove = Cp_water*massLiq*max(temp(iLayer) - Tfreeze, 0._rkind)
       melt      = min(share*iceIn, heatAbove/LH_fus)
       massLiq   = massLiq + melt
-      massIce   = massIce + share*iceIn - melt
+      massIce   = massIce + (share*iceIn - melt)*keepFrac
       depthNew  = massLiq/iden_water + massIce/iden_ice
       depth(iLayer) = depthNew
       liq(iLayer)   = massLiq/(iden_water*depthNew)

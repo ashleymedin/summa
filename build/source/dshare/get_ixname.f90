@@ -465,6 +465,7 @@ contains
   case('streamShadeFrac'          ); get_ixParam = iLookPARAM%streamShadeFrac        ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   case('liquidPrecipMultip'       ); get_ixParam = iLookPARAM%liquidPrecipMultip     ! rainfall multiplier (-)
   case('streamBreakupRatio'       ); get_ixParam = iLookPARAM%streamBreakupRatio     ! stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover (-)
+  case('streamIceJamConc'         ); get_ixParam = iLookPARAM%streamIceJamConc       ! ice volume an open stream carries on per volume of its outflow, the rest jams (-)
   case('wetlandStorageK'          ); get_ixParam = iLookPARAM%wetlandStorageK        ! storage time constant of the wetland outflow (s)
   case('wetlandMinDepth'          ); get_ixParam = iLookPARAM%wetlandMinDepth        ! mean liquid depth of a wetland filled to its outlet (m)
   ! lower boundary condition for thermodynamics
