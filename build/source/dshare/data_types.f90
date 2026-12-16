@@ -963,6 +963,9 @@ MODULE data_types
  type, public :: in_type_iLayerFlux ! intent(in) data
    ! input: state variables
    real(rkind)             :: nodeMatricHeadLiqTrial(2) ! liquid matric head at the soil nodes (m)
+   real(rkind)             :: nodeVolFracLiqTrial(2)    ! volumetric liquid water at the soil nodes (-)
+   real(rkind)             :: nodeVolFracIceTrial(2)    ! volumetric ice at the soil nodes (-)
+   real(rkind)             :: dTheta_dTk(2)             ! derivative in volumetric liquid water w.r.t. temperature at the soil nodes (K-1)
    ! input: model coordinate variables
    real(rkind)             :: nodeHeight(2)             ! height at the mid-point of the lower layer (m)
    ! input: temperature derivatives
@@ -2267,6 +2270,9 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
   &)
    ! intent(in): state variables (adjacent layers)
    in_iLayerFlux % nodeMatricHeadLiqTrial = mLayerMatricHeadLiqTrial(iLayer:iLayer+1) ! liquid matric head at the soil nodes (m)
+   in_iLayerFlux % nodeVolFracLiqTrial    = mLayerVolFracLiqTrial(iLayer:iLayer+1)    ! volumetric liquid water at the soil nodes (-)
+   in_iLayerFlux % nodeVolFracIceTrial    = in_soilLiqFlux % mLayerVolFracIceTrial(iLayer:iLayer+1) ! volumetric ice at the soil nodes (-)
+   in_iLayerFlux % dTheta_dTk             = in_soilLiqFlux % mLayerdTheta_dTk(iLayer:iLayer+1)      ! derivative in liquid water w.r.t. temperature (K-1)
    ! intent(in): model coordinate variables (adjacent layers)
    in_iLayerFlux % nodeHeight = mLayerHeight(iLayer:iLayer+1) ! height of the soil nodes (m)
    ! intent(in): temperature derivatives
