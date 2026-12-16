@@ -420,7 +420,7 @@ AFTER tag of v4.0.0-exp-Sundials
      -4) scalar soil water solve zeroes the derivative of the flux from above, which it holds fixed, commit 64c27600 Oct 15, 2026
      -5) frozen-soil liquid head derivative w.r.t. total head uses the ratio of retention slopes, finite near saturation, commit 19a2914b Nov 3, 2026
      -6) frozen-soil conductivity derivative w.r.t. temperature includes the macropores, commit 34afa6f6 Dec 7, 2026
-     -7) frozen-soil conductivity derivative leaves out the ice term in a mass split, where ice is held fixed, commit 19831302 Dec 16, 2026
+     -7) frozen-soil conductivity derivative leaves out the ice term in a mass split, where ice is held fixed, commit 4a994f55 Dec 16, 2026
 -79) Change scalarRootZoneTemp to be the depth-weighed (last root layer truncated at rootingDepth) arithmatic mean, instead of non depth-weighed arithmatic mean. The variable is diagnostic only, not used in model calculations, commit f681479e and d3f52c87 Oct 15, 2026
 -80) A saturated liquid matric potential state passes its pressure to the total matric head in a mass split, commit 6b65dbcb Oct 15, 2026
  81) Parameter overrides and calibration parameters can target one domain type, name@upland etc., commit e4b18278 Oct 17, 2026
@@ -468,9 +468,8 @@ AFTER tag of v4.0.0-exp-Sundials
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits a5a046f1, 8faacc68, 2b27a1f5 and b0990ee6 Dec 8, 2026
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits feef29ed, 96306f02 and d6d203f7 Dec 9, 2026
  109) New decision choice thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit 1e35c5cf Dec 9, 2026
- 114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, logMean, or a Kirchhoff-type half-layer solve (halfLayer, halfLayerFrz, halfLayerCap), commit 094e4d86 Dec 16, 2026
- 114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits 094e4d86 and 7c3c2b97 Dec 16, 2026
+ 114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits c40a61b6 and decb921a Dec 16, 2026
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.
-     - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit db645454 Dec 16, 2026
-     - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit e0c83c2f Dec 16, 2026
--116) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit ea2d221c Dec 16, 2026
+     - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit fe6e08e8 Dec 16, 2026
+     - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
+-116) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit d455b132 Dec 16, 2026
