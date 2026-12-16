@@ -468,3 +468,4 @@ AFTER tag of v4.0.0-exp-Sundials
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits feef29ed, 96306f02 and d6d203f7 Dec 9, 2026
  109) New decision choice thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit 1e35c5cf Dec 9, 2026
  114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, logMean, or a Kirchhoff-type half-layer solve (halfLayer, halfLayerFrz, halfLayerCap), commit 094e4d86 Dec 16, 2026
+ 114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits 094e4d86 and 7c3c2b97 Dec 16, 2026
