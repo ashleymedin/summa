@@ -857,8 +857,6 @@ MODULE data_types
    ! output: transmittance derivatives
    real(rkind)            :: dHydCond_dMatric          ! derivative in hydraulic conductivity w.r.t matric head (s-1)
    real(rkind)            :: dHydCond_dTemp            ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
-   real(rkind)            :: dImpede_dMatric           ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
-   real(rkind)            :: dImpede_dTemp             ! derivative in the ice impedence factor w.r.t. temperature (K-1)
    ! output: error control
    integer(i4b)           :: err                       ! error code
    character(len=len_msg) :: message                   ! error message
@@ -974,13 +972,10 @@ MODULE data_types
    real(rkind)             :: nodeHydCondTrial(2)       ! hydraulic conductivity at layer mid-points (m s-1)
     ! input: transmittance derivatives
    real(rkind)             :: dHydCond_dMatric(2)       ! derivative in hydraulic conductivity w.r.t matric head (m s-1)
-   ! input: interface conductivity method, and what the halfLayer method needs
+   ! input: interface conductivity method, and what the Kirchhoff flux needs
    integer(i4b)            :: ixIfcHydCond              ! index of the interface hydraulic conductivity method
-   real(rkind)             :: nodeTemp(2)               ! temperature at the soil nodes (K)
    real(rkind)             :: ifcHeight                 ! height of the interface (m)
    real(rkind)             :: iceImpedeFac(2)           ! ice impedence factor at the soil nodes (-)
-   real(rkind)             :: dImpede_dMatric(2)        ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
-   real(rkind)             :: dImpede_dTemp(2)          ! derivative in the ice impedence factor w.r.t. temperature (K-1)
    real(rkind)             :: satHydCond(2)             ! saturated hydraulic conductivity of the two layers (m s-1)
    real(rkind)             :: satHydCondMP(2)           ! saturated hydraulic conductivity of macropores of the two layers (m s-1)
    real(rkind)             :: vGn_alpha(2)              ! van Genuchten "alpha" parameter (m-1)
@@ -1951,14 +1946,12 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
  end subroutine initialize_in_diagv_node
 
  subroutine finalize_out_diagv_node(out_diagv_node,iSoil,nSoil,io_soilLiqFlux,iceImpedeFac,&
-                                   &dHydCond_dTemp,dImpede_dMatric,dImpede_dTemp,err,cmessage)
+                                   &dHydCond_dTemp,err,cmessage)
   class(out_type_diagv_node),intent(in)   :: out_diagv_node ! class object for output diagv_node variables
   integer(i4b),intent(in)                 :: nSoil,iSoil    ! number of soil layers and index
   type(io_type_soilLiqFlux),intent(inout) :: io_soilLiqFlux ! input-output class object for soilLiqFlux
   real(rkind),intent(inout) :: iceImpedeFac(1:nSoil)        ! ice impedence factor at layer mid-points (-)
   real(rkind),intent(inout) :: dHydCond_dTemp(1:nSoil)      ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
-  real(rkind),intent(inout) :: dImpede_dMatric(1:nSoil)     ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
-  real(rkind),intent(inout) :: dImpede_dTemp(1:nSoil)       ! derivative in the ice impedence factor w.r.t. temperature (K-1)
   integer(i4b),intent(out)  :: err                          ! error code
   character(*),intent(out)  :: cmessage                     ! error message
 
@@ -1976,8 +1969,6 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
    ! output: transmittance derivatives
    dHydCond_dMatric(iSoil) = out_diagv_node % dHydCond_dMatric ! derivative in hydraulic conductivity w.r.t matric head (m s-1)
    dHydCond_dTemp(iSoil)   = out_diagv_node % dHydCond_dTemp   ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
-   dImpede_dMatric(iSoil)  = out_diagv_node % dImpede_dMatric  ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
-   dImpede_dTemp(iSoil)    = out_diagv_node % dImpede_dTemp    ! derivative in the ice impedence factor w.r.t. temperature (K-1)
    ! output: error control
    err      = out_diagv_node % err     ! error code
    cmessage = out_diagv_node % message ! error message
@@ -2233,7 +2224,7 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
  ! **** iLayerFlux ****
  subroutine initialize_in_iLayerFlux(in_iLayerFlux,iLayer,nSoil,ibeg,iend,in_soilLiqFlux,io_soilLiqFlux,&
                                     &model_decisions,prog_data,mpar_data,flux_data,diag_data,&
-                                    &iLayerHeight,iceImpedeFac,dHydCond_dTemp,dImpede_dMatric,dImpede_dTemp)
+                                    &iLayerHeight,iceImpedeFac,dHydCond_dTemp)
   class(in_type_iLayerFlux),intent(out) :: in_iLayerFlux ! class object for input iLayerFlux variables
   integer(i4b),intent(in)               :: nSoil,iLayer  ! number of soil layers and index
   integer(i4b),intent(in)               :: ibeg,iend     ! start and end indices of the soil layers in concatanated snow-lake-soil-glce vector
@@ -2247,15 +2238,10 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
   real(rkind),intent(in) :: iLayerHeight(0:nSoil)     ! height of the layer interfaces (m)
   real(rkind),intent(in) :: iceImpedeFac(1:nSoil)     ! ice impedence factor at layer mid-points (-)
   real(rkind),intent(in) :: dHydCond_dTemp(1:nSoil)   ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
-  real(rkind),intent(in) :: dImpede_dMatric(1:nSoil)  ! derivative in the ice impedence factor w.r.t. liquid matric head (m-1)
-  real(rkind),intent(in) :: dImpede_dTemp(1:nSoil)    ! derivative in the ice impedence factor w.r.t. temperature (K-1)
 
   in_iLayerFlux % ixIfcHydCond = model_decisions(iLookDECISIONS%ifcHydCond)%iDecision
   in_iLayerFlux % ifcHeight    = iLayerHeight(iLayer)
-  in_iLayerFlux % nodeTemp     = in_soilLiqFlux % mLayerTempTrial(iLayer:iLayer+1)
-  in_iLayerFlux % iceImpedeFac    = iceImpedeFac(iLayer:iLayer+1)
-  in_iLayerFlux % dImpede_dMatric = dImpede_dMatric(iLayer:iLayer+1)
-  in_iLayerFlux % dImpede_dTemp   = dImpede_dTemp(iLayer:iLayer+1)
+  in_iLayerFlux % iceImpedeFac = iceImpedeFac(iLayer:iLayer+1)
   in_iLayerFlux % satHydCond   = flux_data%var(iLookFLUX%mLayerSatHydCond)%dat(iLayer:iLayer+1)
   in_iLayerFlux % satHydCondMP = flux_data%var(iLookFLUX%mLayerSatHydCondMP)%dat(iLayer:iLayer+1)
   in_iLayerFlux % vGn_alpha    = mpar_data%var(iLookPARAM%vGn_alpha)%dat(iLayer:iLayer+1)
