@@ -1012,7 +1012,8 @@ contains
     use read_observations_module, only: read_observations
     use timeseries_alignment, only: align_timeseries, select_aligned_window
     use series_transform, only: accumulate_series, remove_baseline_mean, &
-                                rebase_matched_series, balance_between_extremes, low_flow_pairs
+                                rebase_matched_series, balance_between_extremes, low_flow_pairs, &
+                                first_event_offsets
     use metrics, only: compute_metric, metric_undefined
     use write_evaluation_module, only: write_evaluation
     use mf6_observations, only: is_mf6_obs
@@ -1136,6 +1137,22 @@ contains
         call move_alloc(valAnom,valSim)
         timeVal=timeObs
         timeValUnits=timeObsUnits
+      endif
+
+      ! Breakup dates: the simulated first ice run as days after each observed date, scored against zero
+      if(calTarget%breakup_window > 0._rkind)then
+        call first_event_offsets(timeVal,valSim,timeValUnits,timeObs,timeObsUnits,calTarget%breakup_window, &
+                                 valAnom,err,cmessage)
+        if(err/=0)then
+          message='calibration target "'//trim(calTarget%name)//'": '//trim(cmessage)
+          return
+        endif
+        call move_alloc(valAnom,valSim)
+        timeVal=timeObs
+        timeValUnits=timeObsUnits
+        valObs=0._rkind*valObs  ! a missing year stays missing
+        valSimUnits='days'
+        valObsUnits='days'
       endif
 
       ! check start/end dates are configured

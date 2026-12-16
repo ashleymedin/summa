@@ -996,7 +996,7 @@ contains
                  'metric','obs_transform','lambda','weight','obs_units', &
                  'spatial_unit','spatial_id','accumulate', &
                  'baseline_start','baseline_end','balance', &
-                 'balance_window','low_flow','flow_duration')
+                 'balance_window','breakup_window','low_flow','flow_duration')
               cycle
             
             case('boxcox_lambda','transformation')
@@ -1290,6 +1290,16 @@ contains
         if(istat/=0)then
           message=trim(message)//'invalid balance_window for calibration target "'// &
                   trim(calib%targets(i)%name)//'"'
+          ierr=20; return
+        endif
+      endif
+
+      ! a breakup-date target: the first ice run within breakup_window days of each observed date
+      if(target_table%has_key('breakup_window'))then
+        call get_value(target_table,'breakup_window',calib%targets(i)%breakup_window,stat=istat)
+        if(istat/=0 .or. calib%targets(i)%breakup_window <= 0._rkind)then
+          message=trim(message)//'invalid breakup_window for calibration target "'// &
+                  trim(calib%targets(i)%name)//'"; give a positive number of days'
           ierr=20; return
         endif
       endif
