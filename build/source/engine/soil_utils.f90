@@ -24,7 +24,7 @@ module soil_utils_module
 USE nr_type
 
 ! constants
-USE globalData,only: verySmall  ! a small number
+USE globalData,only: verySmall, verySmaller  ! small numbers
 USE multiconst,only: gravity, & ! acceleration of gravity       (m s-2)
                      Tfreeze, & ! temperature at freezing       (K)
                      LH_fus,  & ! latent heat of fusion         (J kg-1, or m2 s-2)
@@ -54,6 +54,7 @@ public::dSmoothHead_dPsi
 public::d2SmoothHead_dPsi2
 public::volFracTot
 public::dVolFracTot_dPsi
+public::dIceFrozen_dPsiLiq
 public::matricHeadTot
 public::unsmoothHead
 public::dUnsmoothHead_dPsi
@@ -926,6 +927,19 @@ function dVolFracTot_dPsi(psi,alpha,theta_res,theta_sat,n,m)
   real(rkind)            :: dVolFracTot_dPsi                  ! derivative of total water w.r.t. total matric head (m-1)
   dVolFracTot_dPsi = max(epsilon(psi), dTheta_dPsi(smoothHead(psi),alpha,theta_res,theta_sat,n,m)*dSmoothHead_dPsi(psi)) ! floor avoids division by zero
 end function dVolFracTot_dPsi
+
+! ******************************************************************************************************************************
+! public function dIceFrozen_dPsiLiq: derivative of volumetric ice w.r.t. the liquid matric head at fixed temperature (m-1);
+! more total water at a fixed temperature is more ice, which raises the liquid head
+! ******************************************************************************************************************************
+function dIceFrozen_dPsiLiq(psiLiq,volFracLiq,volFracIce,alpha,theta_res,theta_sat,n,m)
+  implicit none
+  real(rkind),intent(in) :: psiLiq,volFracLiq,volFracIce,alpha,theta_res,theta_sat,n,m
+  real(rkind)            :: dIceFrozen_dPsiLiq
+  dIceFrozen_dPsiLiq = 0._rkind
+  if (volFracLiq - theta_res > verySmaller) &
+    dIceFrozen_dPsiLiq = (theta_sat - volFracIce - theta_res)**2_i4b/(volFracLiq - theta_res)*dVolFracTot_dPsi(psiLiq,alpha,0._rkind,1._rkind,n,m)
+end function dIceFrozen_dPsiLiq
 
 function matricHeadTot(theta,alpha,theta_res,theta_sat,n,m)
   implicit none
