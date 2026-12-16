@@ -296,7 +296,7 @@ AFTER tag of v4.0.0-exp-Sundials
       13) If libmf6 exits the run on an input or run error, the coupler prints its error report from mfsim.stdout, commit eeb1e636 Dec 1, 2026
       14) Repeated modflow_parameter names share one multiplier, so Sy_mult can scale UZF THTR/THTS/THTI with SY; restart waves follow a trial's THTR/THTS, commit a95dbdb4 Dec 8, 2026
       15) Seepage the top soil layer has no room for runs off, so a full column cannot return it as recharge, commit 3f99a64a Dec 14, 2026
-      16) simulation.use_modflow removed from the TOML (ignored with a warning): MODFLOW couples when groundwatr is modflow or modLatflow, commit 15c32452 Dec 15, 2026
+      16) simulation.use_modflow removed from the TOML (ignored with a warning): MODFLOW couples when groundwatr is modflow or modLatflow, commit 15c32452 Dec 15, 2026; a BMI host (the couplers) runs its own, commit c3fa8e87 Dec 16, 2026
      Also added bbLatflow groundwatr option: big bucket plus lateral flow from upland soil at each layer's temperature, commits bf439af4 Oct 17 and 0618f5ac Oct 20, 2026
  64) Domain-parallel MPI: GRUs distributed across ranks, PR #631 -DUSE_MPI=ON 
      Builds a second executable (summa[_sundials]_mpi.exe); each rank reads/writes only its own GRUs.
