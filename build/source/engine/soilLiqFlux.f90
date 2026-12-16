@@ -1727,12 +1727,11 @@ subroutine update_volFracLiq_derivatives
    ! check infiltration area and define saturated area
    if (scalarInfilArea < 0._rkind) then; err=20; message=trim(message)//'infiltration area less than zero'; return_flag=.true.; return; end if
   
-   ! Saturation-area limiters
-   if(surfRun_SE==homegrown_SE)then ! infiltration area based on the root zone below any ice layers
-     ixTop = ixIce + 1
+   ! Saturation-area limiters: pressure in any layer from the surface down closes infiltration, ice layers too, since a full frozen layer cannot take water
+   ixTop = 1
+   if(surfRun_SE==homegrown_SE)then ! down to the root zone
      ixBot = nRoots
-   else ! if not homegrown_SE, infiltration area based on all layers
-     ixTop = 1
+   else ! if not homegrown_SE, all layers
      ixBot = nSoil
    end if
 
