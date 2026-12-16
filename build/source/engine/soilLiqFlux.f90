@@ -1876,10 +1876,11 @@ subroutine iLayerFlux(in_iLayerFlux,out_iLayerFlux)
   real(rkind)                      :: wFrz(2)              ! frozen weight of each half-layer (-)
   real(rkind)                      :: dw_dIce(2)           ! derivative of the frozen weight w.r.t. node ice (-)
   real(rkind)                      :: kU(2),dkU(2)         ! no-ice node conductivity (m s-1) and its derivative w.r.t. the node head (s-1)
-  real(rkind)                      :: gradF(2)             ! head gradient plus gravity of the frozen part (-)
-  real(rkind)                      :: qFrz(2),qUnf(2)      ! frozen and unfrozen parts of each half-layer flux (m s-1)
-  real(rkind)                      :: qUnf_dKN(2)          ! unfrozen part w.r.t. the no-ice node conductivity (-)
-  real(rkind)                      :: qUnf_dDl(2)          ! unfrozen part w.r.t. the head difference down the half-layer (s-1)
+  real(rkind)                      :: rho(2)               ! node conductivity over its no-ice conductivity, the ice impedance carried through the half-layer (-)
+  real(rkind)                      :: sFac(2)              ! scale of each half-layer flux, 1 unfrozen and rho frozen (-)
+  real(rkind)                      :: qUnf(2)              ! no-ice fitted flux of each half-layer (m s-1)
+  real(rkind)                      :: qUnf_dKN(2)          ! no-ice flux w.r.t. the no-ice node conductivity (-)
+  real(rkind)                      :: qUnf_dDl(2)          ! no-ice flux w.r.t. the head difference down the half-layer (s-1)
   real(rkind)                      :: kEff(2)              ! effective half-layer conductivity, for the reported interface conductivity (m s-1)
   real(rkind),parameter            :: iceRamp=0.01_rkind   ! volumetric ice over which a half-layer turns from unfrozen to frozen (-)
   ! error control
@@ -2010,10 +2011,10 @@ contains
 
  subroutine update_iLayerFlux_kirchhoff
   ! **** Kirchhoff-type flux: the interface head is solved so the fluxes through the two half-layers match ****
-  ! An unfrozen half-layer carries the steady flux of an exponential K(psi) through its node and interface K (exponential
-  ! fitting), monotone in the interface head at any Peclet number. A frozen half-layer keeps its node K, since its liquid
-  ! head is set by temperature; the two blend over the first iceRamp of ice. Derivatives w.r.t. the node states follow
-  ! from the implicit function theorem on the matched fluxes.
+  ! Each half-layer carries the steady flux of an exponential K(psi) through its node and interface K (exponential
+  ! fitting), monotone in both its heads at any Peclet number. A frozen half-layer scales that no-ice flux by its node's
+  ! ice impedance rho, blended in over the first iceRamp of ice. Derivatives w.r.t. the node states follow from the
+  ! implicit function theorem on the matched fluxes.
   integer(i4b),parameter :: maxIter=60             ! maximum iterations of the interface head solve
   real(rkind),parameter  :: qTol=1.e-8_rkind       ! convergence tolerance on the flux mismatch, relative to the flux (-)
   real(rkind),parameter  :: psiTol=1.e-12_rkind    ! bracket width at which the solve stops regardless (m)
@@ -2054,11 +2055,13 @@ contains
      else
        wFrz(j) = xIce**2_i4b*(3._rkind - 2._rkind*xIce); dw_dIce(j) = 6._rkind*xIce*(1._rkind - xIce)/iceRamp
      end if
-     if (volFracIce(j) > verySmaller .and. wFrz(j) < 1._rkind) then
+     if (volFracIce(j) > verySmaller) then
        call unfrozenK(j, psiNode(j), kU(j), dkU(j))
+       rho(j) = kNode(j)/kU(j)
      else
-       kU(j) = kNode(j); dkU(j) = dK_dPsi(j)
+       kU(j) = kNode(j); dkU(j) = dK_dPsi(j); rho(j) = 1._rkind
      end if
+     sFac(j) = 1._rkind - wFrz(j)*(1._rkind - rho(j))
    end do
 
    ! every part of each half-layer flux is zero at psiNode(1)+hd(1) (upper) and psiNode(2)-hd(2) (lower), so the root lies between them
@@ -2096,18 +2099,17 @@ contains
      iLayerHydCond = 0._rkind
    end if
 
-   ! each half-layer flux w.r.t. its own node with the interface head held fixed: frozen part, unfrozen part, and the ice weight
+   ! each half-layer flux w.r.t. its own node with the interface head held fixed: the no-ice flux, the impedance, and the ice weight
    do j=1,2
      sgn = merge(1._rkind, -1._rkind, j==1)
      dIce_dPsi(j) = 0._rkind
-     if (dw_dIce(j) > 0._rkind) dIce_dPsi(j) = dIceFrozen_dPsiLiq(psiNode(j),in_iLayerFlux%nodeVolFracLiqTrial(j),volFracIce(j), &
+     if (dw_dIce(j) > 0._rkind .and. .not.in_iLayerFlux%nodeIceFixed(j)) dIce_dPsi(j) = dIceFrozen_dPsiLiq(psiNode(j),in_iLayerFlux%nodeVolFracLiqTrial(j),volFracIce(j), &
                                                 in_iLayerFlux%vGn_alpha(j),in_iLayerFlux%theta_res(j),in_iLayerFlux%theta_sat(j), &
                                                 in_iLayerFlux%vGn_n(j),in_iLayerFlux%vGn_m(j))
-     dqN_dPsi(j)  = wFrz(j)*(dK_dPsi(j)*gradF(j) + sgn*kNode(j)/hd(j)) + (1._rkind - wFrz(j))*(qUnf_dKN(j)*dkU(j) - sgn*qUnf_dDl(j)) &
-                  + (qFrz(j) - qUnf(j))*dw_dIce(j)*dIce_dPsi(j)
-     dqN_dTemp(j) = wFrz(j)*(dK_dTemp(j)*gradF(j) + sgn*kNode(j)*dPsiLiq_dTemp(j)/hd(j)) &
-                  + (1._rkind - wFrz(j))*(qUnf_dKN(j)*dkU(j) - sgn*qUnf_dDl(j))*dPsiLiq_dTemp(j) &
-                  - (qFrz(j) - qUnf(j))*dw_dIce(j)*in_iLayerFlux%dTheta_dTk(j)
+     dqN_dPsi(j)  = sFac(j)*(qUnf_dKN(j)*dkU(j) - sgn*qUnf_dDl(j)) &
+                  + qUnf(j)*(wFrz(j)*(dK_dPsi(j) - rho(j)*dkU(j))/kU(j) + (rho(j) - 1._rkind)*dw_dIce(j)*dIce_dPsi(j))
+     dqN_dTemp(j) = sFac(j)*(qUnf_dKN(j)*dkU(j) - sgn*qUnf_dDl(j))*dPsiLiq_dTemp(j) &
+                  + qUnf(j)*(wFrz(j)*(dK_dTemp(j) - rho(j)*dkU(j)*dPsiLiq_dTemp(j))/kU(j) - (rho(j) - 1._rkind)*dw_dIce(j)*in_iLayerFlux%dTheta_dTk(j))
    end do
    if (abs(dg) > verySmaller) then
      dq_dHydStateAbove = -dqN_dPsi(1) *dqF(2)/dg
@@ -2126,7 +2128,7 @@ contains
   ! **** fluxes through the two half-layers, and their derivatives w.r.t. the interface head psiF (m) ****
   real(rkind),intent(in) :: psiF
   real(rkind) :: kF,dkF               ! no-ice conductivity at the interface and its derivative (m s-1, s-1)
-  real(rkind) :: dqFrz_dF,dqUnf_dF    ! frozen and unfrozen parts w.r.t. the interface head (s-1)
+  real(rkind) :: dqUnf_dF             ! no-ice flux w.r.t. the interface head (s-1)
   real(rkind) :: aF                   ! log slope of K, used where the half-layer head difference vanishes (m-1)
   real(rkind) :: dKt,dKb              ! unfrozen part w.r.t. the top and bottom conductivities (-)
   integer(i4b) :: j
@@ -2135,29 +2137,18 @@ contains
    kNode   => in_iLayerFlux % nodeHydCondTrial        & ! hydraulic conductivity at the soil nodes (m s-1)
   &)
    do j=1,2
+     call unfrozenK(j, psiF, kF, dkF)
+     aF = 0.5_rkind*(dkF/kF + dkU(j)/kU(j))
      if (j==1) then
-       gradF(1) = (psiNode(1) - psiF)/hd(1) + 1._rkind; dqFrz_dF = -kNode(1)/hd(1)
+       call fittedFlux(kU(1), kF, psiF - psiNode(1), hd(1), aF, qUnf(1), dKt, dKb, qUnf_dDl(1))
+       qUnf_dKN(1) = dKt; dqUnf_dF = dKb*dkF + qUnf_dDl(1)
      else
-       gradF(2) = (psiF - psiNode(2))/hd(2) + 1._rkind; dqFrz_dF =  kNode(2)/hd(2)
+       call fittedFlux(kF, kU(2), psiNode(2) - psiF, hd(2), aF, qUnf(2), dKt, dKb, qUnf_dDl(2))
+       qUnf_dKN(2) = dKb; dqUnf_dF = dKt*dkF - qUnf_dDl(2)
      end if
-     qFrz(j) = kNode(j)*gradF(j)
-     if (wFrz(j) < 1._rkind) then
-       call unfrozenK(j, psiF, kF, dkF)
-       aF = 0.5_rkind*(dkF/kF + dkU(j)/kU(j))
-       if (j==1) then
-         call fittedFlux(kU(1), kF, psiF - psiNode(1), hd(1), aF, qUnf(1), dKt, dKb, qUnf_dDl(1))
-         qUnf_dKN(1) = dKt; dqUnf_dF = dKb*dkF + qUnf_dDl(1)
-       else
-         call fittedFlux(kF, kU(2), psiNode(2) - psiF, hd(2), aF, qUnf(2), dKt, dKb, qUnf_dDl(2))
-         qUnf_dKN(2) = dKb; dqUnf_dF = dKt*dkF - qUnf_dDl(2)
-       end if
-       kEff(j) = wFrz(j)*kNode(j) + (1._rkind - wFrz(j))*logMean(kU(j), kF)
-     else
-       qUnf(j) = qFrz(j); qUnf_dKN(j) = 0._rkind; qUnf_dDl(j) = 0._rkind; dqUnf_dF = 0._rkind
-       kEff(j) = kNode(j)
-     end if
-     q(j)   = wFrz(j)*qFrz(j)  + (1._rkind - wFrz(j))*qUnf(j)
-     dqF(j) = wFrz(j)*dqFrz_dF + (1._rkind - wFrz(j))*dqUnf_dF
+     kEff(j) = sFac(j)*logMean(kU(j), kF)
+     q(j)    = sFac(j)*qUnf(j)
+     dqF(j)  = sFac(j)*dqUnf_dF
    end do
   end associate
  end subroutine halfFluxes
