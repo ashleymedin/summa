@@ -470,3 +470,5 @@ AFTER tag of v4.0.0-exp-Sundials
  114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, logMean, or a Kirchhoff-type half-layer solve (halfLayer, halfLayerFrz, halfLayerCap), commit 094e4d86 Dec 16, 2026
  114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits 094e4d86 and 7c3c2b97 Dec 16, 2026
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.
+     - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit db645454 Dec 16, 2026
+-116) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit ea2d221c Dec 16, 2026
