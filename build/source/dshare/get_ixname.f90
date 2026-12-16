@@ -102,6 +102,7 @@ contains
   case('surfRun_SE'      ); get_ixdecisions=iLookDECISIONS%surfRun_SE  ! choice of parameterization for saturation excess surface runoff
   case('read_force'      ); get_ixdecisions=iLookDECISIONS%read_force  ! method used to read forcing data (per step or full read)
   case('write_buff'      ); get_ixdecisions=iLookDECISIONS%write_buff  ! method used to buffer writing of model output (none, full)
+  case('ifcHydCond'      ); get_ixdecisions=iLookDECISIONS%ifcHydCond  ! choice of hydraulic conductivity at soil layer interfaces
   ! get to here if cannot find the variable
   case default
    get_ixdecisions = integerMissing

@@ -176,6 +176,15 @@ integer(i4b),parameter,public :: readFullSeries       = 362    ! read full forci
 ! look-up values for the buffered write of model output
 integer(i4b),parameter,public :: writePerStep         = 371    ! write data per time step (default)
 integer(i4b),parameter,public :: writeFullSeries      = 372    ! write all data for a given output file
+! look-up values for the choice of hydraulic conductivity at soil layer interfaces
+integer(i4b),parameter,public :: arithMeanK           = 401    ! arithmetic mean of the two node conductivities
+integer(i4b),parameter,public :: geomMeanK            = 402    ! geometric mean of the two node conductivities
+integer(i4b),parameter,public :: halfLayerK           = 403    ! interface head solved so the fluxes through the two half-layers match
+integer(i4b),parameter,public :: logMeanK             = 404    ! logarithmic mean of the two node conductivities
+integer(i4b),parameter,public :: halfLayerIceK        = 405    ! as halfLayerK, with the ice impedance interpolated log-linearly to the interface
+integer(i4b),parameter,public :: geomIceK             = 406    ! arithmetic mean of the matrix conductivities times the geometric mean of the ice impedances
+integer(i4b),parameter,public :: halfLayerFrzK        = 407    ! as halfLayerK, with a frozen half-layer held at its node conductivity
+integer(i4b),parameter,public :: halfLayerCapK        = 408    ! as halfLayerK, with interface K no wetter than the Clapeyron head at the interface temperature
 
 ! ----------------------------------------------------------------------------------------------------------- 
 contains
@@ -733,6 +742,20 @@ subroutine mDecisions(err,message)
     case('writeFullSeries'               );  model_decisions(iLookDECISIONS%write_buff)%iDecision = writeFullSeries ! write all data for a given output file
     case default
       err=10; message=trim(message)//"unknown option for method used to write model output [option="//trim(model_decisions(iLookDECISIONS%write_buff)%cDecision)//"]"; return
+  end select
+
+  ! hydraulic conductivity at soil layer interfaces
+  select case(trim(model_decisions(iLookDECISIONS%ifcHydCond)%cDecision))
+    case('arithMean','notPopulatedYet'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = arithMeanK
+    case('geomMean' ); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = geomMeanK
+    case('halfLayer'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = halfLayerK
+    case('logMean'  ); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = logMeanK
+    case('halfLayerIce'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = halfLayerIceK
+    case('geomIce'  ); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = geomIceK
+    case('halfLayerFrz'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = halfLayerFrzK
+    case('halfLayerCap'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = halfLayerCapK
+    case default
+      err=10; message=trim(message)//"unknown option for the interface hydraulic conductivity [option="//trim(model_decisions(iLookDECISIONS%ifcHydCond)%cDecision)//"]"; return
   end select
 
   ! -----------------------------------------------------------------------------------------------------------------------------------------------
