@@ -753,7 +753,8 @@ contains
      dK_dPsi__noIce        = dHydCond_dPsi(scalarMatricHeadLiqTrial,scalarSatHydCond,vGn_alpha,vGn_n,vGn_m)
      dHydCondMicro_dTemp   = dPsiLiq_dTemp*dK_dPsi__noIce  ! m s-1 K-1
      ! at fixed temperature more total water is more ice, which raises the liquid head (liquidHead) and the impedance
-     dIce_dPsiLiq = dIceFrozen_dPsiLiq(scalarMatricHeadLiqTrial,scalarVolFracLiqTrial,scalarVolFracIceTrial,vGn_alpha,theta_res,theta_sat,vGn_n,vGn_m)
+     dIce_dPsiLiq = 0._rkind ! ice held fixed when the liquid head is the state
+     if (.not.in_diagv_node%iceFixed) dIce_dPsiLiq = dIceFrozen_dPsiLiq(scalarMatricHeadLiqTrial,scalarVolFracLiqTrial,scalarVolFracIceTrial,vGn_alpha,theta_res,theta_sat,vGn_n,vGn_m)
      dHydCondMicro_dMatric = -hydCond_noIce*log(10._rkind)*f_impede*iceImpedeFac*dIce_dPsiLiq + dK_dPsi__noIce*iceImpedeFac
    else
      dHydCondMicro_dTemp   = 0._rkind
