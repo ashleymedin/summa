@@ -56,6 +56,7 @@ USE globalData,only:realMissing     ! missing real number
 ! layer types
 USE globalData,only:iname_snow      ! named variables for snow
 USE globalData,only:iname_soil      ! named variables for soil
+USE globalData,only:iname_lmpLayer  ! named variable for the liquid matric potential state of soil layers
 USE globalData,only:iname_glce      ! named variables for glacier ice
 USE globalData,only:iname_lake      ! named variables for lake
 USE globalData,only:stream          ! horizontal domain type for a stream reach
@@ -1046,6 +1047,9 @@ contains
   call in_soilLiqFlux%initialize(nSnow,nLake,nSoilHyd,firstSplitOper,scalarSolution,firstFluxCall,scalarAquiferStorageTrial,&
                                 mLayerTempTrial,mLayerMatricHeadTrial,mLayerMatricHeadLiqTrial,mLayerVolFracLiqTrial,mLayerVolFracIceTrial,&
                                 flux_data,deriv_data)
+  associate(ixStateType => indx_data%var(iLookINDEX%ixStateType)%dat, ixHydLayer => indx_data%var(iLookINDEX%ixHydLayer)%dat(nSnow+nLake+1:nSnow+nLake+nSoilHyd))
+   in_soilLiqFlux%mLayerIceFixed = (ixStateType(ixHydLayer)==iname_lmpLayer) ! the mass split solves the liquid head with ice fixed
+  end associate
   call io_soilLiqFlux%initialize(nSoilHyd,dHydCond_dMatric,flux_data,diag_data,deriv_data)
  end subroutine initialize_soilLiqFlux
 
