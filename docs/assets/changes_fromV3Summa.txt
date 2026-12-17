@@ -367,8 +367,8 @@ AFTER tag of v4.0.0-exp-Sundials
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits f84d3b63, 545d5491, f81c3575 and fd9eebb5 Dec 8, 2026
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits f900c1ae, cf840074 and 63f9c9a6 Dec 9, 2026
  109) New decision choice thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit adbda94e Dec 9, 2026
- 114) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits bce3ef5f and da4eccc1 Dec 16, 2026
+ 110) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits bce3ef5f and da4eccc1 Dec 16, 2026
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.
      - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit 6db82860 Dec 16, 2026
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit 0788aab0 Dec 16, 2026
--116) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit fb6bb53a Dec 16, 2026
+-111) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit fb6bb53a Dec 16, 2026
