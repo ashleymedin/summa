@@ -371,5 +371,4 @@ AFTER tag of v4.0.0-exp-Sundials
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.
      - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit 6db82860 Dec 16, 2026
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit 0788aab0 Dec 16, 2026
-     - kirchhoff conductivity floored at 1e-30 m/s, so very dry solver trials, where K underflows to zero, give no NaN, commit bc7132ed Dec 21, 2026
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit fb6bb53a Dec 16, 2026
