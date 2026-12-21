@@ -38,6 +38,7 @@ public::dIceImpede_dTemp
 public::hydCond_psi
 public::hydCondMP_liq
 public::dHydCond_dPsi
+public::hydCondVG
 public::volFracLiq
 public::matricHead
 public::dTheta_dPsi
@@ -300,6 +301,53 @@ function volFracLiq(psi,alpha,theta_res,theta_sat,n,m)
   end if
 end function volFracLiq
 
+
+! ******************************************************************************************************************************
+! public subroutine hydCondVG: hydCond_psi, dHydCond_dPsi, volFracLiq and dTheta_dPsi at one head, from one set of van Genuchten terms
+! ******************************************************************************************************************************
+subroutine hydCondVG(psi,k_sat,alpha,theta_res,theta_sat,n,m,k,dk,theta,dTheta)
+  implicit none
+  real(rkind),intent(in)  :: psi                  ! matric head (m)
+  real(rkind),intent(in)  :: k_sat                ! saturated hydraulic conductivity (m s-1)
+  real(rkind),intent(in)  :: alpha                ! scaling parameter (m-1)
+  real(rkind),intent(in)  :: theta_res, theta_sat ! residual water content and porosity (-)
+  real(rkind),intent(in)  :: n, m                 ! vGn "n" and "m" parameters (-)
+  real(rkind),intent(out) :: k, dk                ! hydraulic conductivity (m s-1) and its derivative w.r.t. psi (s-1)
+  real(rkind),intent(out) :: theta, dTheta        ! volumetric liquid water (-) and its derivative w.r.t. psi (m-1)
+  real(rkind) :: ap,f_x1,f_x2,xs,d_x1,d_x2,f_nm,d_nm,f_dm,d_dm,orig_val,orig_d,t,s,ds_dpsi
+
+  if (psi >= 0._rkind) then
+    k = k_sat; dk = 0._rkind; theta = theta_sat; dTheta = epsilon(psi)
+    return
+  end if
+  ap   = psi*alpha
+  f_x1 = ap**(n-1._rkind)
+  f_x2 = (1._rkind + f_x1*ap)**(-m)
+  xs   = 1._rkind + f_x1*psi*alpha
+  theta  = theta_res + (theta_sat - theta_res)*f_x2
+  dTheta = (theta_sat-theta_res) * (-m*f_x2/xs) * n*f_x1 * alpha
+  if(abs(dTheta) < epsilon(psi)) dTheta = epsilon(psi)
+  d_x1 = alpha * (n - 1._rkind)*f_x1/(psi*alpha)
+  d_x2 = alpha * n*f_x1 * (-m)*f_x2/xs
+  f_nm = (1._rkind - f_x1*f_x2)**2_i4b
+  d_nm = (-d_x1*f_x2 - f_x1*d_x2) * 2._rkind*(1._rkind - f_x1*f_x2)
+  f_dm = 1._rkind/sqrt(f_x2)
+  d_dm = alpha * n*f_x1 * (m/2._rkind)*f_dm/xs
+  orig_val = k_sat * (1._rkind - f_x1*f_x2)**2_i4b * sqrt(f_x2)
+  orig_d   = k_sat*(d_nm*f_dm - d_dm*f_nm) / (f_dm**2_i4b)
+  if (psi < -kBlendHead) then
+    k = orig_val; dk = orig_d
+  else ! blend to k_sat with a cubic smoothstep, as hydCond_psi and dHydCond_dPsi
+    t = (psi + kBlendHead) / kBlendHead
+    s = 3._rkind*t*t - 2._rkind*t*t*t
+    k = orig_val*(1._rkind - s) + k_sat*s
+    orig_val = k_sat * (f_nm / f_dm)
+    t = max(0._rkind, min(1._rkind, t))
+    s = 3._rkind*t*t - 2._rkind*t*t*t
+    ds_dpsi = (6._rkind*t*(1._rkind - t)) / kBlendHead
+    dk = orig_d*(1._rkind - s) + (k_sat - orig_val)*ds_dpsi
+  end if
+end subroutine hydCondVG
 
 ! ******************************************************************************************************************************
 ! private subroutine vgTerms: (alpha psi)**(n-1) and (1 + (alpha psi)**n)**(-m) for alpha psi >= 0, reused for repeated arguments

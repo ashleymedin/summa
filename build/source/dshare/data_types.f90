@@ -720,6 +720,7 @@ MODULE data_types
    real(rkind), allocatable :: dHydCond_dMatric(:)               ! intent(inout): derivative in hydraulic conductivity w.r.t matric head (s-1)
    real(rkind)              :: scalarInfiltration                ! intent(inout): surface infiltration rate (m s-1)
    real(rkind), allocatable :: iLayerLiqFluxSoil(:)              ! intent(inout): liquid fluxes at layer interfaces (m s-1)
+   real(rkind), allocatable :: iLayerIfcHead(:)                  ! intent(inout): matric head solved at layer interfaces by the kirchhoff flux (m)
    real(rkind), allocatable :: mLayerTranspire(:)                ! intent(inout): transpiration loss from each soil layer (m s-1)
    real(rkind), allocatable :: mLayerHydCond(:)                  ! intent(inout): hydraulic conductivity in each layer (m s-1)
    real(rkind), allocatable :: dq_dHydStateAbove(:)              ! intent(inout): derivatives in the flux w.r.t. matric head in the layer above (s-1)
@@ -991,6 +992,7 @@ MODULE data_types
    real(rkind)             :: theta_res(2)              ! soil residual volumetric water content (-)
    real(rkind)             :: theta_mp                  ! volumetric liquid water content when macropore flow begins (-)
    real(rkind)             :: mpExp                     ! empirical exponent in macropore flow equation (-)
+   real(rkind)             :: ifcHeadPrev               ! interface matric head from the last kirchhoff solve, its first guess (m)
   contains
    procedure :: initialize => initialize_in_iLayerFlux
  end type in_type_iLayerFlux
@@ -1000,6 +1002,7 @@ MODULE data_types
    real(rkind) :: iLayerHydCond      ! hydraulic conductivity at the interface between layers (m s-1)
    ! output: vertical flux at the layer interface (scalars)
    real(rkind) :: iLayerLiqFluxSoil  ! vertical flux of liquid water at the layer interface (m s-1)
+   real(rkind) :: ifcHead            ! matric head solved at the interface by the kirchhoff flux (m)
    ! output: derivatives in fluxes w.r.t. state variables -- matric head or volumetric lquid water -- in the layer above and layer below (m s-1 or s-1)
    real(rkind) :: dq_dHydStateAbove  ! derivatives in the flux w.r.t. matric head or volumetric lquid water in the layer above (m s-1 or s-1)
    real(rkind) :: dq_dHydStateBelow  ! derivatives in the flux w.r.t. matric head or volumetric lquid water in the layer below (m s-1 or s-1)
@@ -1634,6 +1637,7 @@ contains
    io_soilLiqFlux % dHydCond_dMatric       =dHydCond_dMatric       ! intent(inout): derivative in hydraulic conductivity w.r.t matric head (s-1)
    io_soilLiqFlux % scalarInfiltration     =scalarInfiltration     ! intent(inout): surface infiltration rate (m s-1)
    io_soilLiqFlux % iLayerLiqFluxSoil      =iLayerLiqFluxSoil      ! intent(inout): liquid fluxes at layer interfaces (m s-1)
+   io_soilLiqFlux % iLayerIfcHead          =diag_data%var(iLookDIAG%iLayerIfcHead)%dat ! intent(inout): kirchhoff interface matric head (m)
    io_soilLiqFlux % mLayerTranspire        =mLayerTranspire        ! intent(inout): transpiration loss from each soil layer (m s-1)
    io_soilLiqFlux % mLayerHydCond          =mLayerHydCond          ! intent(inout): hydraulic conductivity in each layer (m s-1)
   end associate
@@ -1708,6 +1712,7 @@ contains
    dHydCond_dMatric        =io_soilLiqFlux % dHydCond_dMatric         ! intent(inout): derivative in hydraulic conductivity w.r.t matric head (s-1)
    scalarInfiltration      =io_soilLiqFlux % scalarInfiltration       ! intent(inout): surface infiltration rate (m s-1)
    iLayerLiqFluxSoil       =io_soilLiqFlux % iLayerLiqFluxSoil        ! intent(inout): liquid fluxes at layer interfaces (m s-1)
+   diag_data%var(iLookDIAG%iLayerIfcHead)%dat = io_soilLiqFlux % iLayerIfcHead ! intent(inout): kirchhoff interface matric head (m)
    mLayerTranspire         =io_soilLiqFlux % mLayerTranspire          ! intent(inout): transpiration loss from each soil layer (m s-1)
    mLayerHydCond           =io_soilLiqFlux % mLayerHydCond            ! intent(inout): hydraulic conductivity in each layer (m s-1)
   end associate
@@ -2247,6 +2252,7 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
   real(rkind),intent(in) :: dHydCond_dTemp(1:nSoil)   ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
 
   in_iLayerFlux % ixIfcHydCond = model_decisions(iLookDECISIONS%ifcHydCond)%iDecision
+  in_iLayerFlux % ifcHeadPrev  = io_soilLiqFlux % iLayerIfcHead(iLayer)
   in_iLayerFlux % ifcHeight    = iLayerHeight(iLayer)
   in_iLayerFlux % iceImpedeFac = iceImpedeFac(iLayer:iLayer+1)
   in_iLayerFlux % satHydCond   = flux_data%var(iLookFLUX%mLayerSatHydCond)%dat(iLayer:iLayer+1)
@@ -2310,6 +2316,7 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
    iLayerHydCond(iLayer) = out_iLayerFlux % iLayerHydCond         ! hydraulic conductivity at the interface between layers (m s-1)
    ! intent(out): vertical flux at the layer interface (scalars)
    iLayerLiqFluxSoil(iLayer) = out_iLayerFlux % iLayerLiqFluxSoil ! vertical flux of liquid water at the layer interface (m s-1)
+   io_soilLiqFlux % iLayerIfcHead(iLayer) = out_iLayerFlux % ifcHead ! kirchhoff interface matric head (m)
    ! intent(out): derivatives in fluxes in the layer above and layer below w.r.t. ... 
    dq_dHydStateAbove(iLayer) = out_iLayerFlux % dq_dHydStateAbove ! ... matric head or volumetric lquid water in the layer above (m s-1 or s-1)
    dq_dHydStateBelow(iLayer) = out_iLayerFlux % dq_dHydStateBelow ! ... matric head or volumetric lquid water in the layer below (m s-1 or s-1)

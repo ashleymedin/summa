@@ -670,6 +670,7 @@ contains
   case('scalarActiveLayerDepth'         ); get_ixDiag = iLookDIAG%scalarActiveLayerDepth           ! thickness of the soil above the perennially frozen ground below it (m)
   ! get to here if cannot find the variable
   case('scalarSfcMeltPond'              ); get_ixDiag = iLookDIAG%scalarSfcMeltPond                ! ponded water caused by melt of the "snow without a layer" (kg m-2)
+  case('iLayerIfcHead'                  ); get_ixDiag = iLookDIAG%iLayerIfcHead                    ! matric head solved at soil layer interfaces by the kirchhoff flux (m)
   case default
    get_ixDiag = integerMissing
  end select
