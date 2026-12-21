@@ -1866,6 +1866,7 @@ subroutine iLayerFlux(in_iLayerFlux,out_iLayerFlux)
   real(rkind)                      :: qUnf_dDl(2)          ! no-ice flux w.r.t. the head difference down the half-layer (s-1)
   real(rkind)                      :: kEff(2)              ! effective half-layer conductivity, for the reported interface conductivity (m s-1)
   real(rkind),parameter            :: iceRamp=0.01_rkind   ! volumetric ice over which a half-layer turns from unfrozen to frozen (-)
+  real(rkind),parameter            :: kFloor=1.e-30_rkind  ! least conductivity the Kirchhoff flux takes, so its logs and complex steps stay finite (m s-1)
   ! error control
   logical(lgt)                     :: return_flag          ! flag for return statements
   ! ---------------------------------------------------------------------------------------------------------------------------
@@ -2042,7 +2043,7 @@ contains
        call unfrozenK(j, psiNode(j), kU(j), dkU(j))
        rho(j) = kNode(j)/kU(j)
      else
-       kU(j) = kNode(j); dkU(j) = dK_dPsi(j); rho(j) = 1._rkind
+       kU(j) = max(kNode(j), kFloor); dkU(j) = merge(dK_dPsi(j), 0._rkind, kNode(j) > kFloor); rho(j) = 1._rkind
      end if
      sFac(j) = 1._rkind - wFrz(j)*(1._rkind - rho(j))
    end do
@@ -2154,7 +2155,10 @@ contains
    mpExp   => in_iLayerFlux % mpExp                   & ! macropore exponent (-)
   &)
    theta     = volFracLiq(psi,alpha(j),tRes(j),tSat(j),vn(j),vm(j))
-   k         = max(hydCond_psi(psi,kSat(j),alpha(j),vn(j),vm(j)) + hydCondMP_liq(theta,tSat(j),tMP,mpExp,kSatMP(j),kSat(j)), tiny(1._rkind))
+   k         = hydCond_psi(psi,kSat(j),alpha(j),vn(j),vm(j)) + hydCondMP_liq(theta,tSat(j),tMP,mpExp,kSatMP(j),kSat(j))
+   if (k <= kFloor) then
+     k = kFloor; dk = 0._rkind; return
+   end if
    dKmp_dPsi = 0._rkind
    if (theta > tMP) dKmp_dPsi = dTheta_dPsi(psi,alpha(j),tRes(j),tSat(j),vn(j),vm(j))*(kSatMP(j)-kSat(j))/(tSat(j)-tMP) &
                                *mpExp*((theta-tMP)/(tSat(j)-tMP))**(mpExp-1._rkind)
