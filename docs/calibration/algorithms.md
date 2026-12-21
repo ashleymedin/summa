@@ -103,32 +103,6 @@ slowest trial. Choose `population_size` as a multiple of the workers (ranks - 1)
 e.g. 89 or 178 on 90 ranks; the calibration prints a warning when it is not.
 Asynchronous trials (below) remove both waits.
 
-### Surrogate screening
-
-```toml
-[calibration.nsga2]
-surrogate_pool = 2     # candidates bred per trial run; 1 (the default) is off
-surrogate_kappa = 1.0  # standard deviations of uncertainty credited to a candidate
-```
-
-From the third generation on, NSGA-II breeds `surrogate_pool` times the
-population, fits a Gaussian process to each target over every finished trial,
-and runs only a population's worth of candidates, picked on the estimate, mean
-minus `surrogate_kappa` standard deviations. Three quarters of the places go
-to the targets in turn, each taking its best-estimated candidate not yet
-picked, so every target's leaders run however many targets there are; the rest
-go by front and crowding. Each target is fitted to the ranks of its values,
-with the length scale and nugget chosen by cross-validation. The generation
-size and worker use do not change. A larger `surrogate_kappa` favours unexplored ground. Screening
-waits until 20 trials have finished without failing, and each screened
-generation logs the surrogates' cross-validated Spearman correlations.
-
-The screen is experimental. It ranks candidates well, but in a test on the
-Gulkana and Wolverine calibration (four targets, 300 trials, three seeds) the
-screened search reached no better Pareto front than a plain one at equal
-trials; it found somewhat better single-target bests. A high logged Spearman
-does not mean the screen saves trials.
-
 ### Asynchronous trials
 
 ```toml
@@ -149,8 +123,7 @@ Generation *g* is written once trials (*g*−1)·`population_size`+1 to
 first *g*·`population_size` trials; its log line and `resume` read it as usual. A
 trial's `birth_generation` is the block of `population_size` trials it was
 dispatched in. Which parents a trial is bred from depends on which trials have
-returned, so a run does not repeat from its seed. It cannot be combined with
-`surrogate_pool`.
+returned, so a run does not repeat from its seed.
 
 ### Reading the generation lines
 

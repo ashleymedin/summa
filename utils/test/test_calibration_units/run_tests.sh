@@ -25,7 +25,6 @@ $fc $flags -c \
   "$src/calibration/parameter_fields.f90" \
   "$src/calibration/parameter_constraints.f90" \
   "$src/calibration/model_calibration.f90" \
-  "$src/calibration/surrogate.f90" \
   "$src/calibration/nsga2.f90" \
   "$src/dshare/get_ixname.f90" \
   "$src/engine/apply_parameter_overrides.f90" \
@@ -35,8 +34,8 @@ $fc $flags -c \
   "$here/test_support.f90"
 objs=$(ls ./*.o)
 
-for t in test_metrics test_fields test_optimizers test_adapter test_ratio_reduction test_surrogate; do
+for t in test_metrics test_fields test_optimizers test_adapter test_ratio_reduction; do
   # shellcheck disable=SC2086
-  $fc $flags $objs "$here/$t.f90" -o "$t" ${LAPACK_LINKS:--llapack}
+  $fc $flags $objs "$here/$t.f90" -o "$t"
   "./$t"
 done
