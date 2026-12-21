@@ -19,7 +19,7 @@ overflow behaviour.
 | `test_optimizers.f90` | DDS, random sampling and NSGA-II with the same feasibility check, redrawing infeasible candidates |
 | `test_adapter.f90` | `summa_parameter_fields`: reading SUMMA parameter structures into fields and writing them back |
 | `test_ratio_reduction.f90` | `summa_parameter_spec` and the adapter together: chained ratios with `reference_reduction = "min"`, cycles, bad metadata, shapes |
-| `test_surrogate.f90` | The Gaussian-process surrogate ranks a smooth objective out of sample, and its uncertainty grows away from the data; the screen keeps each target's leaders |
+| `test_surrogate.f90` | The Gaussian-process surrogate ranks a smooth objective out of sample, and its uncertainty grows away from the data |
 
 `test_context.f90` stands in for `globalData` and `summa_type`, and `test_support.f90` holds shared
 check helpers. Never add either to a SUMMA build.

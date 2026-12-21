@@ -112,14 +112,12 @@ surrogate_kappa = 1.0  # standard deviations of uncertainty credited to a candid
 
 From the third generation on, NSGA-II breeds `surrogate_pool` times the
 population, fits a Gaussian process to each target over every finished trial,
-and runs only a population's worth of candidates, picked on the estimate, mean
-minus `surrogate_kappa` standard deviations. Three quarters of the places go
-to the targets in turn, each taking its best-estimated candidate not yet
-picked, so every target's leaders run however many targets there are; the rest
-go by front and crowding. Each target is fitted to the ranks of its values,
-with the length scale and nugget chosen by cross-validation. The generation
-size and worker use do not change, but each trial is more likely to be worth
-its cost, so a search can use fewer generations. A larger `surrogate_kappa` favours unexplored ground. Screening
+and runs only the population's worth of candidates that rank best on the
+estimate, mean minus `surrogate_kappa` standard deviations. Each target is
+fitted to the ranks of its values, with the length scale and nugget chosen by
+cross-validation. The generation size and worker use do not change, but each
+trial is more likely to be worth its cost, so a search can use fewer
+generations. A larger `surrogate_kappa` favours unexplored ground. Screening
 waits until 20 trials have finished without failing, and each screened
 generation logs the surrogates' cross-validated Spearman correlations.
 
