@@ -46,7 +46,6 @@ module nsga2
   public :: select_survivors
   public :: make_offspring
   public :: screen_offspring
-  public :: screen_select
 
 contains
 
@@ -288,8 +287,8 @@ contains
 
   ! **************************************************************************************************
   ! Pick nKeep of a pool of candidates for real trials. A Gaussian-process surrogate of each objective
-  ! is fitted to the trials already run, and screen_select picks on its optimistic estimate, mean minus
-  ! kappa standard deviations, so unexplored ground keeps a chance.
+  ! is fitted to the trials already run; candidates are ranked by front and crowding on its optimistic
+  ! estimate, mean minus kappa standard deviations, so unexplored ground keeps a chance.
   ! **************************************************************************************************
   subroutine screen_offspring(search,xDone,fDone,pool,kappa,keep,gp_cv,err,message)
     implicit none
@@ -302,7 +301,8 @@ contains
     real(rkind),                 intent(out) :: gp_cv(:)      ! cross-validated Spearman of each objective's surrogate
     integer(i4b),                intent(out) :: err
     character(*),                intent(out) :: message
-    real(rkind),  allocatable :: zDone(:,:),zPool(:,:),est(:,:),mean(:),sd(:)
+    real(rkind),  allocatable :: zDone(:,:),zPool(:,:),est(:,:),mean(:),sd(:),distance(:)
+    integer(i4b), allocatable :: rank(:)
     type(gp_model) :: gp
     integer(i4b) :: k
     character(len=1024) :: cmessage
@@ -312,7 +312,7 @@ contains
     call scale_to_search(search,xDone,zDone,err,cmessage)
     if(err==0) call scale_to_search(search,pool,zPool,err,cmessage)
     if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-    allocate(est(size(fDone,1),size(pool,2)))
+    allocate(est(size(fDone,1),size(pool,2)),rank(size(keep)),distance(size(keep)))
     do k=1,size(fDone,1)
       call gp_fit(zDone,fDone(k,:),gp,err,cmessage)
       if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
@@ -320,46 +320,8 @@ contains
       est(k,:)=mean-kappa*sd
       gp_cv(k)=gp%cv
     enddo
-    call screen_select(est,keep)
+    call select_survivors(est,size(keep),keep,rank,distance)
   end subroutine screen_offspring
-
-  ! **************************************************************************************************
-  ! Pick size(keep) candidates on estimated objectives, smaller is better. Three quarters of the places
-  ! go round robin, each objective in turn taking its best untaken candidate, so every objective's
-  ! leaders run; the rest go by front and crowding over the candidates left.
-  ! **************************************************************************************************
-  subroutine screen_select(est,keep)
-    implicit none
-    real(rkind),  intent(in)  :: est(:,:)        ! estimated objectives (nObjective,nPool)
-    integer(i4b), intent(out) :: keep(:)         ! positions in est of the picked candidates
-    integer(i4b), allocatable :: order(:,:)      ! candidates sorted on each objective
-    integer(i4b), allocatable :: next(:)         ! next place to look in each objective's order
-    integer(i4b), allocatable :: rest(:),pick(:),rank(:)
-    real(rkind),  allocatable :: distance(:)
-    logical(lgt), allocatable :: taken(:)
-    integer(i4b) :: i,k,nTurn
-
-    allocate(order(size(est,1),size(est,2)),next(size(est,1)),taken(size(est,2)))
-    do k=1,size(est,1)
-      order(k,:)=sort_index(est(k,:))
-    enddo
-    next=1
-    taken=.false.
-    nTurn=nint(0.75_rkind*size(keep))
-    do i=1,nTurn
-      k=mod(i-1,size(est,1))+1
-      do while(taken(order(k,next(k))))
-        next(k)=next(k)+1
-      enddo
-      keep(i)=order(k,next(k))
-      taken(keep(i))=.true.
-    enddo
-    if(nTurn == size(keep)) return
-    rest=pack([(i,i=1,size(est,2))],.not.taken)
-    allocate(pick(size(keep)-nTurn),rank(size(keep)-nTurn),distance(size(keep)-nTurn))
-    call select_survivors(est(:,rest),size(pick),pick,rank,distance)
-    keep(nTurn+1:)=rest(pick)
-  end subroutine screen_select
 
   ! **************************************************************************************************
   ! Physical decision vectors in the transformed search space, scaled to [0,1]; fixed variables are 0.
