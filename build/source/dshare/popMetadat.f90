@@ -598,6 +598,7 @@ subroutine popMetadat(err,message)
   diag_meta(iLookDIAG%scalarWetlandFullArea)           = var_info('scalarWetlandFullArea'          , 'area of the wetland filled to its outlet'                        , 'm2'              , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   diag_meta(iLookDIAG%scalarWetlandFullDepth)          = var_info('scalarWetlandFullDepth'         , 'mean liquid depth of the wetland filled to its outlet'           , 'm'               , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   diag_meta(iLookDIAG%scalarSfcMeltPond)               = var_info('scalarSfcMeltPond'              , 'ponded water caused by melt of the "snow without a layer"'        , 'kg m-2'          , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  diag_meta(iLookDIAG%iLayerIfcHead)                   = var_info('iLayerIfcHead'                  , 'matric head solved at soil layer interfaces by the kirchhoff flux' , 'm'               , get_ixVarType('ifcSoil'), iMissVec, iMissVec, .false.)
   ! -----
   ! * local model fluxes...
   ! -----------------------
