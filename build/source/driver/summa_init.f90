@@ -523,6 +523,8 @@ contains
     USE summa_util,       only: getCommandArguments
     USE summaFileManager, only: summa_SetTimesDirsAndFiles
     USE summa_globalData, only: summa_defineGlobalData
+    USE globalData,       only: outFreq
+    USE var_lookup,       only: iLookFREQ
 #ifdef TOML_ACTIVE
     USE summa_config,     only: read_summa_config
 #endif
@@ -572,6 +574,9 @@ contains
     ! define global data (parameters, metadata)
     call summa_defineGlobalData(err, cmessage)
     if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+
+    ! routed streamflow and scored target series are written to the timestep file, whatever outputControl asks for
+    if(config%write_timeseries .and. (config%use_mizuroute .or. allocated(config%calib%targets))) outFreq(iLookFREQ%timestep)=.true.
  
   end subroutine init_config
 
