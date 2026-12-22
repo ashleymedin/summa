@@ -745,6 +745,7 @@ MODULE data_types
    real(rkind), allocatable :: mLayerVolFracIceTrial(:)          ! intent(in):    volumetric fraction of ice (-)
    real(rkind), allocatable :: mLayerdTheta_dTk(:)               ! intent(in):    derivative in volumetric liquid water content w.r.t. temperature (K-1)
    real(rkind), allocatable :: dPsiLiq_dTemp(:)                  ! intent(in):    derivative in liquid water matric potential w.r.t. temperature (m K-1)
+   logical(lgt), allocatable :: mLayerIceFixed(:)                ! intent(in):    ice held fixed, the hydrology state being the liquid head (mass split)
    real(rkind)              :: dCanopyTrans_dCanWat              ! intent(in):    derivative in canopy transpiration w.r.t. canopy total water content (s-1)
    real(rkind)              :: dCanopyTrans_dTCanair             ! intent(in):    derivative in canopy transpiration w.r.t. canopy air temperature (kg m-2 s-1 K-1)
    real(rkind)              :: dCanopyTrans_dTCanopy             ! intent(in):    derivative in canopy transpiration w.r.t. canopy temperature (kg m-2 s-1 K-1)
@@ -880,6 +881,7 @@ MODULE data_types
    real(rkind)            :: scalarMatricHeadLiqTrial  ! liquid matric head in each layer (m)
    real(rkind)            :: scalarVolFracLiqTrial     ! volumetric fraction of liquid water in a given layer (-)
    real(rkind)            :: scalarVolFracIceTrial     ! volumetric fraction of ice in a given layer (-)
+   logical(lgt)           :: iceFixed                  ! ice held fixed, the hydrology state being the liquid head
    ! input: pre-computed derivatives
    real(rkind)            :: dTheta_dTk                ! derivative in volumetric liquid water content w.r.t. temperature (K-1)
    real(rkind)            :: dPsiLiq_dTemp             ! derivative in liquid water matric potential w.r.t. temperature (m K-1)
@@ -1016,6 +1018,10 @@ MODULE data_types
  type, public :: in_type_iLayerFlux ! intent(in) data
    ! input: state variables
    real(rkind)             :: nodeMatricHeadLiqTrial(2) ! liquid matric head at the soil nodes (m)
+   real(rkind)             :: nodeVolFracLiqTrial(2)    ! volumetric liquid water at the soil nodes (-)
+   real(rkind)             :: nodeVolFracIceTrial(2)    ! volumetric ice at the soil nodes (-)
+   logical(lgt)            :: nodeIceFixed(2)           ! ice held fixed at the soil nodes, the hydrology state being the liquid head
+   real(rkind)             :: dTheta_dTk(2)             ! derivative in volumetric liquid water w.r.t. temperature at the soil nodes (K-1)
    ! input: model coordinate variables
    real(rkind)             :: nodeHeight(2)             ! height at the mid-point of the lower layer (m)
    ! input: temperature derivatives
@@ -1025,6 +1031,19 @@ MODULE data_types
    real(rkind)             :: nodeHydCondTrial(2)       ! hydraulic conductivity at layer mid-points (m s-1)
     ! input: transmittance derivatives
    real(rkind)             :: dHydCond_dMatric(2)       ! derivative in hydraulic conductivity w.r.t matric head (m s-1)
+   ! input: interface conductivity method, and what the Kirchhoff flux needs
+   integer(i4b)            :: ixIfcHydCond              ! index of the interface hydraulic conductivity method
+   real(rkind)             :: ifcHeight                 ! height of the interface (m)
+   real(rkind)             :: iceImpedeFac(2)           ! ice impedence factor at the soil nodes (-)
+   real(rkind)             :: satHydCond(2)             ! saturated hydraulic conductivity of the two layers (m s-1)
+   real(rkind)             :: satHydCondMP(2)           ! saturated hydraulic conductivity of macropores of the two layers (m s-1)
+   real(rkind)             :: vGn_alpha(2)              ! van Genuchten "alpha" parameter (m-1)
+   real(rkind)             :: vGn_n(2)                  ! van Genuchten "n" parameter (-)
+   real(rkind)             :: vGn_m(2)                  ! van Genuchten "m" parameter (-)
+   real(rkind)             :: theta_sat(2)              ! soil porosity (-)
+   real(rkind)             :: theta_res(2)              ! soil residual volumetric water content (-)
+   real(rkind)             :: theta_mp                  ! volumetric liquid water content when macropore flow begins (-)
+   real(rkind)             :: mpExp                     ! empirical exponent in macropore flow equation (-)
   contains
    procedure :: initialize => initialize_in_iLayerFlux
  end type in_type_iLayerFlux
@@ -1989,6 +2008,7 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
    in_diagv_node % scalarMatricHeadLiqTrial = mLayerMatricHeadLiqTrial(iSoil) ! liquid matric head in each layer (m)
    in_diagv_node % scalarVolFracLiqTrial    = mLayerVolFracLiqTrial(iSoil)    ! volumetric fraction of liquid water in a given layer (-)
    in_diagv_node % scalarVolFracIceTrial    = mLayerVolFracIceTrial(iSoil)    ! volumetric fraction of ice in a given layer (-)
+   in_diagv_node % iceFixed                 = in_soilLiqFlux % mLayerIceFixed(iSoil) ! ice held fixed in a given layer
    in_diagv_node % dTheta_dTk               = mLayerdTheta_dTk(iSoil)         ! derivative in volumetric liquid water content w.r.t. temperature (K-1)
    in_diagv_node % dPsiLiq_dTemp            = dPsiLiq_dTemp(iSoil)            ! derivative in liquid water matric potential w.r.t. temperature (m K-1)
    ! input: soil parameters
@@ -2285,14 +2305,34 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
 
  ! **** iLayerFlux ****
  subroutine initialize_in_iLayerFlux(in_iLayerFlux,iLayer,nSoil,ibeg,iend,in_soilLiqFlux,io_soilLiqFlux,&
-                                    &prog_data,dHydCond_dTemp)
+                                    &model_decisions,prog_data,mpar_data,flux_data,diag_data,&
+                                    &iLayerHeight,iceImpedeFac,dHydCond_dTemp)
   class(in_type_iLayerFlux),intent(out) :: in_iLayerFlux ! class object for input iLayerFlux variables
   integer(i4b),intent(in)               :: nSoil,iLayer  ! number of soil layers and index
   integer(i4b),intent(in)               :: ibeg,iend     ! start and end indices of the soil layers in concatanated snow-lake-soil-glce vector
   type(in_type_soilLiqFlux),intent(in)  :: in_soilLiqFlux ! input class object for soilLiqFlux
   type(io_type_soilLiqFlux),intent(in)  :: io_soilLiqFlux ! input-output class object for soilLiqFlux
+  type(model_options),intent(in)        :: model_decisions(maxvarDecisions) ! the model decision structure
   type(var_dlength),intent(in)          :: prog_data     ! prognostic variables for a local HRU
+  type(var_dlength),intent(in)          :: mpar_data     ! model parameters
+  type(var_dlength),intent(in)          :: flux_data     ! model fluxes for a local HRU
+  type(var_dlength),intent(in)          :: diag_data     ! diagnostic variables for a local HRU
+  real(rkind),intent(in) :: iLayerHeight(0:nSoil)     ! height of the layer interfaces (m)
+  real(rkind),intent(in) :: iceImpedeFac(1:nSoil)     ! ice impedence factor at layer mid-points (-)
   real(rkind),intent(in) :: dHydCond_dTemp(1:nSoil)   ! derivative in hydraulic conductivity w.r.t temperature (m s-1 K-1)
+
+  in_iLayerFlux % ixIfcHydCond = model_decisions(iLookDECISIONS%ifcHydCond)%iDecision
+  in_iLayerFlux % ifcHeight    = iLayerHeight(iLayer)
+  in_iLayerFlux % iceImpedeFac = iceImpedeFac(iLayer:iLayer+1)
+  in_iLayerFlux % satHydCond   = flux_data%var(iLookFLUX%mLayerSatHydCond)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % satHydCondMP = flux_data%var(iLookFLUX%mLayerSatHydCondMP)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % vGn_alpha    = mpar_data%var(iLookPARAM%vGn_alpha)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % vGn_n        = mpar_data%var(iLookPARAM%vGn_n)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % vGn_m        = diag_data%var(iLookDIAG%scalarVGn_m)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % theta_sat    = mpar_data%var(iLookPARAM%theta_sat)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % theta_res    = mpar_data%var(iLookPARAM%theta_res)%dat(iLayer:iLayer+1)
+  in_iLayerFlux % theta_mp     = mpar_data%var(iLookPARAM%theta_mp)%dat(1)
+  in_iLayerFlux % mpExp        = mpar_data%var(iLookPARAM%mpExp)%dat(1)
 
   associate(&
    ! intent(in): state variables (adjacent layers)
@@ -2309,6 +2349,10 @@ subroutine initialize_in_diagv_node(in_diagv_node,iSoil,in_soilLiqFlux,diag_data
   &)
    ! intent(in): state variables (adjacent layers)
    in_iLayerFlux % nodeMatricHeadLiqTrial = mLayerMatricHeadLiqTrial(iLayer:iLayer+1) ! liquid matric head at the soil nodes (m)
+   in_iLayerFlux % nodeVolFracLiqTrial    = mLayerVolFracLiqTrial(iLayer:iLayer+1)    ! volumetric liquid water at the soil nodes (-)
+   in_iLayerFlux % nodeVolFracIceTrial    = in_soilLiqFlux % mLayerVolFracIceTrial(iLayer:iLayer+1) ! volumetric ice at the soil nodes (-)
+   in_iLayerFlux % nodeIceFixed           = in_soilLiqFlux % mLayerIceFixed(iLayer:iLayer+1)        ! ice held fixed at the soil nodes
+   in_iLayerFlux % dTheta_dTk             = in_soilLiqFlux % mLayerdTheta_dTk(iLayer:iLayer+1)      ! derivative in liquid water w.r.t. temperature (K-1)
    ! intent(in): model coordinate variables (adjacent layers)
    in_iLayerFlux % nodeHeight = mLayerHeight(iLayer:iLayer+1) ! height of the soil nodes (m)
    ! intent(in): temperature derivatives

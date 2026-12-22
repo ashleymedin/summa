@@ -101,6 +101,7 @@ of which idles any workers it does not fill: 100 members on 89 workers is a roun
 of 89 then one of 11, with 78 workers idle. Each round also lasts as long as its
 slowest trial. Choose `population_size` as a multiple of the workers (ranks - 1),
 e.g. 89 or 178 on 90 ranks; the calibration prints a warning when it is not.
+Asynchronous trials (below) remove both waits.
 
 ### Surrogate screening
 
@@ -112,14 +113,44 @@ surrogate_kappa = 1.0  # standard deviations of uncertainty credited to a candid
 
 From the third generation on, NSGA-II breeds `surrogate_pool` times the
 population, fits a Gaussian process to each target over every finished trial,
-and runs only the population's worth of candidates that rank best on the
-estimate, mean minus `surrogate_kappa` standard deviations. Each target is
-fitted to the ranks of its values, with the length scale and nugget chosen by
-cross-validation. The generation size and worker use do not change, but each
-trial is more likely to be worth its cost, so a search can use fewer
-generations. A larger `surrogate_kappa` favours unexplored ground. Screening
+and runs only a population's worth of candidates, picked on the estimate, mean
+minus `surrogate_kappa` standard deviations. Three quarters of the places go
+to the targets in turn, each taking its best-estimated candidate not yet
+picked, so every target's leaders run however many targets there are; the rest
+go by front and crowding. Each target is fitted to the ranks of its values,
+with the length scale and nugget chosen by cross-validation. The generation
+size and worker use do not change. A larger `surrogate_kappa` favours unexplored ground. Screening
 waits until 20 trials have finished without failing, and each screened
 generation logs the surrogates' cross-validated Spearman correlations.
+
+The screen is experimental. It ranks candidates well, but in a test on the
+Gulkana and Wolverine calibration (four targets, 300 trials, three seeds) the
+screened search reached no better Pareto front than a plain one at equal
+trials; it found somewhat better single-target bests. A high logged Spearman
+does not mean the screen saves trials.
+
+### Asynchronous trials
+
+```toml
+[calibration.nsga2]
+asynchronous = true    # default false
+```
+
+A generational search waits for each generation's slowest trial. With
+`asynchronous = true` the search runs in steady state: a worker that returns a
+trial gets a new one at once, bred from the population selected, by front and
+crowding, over every trial finished so far. Bred trials wait only until half the
+first population has returned. The budget, the first population and the
+operators are unchanged, and `population_size` need not be a multiple of the
+workers.
+
+Generation *g* is written once trials (*g*−1)·`population_size`+1 to
+*g*·`population_size` have all returned, as the population selected from the
+first *g*·`population_size` trials; its log line and `resume` read it as usual. A
+trial's `birth_generation` is the block of `population_size` trials it was
+dispatched in. Which parents a trial is bred from depends on which trials have
+returned, so a run does not repeat from its seed. It cannot be combined with
+`surrogate_pool`.
 
 ### Reading the generation lines
 

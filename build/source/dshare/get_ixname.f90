@@ -105,6 +105,7 @@ contains
   case('deepTherml'      ); get_ixdecisions=iLookDECISIONS%deepTherml  ! choice of deep thermal state below the hydrologically active soil column
   case('hyporhTdyn'      ); get_ixdecisions=iLookDECISIONS%hyporhTdyn  ! choice of hyporheic exchange treatment in a stream domain
   case('gwTemp'          ); get_ixdecisions=iLookDECISIONS%gwTemp      ! choice of the temperature of the groundwater reaching the channel
+  case('ifcHydCond'      ); get_ixdecisions=iLookDECISIONS%ifcHydCond  ! choice of hydraulic conductivity at soil layer interfaces
   ! get to here if cannot find the variable
   case default
    get_ixdecisions = integerMissing

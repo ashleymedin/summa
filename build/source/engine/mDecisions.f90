@@ -188,6 +188,10 @@ integer(i4b),parameter,public :: aquiferTempState     = 382    ! a well-mixed te
 ! look-up values for the choice of hyporheic exchange treatment in a stream domain
 integer(i4b),parameter,public :: noHyporheic          = 391    ! none: no exchange with the bed
 integer(i4b),parameter,public :: hyporheicBed         = 392    ! a fraction of the reach inflow passes through the bed's top layer and back
+! look-up values for the choice of hydraulic conductivity at soil layer interfaces
+integer(i4b),parameter,public :: arithMeanK           = 401    ! arithmetic mean of the two node conductivities
+integer(i4b),parameter,public :: geomMeanK            = 402    ! geometric mean of the two node conductivities
+integer(i4b),parameter,public :: kirchhoffK           = 403    ! interface head solved so the fluxes through the two half-layers match
 
 ! ----------------------------------------------------------------------------------------------------------- 
 contains
@@ -768,6 +772,15 @@ subroutine mDecisions(err,message)
     case('aquiferTemp'); model_decisions(iLookDECISIONS%gwTemp)%iDecision = aquiferTempState ! a temperature carried by the aquifer store
     case default
       err=10; message=trim(message)//"unknown option for the groundwater temperature [option="//trim(model_decisions(iLookDECISIONS%gwTemp)%cDecision)//"]"; return
+  end select
+
+  ! hydraulic conductivity at soil layer interfaces
+  select case(trim(model_decisions(iLookDECISIONS%ifcHydCond)%cDecision))
+    case('arithMean','notPopulatedYet'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = arithMeanK
+    case('geomMean' ); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = geomMeanK
+    case('kirchhoff'); model_decisions(iLookDECISIONS%ifcHydCond)%iDecision = kirchhoffK
+    case default
+      err=10; message=trim(message)//"unknown option for the interface hydraulic conductivity [option="//trim(model_decisions(iLookDECISIONS%ifcHydCond)%cDecision)//"]"; return
   end select
 
   ! the deep thermal state below the hydrologically active soil column

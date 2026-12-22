@@ -671,7 +671,7 @@ contains
 
   ! **************************************************************************************************
   ! MODFLOW 6 is coupled exactly when groundwatr is "modflow" or "modLatflow": sets config%use_modflow
-  ! from the decisions file and checks the build and the &coupler file for it.
+  ! from the decisions file and checks the build and the &coupler file for it; a BMI host couples MODFLOW itself, so it stays off.
   ! **************************************************************************************************
   subroutine set_use_modflow(config, err, message)
     USE build_options,    only: modflow_active
@@ -682,28 +682,31 @@ contains
     type(config_info), intent(inout) :: config
     integer(i4b),      intent(out)   :: err
     character(*),      intent(out)   :: message
-    character(len=256)                   :: infile, option, decision
+    character(len=256)                   :: infile, option, decision, gwDecision
     character(len=linewidth),allocatable :: charline(:)
     integer(i4b)                         :: unt, i, ios
     err=0; message='set_use_modflow/'
     config%use_modflow = .false.
+    if(config%host_owns_cli) return ! a BMI host (the summa_modflow6 couplers) runs MODFLOW itself
     infile = settings_file(M_DECISIONS)
     call file_open(trim(infile),unt,err,message)
     if(err/=0) return
     call get_vlines(unt,charline,err,message)
     if(err/=0) return
     close(unt)
+    gwDecision = ''
     do i=1,size(charline)
       read(charline(i),*,iostat=ios) option, decision
-      if(ios==0 .and. trim(option)=='groundwatr') config%use_modflow = trim(decision)=='modflow' .or. trim(decision)=='modLatflow'
+      if(ios==0 .and. trim(option)=='groundwatr') gwDecision = decision
     end do
+    config%use_modflow = trim(gwDecision)=='modflow' .or. trim(gwDecision)=='modLatflow'
     if(config%use_modflow)then
       if(.not.modflow_active)then
-        message=trim(message)//'groundwatr is "'//trim(decision)//'", but this executable was not built with MODFLOW 6 support (-DUSE_MODFLOW6=ON)'
+        message=trim(message)//'groundwatr is "'//trim(gwDecision)//'", but this executable was not built with MODFLOW 6 support (-DUSE_MODFLOW6=ON)'
         err=20; return
       endif
       if(.not.allocated(config%modflow_config))then
-        message=trim(message)//'groundwatr is "'//trim(decision)//'", so modflow.config_file must name the &coupler namelist file'
+        message=trim(message)//'groundwatr is "'//trim(gwDecision)//'", so modflow.config_file must name the &coupler namelist file'
         err=20; return
       endif
       if(.not.allocated(config%modflow_run_dir)) config%modflow_run_dir = '.'

@@ -69,6 +69,9 @@ module summa_parameter_sampling
   ! parameter sampling method
   character(len=*), parameter :: sampling_method='dds'
 
+  ! NSGA-II gain that counts as improving the front, relative to the front's range
+  real(rkind), parameter :: improve_tol=1.e-3_rkind
+
   ! every trial of a calibration, kept by rank 0
   type :: trial_ledger
     real(rkind),  allocatable :: value(:,:)       ! sampled decision vector (nSampled,nSamples)
@@ -265,7 +268,6 @@ contains
   ! **************************************************************************************************
   subroutine dispatch_trials(config,instance_parallel,param_spec,search,param_name,ncid_calib, &
                              first,last,nSamples,ledger,search_state,sample_best,is_feasible,context,err,message)
-    USE calibration_output_module, only: write_calibration_output
     implicit none
     procedure(feasibility_callback) :: is_feasible
     class(*), intent(inout) :: context
@@ -287,9 +289,6 @@ contains
     integer(i4b) :: sample_id
     integer(i4b) :: next_sample
     integer(i4b) :: nActive
-    integer(i4b) :: mpi_err
-    real(rkind)  :: objective(size(ledger%objective,1))
-    logical(lgt) :: failed
     character(len=1024) :: cmessage
 
     err=0
@@ -307,32 +306,10 @@ contains
 
     ! wait for completed trials and immediately refill available workers
     do while(nActive > 0)
-      call receive_objective(objective,failed,worker,instance_parallel%comm,mpi_err)
-      call check_mpi(instance_parallel%rank,mpi_err,'unable to receive objective value')
-      nActive=nActive-1
-      ledger%nComplete=ledger%nComplete+1
-      sample_id=worker_sample(worker)
-      call date_and_time(values=ledger%end_time(:,sample_id))
-      ledger%objective(:,sample_id)=objective
-      ledger%failed(sample_id)=failed
-      if(failed) write(output_unit,'(A,I0,A,I0,A)') 'trial ',sample_id,' failed on worker ',worker, &
-                                                    '; it ranks last on every target'
-
-      call record_trial(config,sample_id,ledger,search_state,sample_best,err,cmessage)
+      call collect_trial(config,instance_parallel,search,ncid_calib,worker_sample,ledger,search_state,sample_best, &
+                         worker,sample_id,err,cmessage)
       if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-      call write_calibration_output(ncid_calib,                    &
-                                    sample_id,worker,              &
-                                    search%param_names,            &
-                                    ledger%value(:,sample_id),     &
-                                    ledger%objective(:,sample_id), &
-                                    ledger%failed(sample_id),      &
-                                    ledger%start_time(:,sample_id),&
-                                    ledger%end_time(:,sample_id),  &
-                                    err,cmessage)
-      if(err/=0)then
-        message=trim(message)//trim(cmessage)
-        call abort_mpi(instance_parallel%rank,trim(message))
-      endif
+      nActive=nActive-1
 
       if(next_sample <= last)then
         call start_trial(worker,next_sample)
@@ -348,14 +325,82 @@ contains
       integer(i4b), intent(in) :: worker,i
       call propose_trial(config,param_spec,search,i,nSamples,search_state,ledger,is_feasible,context,err,cmessage)
       if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-      call date_and_time(values=ledger%start_time(:,i))
-      call send_sample(worker,i,ledger%value(:,i),instance_parallel%comm,mpi_err)
-      call check_mpi(instance_parallel%rank,mpi_err,'unable to send parameter sample')
+      call send_trial(instance_parallel,worker,i,ledger)
       worker_sample(worker)=i
       nActive=nActive+1
     end subroutine start_trial
 
   end subroutine dispatch_trials
+
+  ! **************************************************************************************************
+  ! Wait for the next trial a worker returns, enter it in the ledger and write it to the calibration file.
+  ! **************************************************************************************************
+  subroutine collect_trial(config,instance_parallel,search,ncid_calib,worker_sample,ledger,search_state,sample_best, &
+                           worker,sample_id,err,message)
+    USE calibration_output_module, only: write_calibration_output
+    implicit none
+    type(config_info),           intent(in)    :: config
+    type(parallel_context_type), intent(in)    :: instance_parallel
+    type(parameter_search_info), intent(in)    :: search
+    integer(i4b),                intent(in)    :: ncid_calib
+    integer(i4b),                intent(in)    :: worker_sample(:)  ! trial each worker holds
+    type(trial_ledger),          intent(inout) :: ledger
+    type(search_state_type),     intent(inout) :: search_state
+    integer(i4b),                intent(inout) :: sample_best
+    integer(i4b),                intent(out)   :: worker            ! worker that returned
+    integer(i4b),                intent(out)   :: sample_id         ! trial it returned
+    integer(i4b),                intent(out)   :: err
+    character(*),                intent(out)   :: message
+    real(rkind)  :: objective(size(ledger%objective,1))
+    logical(lgt) :: failed
+    integer(i4b) :: mpi_err
+    character(len=1024) :: cmessage
+
+    err=0
+    message='collect_trial/'
+    call receive_objective(objective,failed,worker,instance_parallel%comm,mpi_err)
+    call check_mpi(instance_parallel%rank,mpi_err,'unable to receive objective value')
+    ledger%nComplete=ledger%nComplete+1
+    sample_id=worker_sample(worker)
+    call date_and_time(values=ledger%end_time(:,sample_id))
+    ledger%objective(:,sample_id)=objective
+    ledger%failed(sample_id)=failed
+    if(failed) write(output_unit,'(A,I0,A,I0,A)') 'trial ',sample_id,' failed on worker ',worker, &
+                                                  '; it ranks last on every target'
+
+    call record_trial(config,sample_id,ledger,search_state,sample_best,err,cmessage)
+    if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+    call write_calibration_output(ncid_calib,                    &
+                                  sample_id,worker,              &
+                                  search%param_names,            &
+                                  ledger%value(:,sample_id),     &
+                                  ledger%objective(:,sample_id), &
+                                  ledger%failed(sample_id),      &
+                                  ledger%start_time(:,sample_id),&
+                                  ledger%end_time(:,sample_id),  &
+                                  err,cmessage)
+    if(err/=0)then
+      message=trim(message)//trim(cmessage)
+      call abort_mpi(instance_parallel%rank,trim(message))
+    endif
+
+  end subroutine collect_trial
+
+  ! **************************************************************************************************
+  ! Stamp trial i's dispatch time and send it to a worker.
+  ! **************************************************************************************************
+  subroutine send_trial(instance_parallel,worker,i,ledger)
+    implicit none
+    type(parallel_context_type), intent(in)    :: instance_parallel
+    integer(i4b),                intent(in)    :: worker,i
+    type(trial_ledger),          intent(inout) :: ledger
+    integer(i4b) :: mpi_err
+
+    call date_and_time(values=ledger%start_time(:,i))
+    call send_sample(worker,i,ledger%value(:,i),instance_parallel%comm,mpi_err)
+    call check_mpi(instance_parallel%rank,mpi_err,'unable to send parameter sample')
+
+  end subroutine send_trial
 
   ! **************************************************************************************************
   ! Propose trial i into the ledger. DDS samples at random while it has no elite to perturb: the first
@@ -618,7 +663,6 @@ contains
     integer(i4b) :: nImprove                     ! offspring that improve on the last front
     integer(i4b) :: nStall                       ! generations in a row with none that do
     integer(i4b), allocatable :: oldFront(:)     ! sample indices of the last front
-    real(rkind), parameter :: improve_tol=1.e-3_rkind ! gain that counts, relative to the front's range
     integer(i4b) :: nDone                        ! generations read from an earlier search
     character(len=1024) :: resume_file           ! calibration file of an earlier search, if any
     real(rkind),  allocatable :: r_value(:,:),r_objective(:,:),r_distance(:,:)
@@ -643,7 +687,7 @@ contains
     if(pm < 0._rkind) pm=1._rkind/real(size(search%param_names),rkind)
     ! a generation must finish before the next is bred, so workers left over in its last round sit idle
     nWorker=instance_parallel%size-1
-    if(nWorker > 0 .and. mod(nPop,max(nWorker,1)) /= 0) &
+    if(.not.settings%asynchronous .and. nWorker > 0 .and. mod(nPop,max(nWorker,1)) /= 0) &
       write(output_unit,'(A,I0,A,I0,A,I0,A,I0,A)') 'WARNING: NSGA-II population_size = ',nPop, &
         ' is not a multiple of the ',nWorker,' workers; the last of the ',(nPop-1)/nWorker+1, &
         ' rounds of each generation leaves ',nWorker-mod(nPop,nWorker),' of them idle'
@@ -696,20 +740,25 @@ contains
       call report_generation(config,nDone,nGen,ledger%objective(:,member),rank)
     endif
 
-    do iGen=nDone+1,nGen
+    ! steady state: no generation waits for its slowest trial
+    if(settings%asynchronous)then
+      if(nDone == 0)then
+        call initial_population(config,search,search_state,nSamples,ledger%value(:,1:nPop),is_feasible,context,err,cmessage)
+        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+      endif
+      call steady_state_nsga2(config,instance_parallel,search,ncid_calib,nSamples,nDone,pm,ledger,search_state, &
+                              sample_best,f,member,rank,distance,is_feasible,context,err,cmessage)
+      if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+    endif
+
+    do iGen=nDone+1,merge(0,nGen,settings%asynchronous)
       first=(iGen-1)*nPop+1
       last=iGen*nPop
 
       ! propose the generation: an initial population, then offspring of the one before
-      if(iGen == 1 .and. trim(settings%initial_population) == 'latin_hypercube')then
-        call latin_hypercube_samples(search,ledger%value(:,first:last),is_feasible,context,err,cmessage)
+      if(iGen == 1)then
+        call initial_population(config,search,search_state,nSamples,ledger%value(:,first:last),is_feasible,context,err,cmessage)
         if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-      elseif(iGen == 1)then
-        do i=first,last
-          call generate_search_sample('random',search,search_state,1,nSamples, &
-                                      ledger%value(:,i),is_feasible,context,err,cmessage)
-          if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-        enddo
       elseif(settings%surrogate_pool > 1 .and. iGen > nLearn .and. count(.not.ledger%failed(1:first-1)) >= min_train)then
         allocate(pool(size(search%param_names),settings%surrogate_pool*nPop),picked(nPop),gp_cv(size(f,1)))
         call make_offspring(search,ledger%value(:,member),rank,distance,                         &
@@ -779,6 +828,192 @@ contains
     end associate
 
   end subroutine run_nsga2
+
+  ! **************************************************************************************************
+  ! The first NSGA-II population: a Latin hypercube or uniform random draws, each feasible.
+  ! **************************************************************************************************
+  subroutine initial_population(config,search,search_state,nSamples,values,is_feasible,context,err,message)
+    implicit none
+    procedure(feasibility_callback) :: is_feasible
+    class(*), intent(inout) :: context
+    type(config_info),           intent(in)    :: config
+    type(parameter_search_info), intent(in)    :: search
+    type(search_state_type),     intent(in)    :: search_state
+    integer(i4b),                intent(in)    :: nSamples
+    real(rkind),                 intent(out)   :: values(:,:)   ! physical values (nParam,nPop)
+    integer(i4b),                intent(out)   :: err
+    character(*),                intent(out)   :: message
+    integer(i4b) :: i
+    character(len=1024) :: cmessage
+
+    err=0
+    message='initial_population/'
+    if(trim(config%calib%nsga2%initial_population) == 'latin_hypercube')then
+      call latin_hypercube_samples(search,values,is_feasible,context,err,cmessage)
+      if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+    else
+      do i=1,size(values,2)
+        call generate_search_sample('random',search,search_state,1,nSamples, &
+                                    values(:,i),is_feasible,context,err,cmessage)
+        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+      enddo
+    endif
+  end subroutine initial_population
+
+  ! **************************************************************************************************
+  ! Steady-state NSGA-II (rank 0 only). A worker that returns a trial gets a new one at once, bred
+  ! from the population selected over every trial finished so far, so no worker waits for a
+  ! generation; bred trials wait only until half the first population has returned. Generation g is
+  ! written once trials 1..g*nPop have all returned, as the population selected from those trials, so
+  ! a later run can continue from it. A run depends on trial timing and does not repeat from its seed.
+  ! **************************************************************************************************
+  subroutine steady_state_nsga2(config,instance_parallel,search,ncid_calib,nSamples,nDone,pm,ledger,search_state, &
+                                sample_best,f,member,rank,distance,is_feasible,context,err,message)
+    USE nsga2,                     only: count_improving,select_survivors,make_offspring
+    USE summa_simulation,          only: oriented_objectives
+    USE calibration_output_module, only: write_generation_output
+    implicit none
+    procedure(feasibility_callback) :: is_feasible
+    class(*), intent(inout) :: context
+    type(config_info),           intent(in)    :: config
+    type(parallel_context_type), intent(in)    :: instance_parallel
+    type(parameter_search_info), intent(in)    :: search
+    integer(i4b),                intent(in)    :: ncid_calib
+    integer(i4b),                intent(in)    :: nSamples
+    integer(i4b),                intent(in)    :: nDone        ! generations read from an earlier search
+    real(rkind),                 intent(in)    :: pm           ! mutation probability per variable
+    type(trial_ledger),          intent(inout) :: ledger
+    type(search_state_type),     intent(inout) :: search_state
+    integer(i4b),                intent(inout) :: sample_best
+    real(rkind),                 intent(inout) :: f(:,:)       ! oriented objectives of every trial
+    integer(i4b),                intent(inout) :: member(:)    ! population of the last generation written
+    integer(i4b),                intent(inout) :: rank(:)      ! its fronts
+    real(rkind),                 intent(inout) :: distance(:)  ! its crowding distances
+    integer(i4b),                intent(out)   :: err
+    character(*),                intent(out)   :: message
+    logical(lgt) :: returned(nSamples)                       ! trials back from a worker
+    logical(lgt) :: idle(instance_parallel%size-1)           ! workers waiting for parents
+    integer(i4b) :: worker_sample(instance_parallel%size-1)  ! trial each worker holds
+    integer(i4b), allocatable :: pop(:),popRank(:)           ! population bred from, and its fronts
+    real(rkind),  allocatable :: popDistance(:)              ! its crowding distances
+    integer(i4b), allocatable :: finished(:),keep(:),oldFront(:)
+    integer(i4b) :: nPop,nGen,iGen,nPrefix,next_sample,nActive,nStall,nImprove,minParents
+    integer(i4b) :: worker,sample_id,i,first,last
+    character(len=1024) :: cmessage
+
+    err=0
+    message='steady_state_nsga2/'
+    associate(settings => config%calib%nsga2)
+    nPop=settings%population_size
+    nGen=nSamples/nPop
+    minParents=max(2,nPop/2)
+    returned=.false.
+    returned(1:nDone*nPop)=.true.
+    nPrefix=nDone*nPop
+    next_sample=nPrefix+1
+    iGen=nDone
+    nStall=0
+    nActive=0
+    idle=.false.
+    write(output_unit,'(A,I0,A)') 'NSGA-II steady state: each returning worker gets a new trial; breeding starts after ', &
+                                  minParents,' trials return'
+    if(nDone > 0) call select_population()
+
+    do worker=1,size(idle)
+      call start_next(worker)
+      if(err/=0) return
+    enddo
+
+    do while(nActive > 0)
+      call collect_trial(config,instance_parallel,search,ncid_calib,worker_sample,ledger,search_state,sample_best, &
+                         worker,sample_id,err,cmessage)
+      if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+      nActive=nActive-1
+      returned(sample_id)=.true.
+      if(ledger%failed(sample_id))then
+        f(:,sample_id)=0.1_rkind*huge(1._rkind)
+      else
+        f(:,sample_id)=oriented_objectives(config,ledger%objective(:,sample_id))
+      endif
+      call select_population()
+
+      ! write each generation whose trials have all returned
+      do while(nPrefix < nSamples)
+        if(.not.returned(nPrefix+1)) exit
+        nPrefix=nPrefix+1
+      enddo
+      do while((iGen+1)*nPop <= nPrefix)
+        iGen=iGen+1
+        call close_generation()
+        if(err/=0) return
+      enddo
+
+      ! refill the returning worker, then any waiting for parents
+      call start_next(worker)
+      if(err/=0) return
+      do i=1,size(idle)
+        if(idle(i)) call start_next(i)
+        if(err/=0) return
+      enddo
+    enddo
+
+    end associate
+
+  contains
+
+    ! the population bred from: the best nPop of every finished trial by front and crowding
+    subroutine select_population()
+      integer(i4b) :: n
+      finished=pack([(i,i=1,nSamples)],returned)
+      n=min(nPop,size(finished))
+      if(allocated(keep)) deallocate(keep,popRank,popDistance)
+      allocate(keep(n),popRank(n),popDistance(n))
+      call select_survivors(f(:,finished),n,keep,popRank,popDistance)
+      pop=finished(keep)
+    end subroutine select_population
+
+    ! breed the next trial if parents are ready, and send it to worker w
+    subroutine start_next(w)
+      integer(i4b), intent(in) :: w
+      idle(w)=.false.
+      if(next_sample > nSamples) return
+      if(next_sample > nPop)then
+        if(count(returned) < minParents)then
+          idle(w)=.true.
+          return
+        endif
+        call make_offspring(search,ledger%value(:,pop),popRank,popDistance,                         &
+                            config%calib%nsga2%crossover_probability,config%calib%nsga2%crossover_eta, &
+                            pm,config%calib%nsga2%mutation_eta,ledger%value(:,next_sample:next_sample),  &
+                            is_feasible,context,err,cmessage)
+        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+      endif
+      call send_trial(instance_parallel,w,next_sample,ledger)
+      worker_sample(w)=next_sample
+      next_sample=next_sample+1
+      nActive=nActive+1
+    end subroutine start_next
+
+    ! generation iGen: trials (iGen-1)*nPop+1..iGen*nPop, all returned
+    subroutine close_generation()
+      first=(iGen-1)*nPop+1
+      last=iGen*nPop
+      if(iGen > 1)then
+        oldFront=pack(member,rank==1)
+        nImprove=count_improving(f(:,oldFront),f(:,pack([(i,i=first,last)],.not.ledger%failed(first:last))),improve_tol)
+        nStall=merge(nStall+1,0,nImprove==0)
+      endif
+      call select_survivors(f(:,1:last),nPop,member,rank,distance)
+      call write_generation_output(ncid_calib,iGen,first,last,member,rank,distance,err,cmessage)
+      if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+      if(iGen == 1)then
+        call report_generation(config,iGen,nGen,ledger%objective(:,member),rank)
+      else
+        call report_generation(config,iGen,nGen,ledger%objective(:,member),rank,nImprove,nStall)
+      endif
+    end subroutine close_generation
+
+  end subroutine steady_state_nsga2
 
   ! **************************************************************************************************
   ! One line per generation: the size of the non-dominated front, how many offspring improved on the
@@ -898,6 +1133,10 @@ contains
         endif
         if(nsga2%surrogate_pool < 1 .or. nsga2%surrogate_kappa < 0._rkind)then
           message=trim(message)//'calibration.nsga2.surrogate_pool must be at least 1 and surrogate_kappa not negative'
+          err=20; return
+        endif
+        if(nsga2%asynchronous .and. nsga2%surrogate_pool > 1)then
+          message=trim(message)//'calibration.nsga2.asynchronous does not take a surrogate_pool above 1'
           err=20; return
         endif
         end associate

@@ -293,8 +293,7 @@ subroutine eval8summa(&
     dCm_dTk                   => deriv_data%var(iLookDERIV%dCm_dTk)%dat                    ,& ! intent(out): [dp(:)] derivative in heat capacity w.r.t. temperature (J kg-1 K-2)
     dCm_dTkCanopy             => deriv_data%var(iLookDERIV%dCm_dTkCanopy)%dat(1)           ,& ! intent(out): [dp   ] derivative in heat capacity w.r.t. canopy temperature (J kg-1 K-2)
     ! mapping
-    ixMapFull2Subset          => indx_data%var(iLookINDEX%ixMapFull2Subset)%dat            ,& ! intent(in):  [i4b(:)]mapping of full state vector to the state subset
-    ixControlVolume           => indx_data%var(iLookINDEX%ixControlVolume)%dat             ,& ! intent(in):  [i4b(:)]index of control volume for different domains (veg, snow, soil)
+    ixSoilOnlyHyd             => indx_data%var(iLookINDEX%ixSoilOnlyHyd)%dat               ,& ! intent(in):  [i4b(:)] index in the state subset for hydrology state variables in the soil domain
     ! heat capacity
     heatCapVegTrial           => diag_data%var(iLookDIAG%scalarBulkVolHeatCapVeg)%dat(1)   ,& ! intent(out): [dp]    volumetric heat capacity of vegetation canopy
     mLayerHeatCapTrial        => diag_data%var(iLookDIAG%mLayerVolHtCapBulk)%dat           ,& ! intent(out): [dp(:)] heat capacity for snow and soil
@@ -596,13 +595,9 @@ subroutine eval8summa(&
     ! NOTE: we already extracted trial matrix head and volumetric liquid water as part of the flux calculations
     nSoilHyd = nSoil - merge(indx_data%var(iLookINDEX%noThetaChange)%dat(1), 0, indx_data%var(iLookINDEX%nGlce)%dat(1)==0)
     if(nSoilHyd>0)then
-      if(scalarSolution)then
-        ixTop  = ixControlVolume(findloc(ixMapFull2Subset/=integerMissing, .true., 1)) ! layer of the first state in the subset
-        ixBot  = ixTop
-      else
-        ixTop  = 1
-        ixBot  = nSoilHyd
-      endif
+      ! layers whose hydrology is in this subset; the others keep the compression from their own split
+      ixTop  = findloc(ixSoilOnlyHyd(1:nSoilHyd)/=integerMissing, .true., 1)
+      ixBot  = findloc(ixSoilOnlyHyd(1:nSoilHyd)/=integerMissing, .true., 1, back=.true.)
       call soilCmpres(&
                       ! input:
                       dt_cur,                                 & ! intent(in):    length of the time step (seconds)
