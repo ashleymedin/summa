@@ -227,8 +227,6 @@ contains
         case('crossover_eta');         call get_value(nsga2_table, trim(keys(i)%key), nsga2%crossover_eta,         stat=istat)
         case('mutation_probability');  call get_value(nsga2_table, trim(keys(i)%key), nsga2%mutation_probability,  stat=istat)
         case('mutation_eta');          call get_value(nsga2_table, trim(keys(i)%key), nsga2%mutation_eta,          stat=istat)
-        case('surrogate_pool');        call get_value(nsga2_table, trim(keys(i)%key), nsga2%surrogate_pool,        stat=istat)
-        case('surrogate_kappa');       call get_value(nsga2_table, trim(keys(i)%key), nsga2%surrogate_kappa,       stat=istat)
         case('asynchronous');          call get_value(nsga2_table, trim(keys(i)%key), nsga2%asynchronous,          stat=istat)
         case('initial_population')
           call get_value(nsga2_table, trim(keys(i)%key), cvalue, stat=istat)

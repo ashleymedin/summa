@@ -630,8 +630,7 @@ contains
   subroutine run_nsga2(config,instance_parallel,param_spec,search,param_name,ncid_calib, &
                        nSamples,ledger,search_state,sample_best,selected_ids,is_feasible,context,err,message)
     USE nsga2,                     only: nondominated_sort,nondominated_set,count_improving
-    USE nsga2,                     only: crowding_distance,select_survivors,make_offspring,screen_offspring
-    USE surrogate,                 only: min_train
+    USE nsga2,                     only: crowding_distance,select_survivors,make_offspring
     USE summa_simulation,          only: oriented_objectives
     USE calibration_output_module, only: write_generation_output,write_pareto_front
     USE calibration_output_module, only: read_nsga2_resume,write_calibration_output
@@ -669,11 +668,6 @@ contains
     logical(lgt), allocatable :: r_failed(:)
     integer(i4b), allocatable :: r_start(:,:),r_end(:,:),r_worker(:),r_member(:,:),r_rank(:,:)
     real(rkind)  :: pm
-    integer(i4b), parameter :: nLearn=2          ! generations of real trials before the surrogate screens
-    real(rkind),  allocatable :: pool(:,:)       ! candidates bred for the surrogate to screen
-    integer(i4b), allocatable :: picked(:)       ! their positions in pool sent to trial
-    integer(i4b), allocatable :: done(:)         ! finished trials the surrogate learns from
-    real(rkind),  allocatable :: gp_cv(:)        ! cross-validated Spearman of each target's surrogate
     character(len=1024) :: cmessage
 
     err=0
@@ -759,20 +753,6 @@ contains
       if(iGen == 1)then
         call initial_population(config,search,search_state,nSamples,ledger%value(:,first:last),is_feasible,context,err,cmessage)
         if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-      elseif(settings%surrogate_pool > 1 .and. iGen > nLearn .and. count(.not.ledger%failed(1:first-1)) >= min_train)then
-        allocate(pool(size(search%param_names),settings%surrogate_pool*nPop),picked(nPop),gp_cv(size(f,1)))
-        call make_offspring(search,ledger%value(:,member),rank,distance,                         &
-                            settings%crossover_probability,settings%crossover_eta,pm,settings%mutation_eta, &
-                            pool,is_feasible,context,err,cmessage)
-        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-        done=pack([(i,i=1,first-1)],.not.ledger%failed(1:first-1))
-        call screen_offspring(search,ledger%value(:,done),f(:,done),pool,settings%surrogate_kappa, &
-                              picked,gp_cv,err,cmessage)
-        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-        ledger%value(:,first:last)=pool(:,picked)
-        write(output_unit,'(A,I0,A,I0,A,I0,A,*(F6.2,:,","))') 'NSGA-II generation ',iGen,': surrogate on ',size(done), &
-          ' trials picked ',nPop,' of the pool; cross-validated Spearman by target ',gp_cv
-        deallocate(pool,picked,gp_cv)
       else
         call make_offspring(search,ledger%value(:,member),rank,distance,                         &
                             settings%crossover_probability,settings%crossover_eta,pm,settings%mutation_eta, &
@@ -1129,14 +1109,6 @@ contains
         endif
         if(nsga2%crossover_eta < 0._rkind .or. nsga2%mutation_eta < 0._rkind)then
           message=trim(message)//'calibration.nsga2 distribution indices must not be negative'
-          err=20; return
-        endif
-        if(nsga2%surrogate_pool < 1 .or. nsga2%surrogate_kappa < 0._rkind)then
-          message=trim(message)//'calibration.nsga2.surrogate_pool must be at least 1 and surrogate_kappa not negative'
-          err=20; return
-        endif
-        if(nsga2%asynchronous .and. nsga2%surrogate_pool > 1)then
-          message=trim(message)//'calibration.nsga2.asynchronous does not take a surrogate_pool above 1'
           err=20; return
         endif
         end associate

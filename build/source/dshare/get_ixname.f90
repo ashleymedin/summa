@@ -727,6 +727,7 @@ contains
   case('scalarStreamSfcInflowTemp'      ); get_ixDiag = iLookDIAG%scalarStreamSfcInflowTemp        ! temperature of the rain plus melt entering the open water column (K)
   ! get to here if cannot find the variable
   case('scalarSfcMeltPond'              ); get_ixDiag = iLookDIAG%scalarSfcMeltPond                ! ponded water caused by melt of the "snow without a layer" (kg m-2)
+  case('iLayerIfcHead'                  ); get_ixDiag = iLookDIAG%iLayerIfcHead                    ! matric head solved at soil layer interfaces by the kirchhoff flux (m)
   case default
    get_ixDiag = integerMissing
  end select
