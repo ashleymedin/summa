@@ -1862,6 +1862,7 @@ subroutine iLayerFlux(in_iLayerFlux,out_iLayerFlux)
   real(rkind)                      :: qUnf_dKN(2)          ! no-ice flux w.r.t. the no-ice node conductivity (-)
   real(rkind)                      :: qUnf_dDl(2)          ! no-ice flux w.r.t. the head difference down the half-layer (s-1)
   real(rkind)                      :: kEff(2)              ! effective half-layer conductivity, for the reported interface conductivity (m s-1)
+  logical(lgt)                     :: sameVG               ! flag for both half-layers sharing the van Genuchten curve
   real(rkind),parameter            :: iceRamp=0.01_rkind   ! volumetric ice over which a half-layer turns from unfrozen to frozen (-)
   real(rkind),parameter            :: kFloor=1.e-30_rkind  ! least conductivity the Kirchhoff flux takes, so its logs stay finite (m s-1)
   ! error control
@@ -1999,6 +2000,7 @@ contains
   ! implicit function theorem on the matched fluxes.
   integer(i4b),parameter :: maxIter=60             ! maximum iterations of the interface head solve
   real(rkind),parameter  :: qTol=1.e-8_rkind       ! convergence tolerance on the flux mismatch, relative to the flux (-)
+  real(rkind),parameter  :: qNear=1.e-4_rkind      ! relative flux mismatch below which one linear step finishes the solve (-)
   real(rkind),parameter  :: psiTol=1.e-12_rkind    ! bracket width at which the solve stops regardless (m)
   real(rkind) :: psiF,psiLo,psiHi     ! interface head and the bracket holding its root (m)
   real(rkind) :: g,dg,step            ! flux mismatch (m s-1), its derivative (s-1), Newton step (m)
@@ -2028,6 +2030,10 @@ contains
    dz    = nodeHeight(ixLower) - nodeHeight(ixUpper)
    hd(1) = in_iLayerFlux % ifcHeight - nodeHeight(ixUpper)
    hd(2) = nodeHeight(ixLower) - in_iLayerFlux % ifcHeight
+
+   sameVG = in_iLayerFlux%vGn_alpha(1)==in_iLayerFlux%vGn_alpha(2) .and. in_iLayerFlux%vGn_n(1)==in_iLayerFlux%vGn_n(2) .and. &
+            in_iLayerFlux%vGn_m(1)==in_iLayerFlux%vGn_m(2) .and. in_iLayerFlux%theta_sat(1)==in_iLayerFlux%theta_sat(2) .and. &
+            in_iLayerFlux%theta_res(1)==in_iLayerFlux%theta_res(2)
 
    ! frozen weight of each half-layer (smoothstep in ice), and the no-ice node conductivity for its unfrozen part
    do j=1,2
@@ -2063,6 +2069,12 @@ contains
      call halfFluxes(psiF)
      g = q(1) - q(2); dg = dqF(1) - dqF(2)
      if (abs(g) <= qTol*max(abs(q(1)),abs(q(2))) .or. psiHi-psiLo < psiTol) exit
+     if (abs(g) <= qNear*max(abs(q(1)),abs(q(2))) .and. dg < 0._rkind) then ! the last Newton step, its fluxes to second order
+       step = -g/dg
+       if (psiF+step > psiLo .and. psiF+step < psiHi) then
+         psiF = psiF + step; q = q + dqF*step; exit
+       end if
+     end if
      if (g > 0._rkind) then; psiLo = psiF; else; psiHi = psiF; end if
      if (dg < 0._rkind) then; step = -g/dg; else; step = huge(1._rkind); end if
      if (psiF+step <= psiLo .or. psiF+step >= psiHi) then
@@ -2113,6 +2125,8 @@ contains
   ! **** fluxes through the two half-layers, and their derivatives w.r.t. the interface head psiF (m) ****
   real(rkind),intent(in) :: psiF
   real(rkind) :: kF,dkF               ! no-ice conductivity at the interface and its derivative (m s-1, s-1)
+  real(rkind) :: kr,dkr               ! relative conductivity at the interface and its derivative (-, m-1)
+  real(rkind) :: theta,dTh            ! no-ice water content at the interface and its derivative (-, m-1)
   real(rkind) :: dqUnf_dF             ! no-ice flux w.r.t. the interface head (s-1)
   real(rkind) :: aF                   ! log slope of K, used where the half-layer head difference vanishes (m-1)
   real(rkind) :: dKt,dKb              ! unfrozen part w.r.t. the top and bottom conductivities (-)
@@ -2123,7 +2137,8 @@ contains
    kNode   => in_iLayerFlux % nodeHydCondTrial        & ! hydraulic conductivity at the soil nodes (m s-1)
   &)
    do j=1,2
-     call unfrozenK(j, psiF, kF, dkF)
+     if (j==1 .or. .not.sameVG) call relativeK(j, psiF, kr, dkr, theta, dTh)
+     call scaleK(j, kr, dkr, theta, dTh, kF, dkF)
      aF = 0.5_rkind*(dkF/kF + dkU(j)/kU(j))
      if (j==1) then
        call fittedFlux(kU(1), kF, psiF - psiNode(1), hd(1), aF, qUnf(1), dKt, dKb, qUnf_dDl(1), kLog)
@@ -2140,32 +2155,49 @@ contains
  end subroutine halfFluxes
 
  subroutine unfrozenK(j, psi, k, dk)
-  ! **** conductivity of half-layer j's soil without ice, micropores plus macropores, and its derivative, at head psi ****
+  ! **** conductivity of half-layer j's soil without ice, and its derivative, at head psi ****
   integer(i4b),intent(in)  :: j
   real(rkind),intent(in)   :: psi           ! matric head (m)
   real(rkind),intent(out)  :: k, dk         ! conductivity (m s-1) and its derivative w.r.t. psi (s-1)
-  real(rkind) :: theta, dKmp_dPsi, kMi, dkMi, dTh
+  real(rkind) :: kr,dkr,theta,dTh
+  call relativeK(j, psi, kr, dkr, theta, dTh)
+  call scaleK(j, kr, dkr, theta, dTh, k, dk)
+ end subroutine unfrozenK
+
+ subroutine relativeK(j, psi, kr, dkr, theta, dTh)
+  ! **** micropore conductivity relative to saturation, and water content, of half-layer j's soil at head psi ****
+  integer(i4b),intent(in)  :: j
+  real(rkind),intent(in)   :: psi           ! matric head (m)
+  real(rkind),intent(out)  :: kr, dkr       ! relative conductivity (-) and its derivative w.r.t. psi (m-1)
+  real(rkind),intent(out)  :: theta, dTh    ! volumetric liquid water (-) and its derivative w.r.t. psi (m-1)
+  call hydCondVG(psi,1._rkind,in_iLayerFlux%vGn_alpha(j),in_iLayerFlux%theta_res(j),in_iLayerFlux%theta_sat(j), &
+                 in_iLayerFlux%vGn_n(j),in_iLayerFlux%vGn_m(j),kr,dkr,theta,dTh)
+ end subroutine relativeK
+
+ subroutine scaleK(j, kr, dkr, theta, dTh, k, dk)
+  ! **** micropore plus macropore conductivity of half-layer j's soil, and its derivative, from relativeK ****
+  integer(i4b),intent(in)  :: j
+  real(rkind),intent(in)   :: kr, dkr       ! relative conductivity (-) and its derivative w.r.t. psi (m-1)
+  real(rkind),intent(in)   :: theta, dTh    ! volumetric liquid water (-) and its derivative w.r.t. psi (m-1)
+  real(rkind),intent(out)  :: k, dk         ! conductivity (m s-1) and its derivative w.r.t. psi (s-1)
+  real(rkind) :: kMP                        ! macropore conductivity (m s-1)
   associate(&
    kSat    => in_iLayerFlux % satHydCond            , & ! saturated hydraulic conductivity (m s-1)
    kSatMP  => in_iLayerFlux % satHydCondMP          , & ! saturated hydraulic conductivity of macropores (m s-1)
-   alpha   => in_iLayerFlux % vGn_alpha             , & ! van Genuchten "alpha" (m-1)
-   vn      => in_iLayerFlux % vGn_n                 , & ! van Genuchten "n" (-)
-   vm      => in_iLayerFlux % vGn_m                 , & ! van Genuchten "m" (-)
    tSat    => in_iLayerFlux % theta_sat             , & ! porosity (-)
-   tRes    => in_iLayerFlux % theta_res             , & ! residual water content (-)
    tMP     => in_iLayerFlux % theta_mp              , & ! water content where macropore flow begins (-)
    mpExp   => in_iLayerFlux % mpExp                   & ! macropore exponent (-)
   &)
-   call hydCondVG(psi,kSat(j),alpha(j),tRes(j),tSat(j),vn(j),vm(j),kMi,dkMi,theta,dTh)
-   k         = kMi + hydCondMP_liq(theta,tSat(j),tMP,mpExp,kSatMP(j),kSat(j))
-   if (k <= kFloor) then
-     k = kFloor; dk = 0._rkind; return
+   k = kSat(j)*kr; dk = kSat(j)*dkr
+   if (theta > tMP) then
+     kMP = hydCondMP_liq(theta,tSat(j),tMP,mpExp,kSatMP(j),kSat(j))
+     k = k + kMP; dk = dk + dTh*mpExp*kMP/(theta-tMP)
    end if
-   dKmp_dPsi = 0._rkind
-   if (theta > tMP) dKmp_dPsi = dTh*(kSatMP(j)-kSat(j))/(tSat(j)-tMP)*mpExp*((theta-tMP)/(tSat(j)-tMP))**(mpExp-1._rkind)
-   dk        = dkMi + dKmp_dPsi
+   if (k <= kFloor) then
+     k = kFloor; dk = 0._rkind
+   end if
   end associate
- end subroutine unfrozenK
+ end subroutine scaleK
 
  subroutine finalize_iLayerFlux
   ! **** Finalize operations for iLayerFlux ****
