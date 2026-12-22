@@ -17,7 +17,6 @@ Paths below are relative to `build/source/`.
 | `calibration/parameter_constraints.f90` | Ordered physical-field checks and endpoint gap envelopes |
 | `calibration/model_calibration.f90` | Generic context and optimizer-facing feasibility callback |
 | `calibration/nsga2.f90` | Evolutionary operators, nondomination ranking, and population selection |
-| `calibration/surrogate.f90` | Gaussian-process surrogate that screens NSGA-II offspring |
 | `calibration/summa_parameter_spec.f90` | Resolve SUMMA names, metadata, bounds, qualifiers, and fixed references |
 | `calibration/summa_parameter_fields.f90` | Map native SUMMA storage to fields and apply accepted samples |
 | `calibration/summa_parameter_sampling.f90` | Coordinator/worker search execution and MPI trial messages |

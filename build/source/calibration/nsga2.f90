@@ -34,7 +34,6 @@ module nsga2
   USE parameter_search, only: transform_parameter
   USE parameter_search, only: inverse_transform_parameter
   USE parameter_search, only: feasibility_callback
-  USE surrogate,        only: gp_model,gp_fit,gp_predict,sort_index
 
   implicit none
   private
@@ -45,8 +44,6 @@ module nsga2
   public :: crowding_distance
   public :: select_survivors
   public :: make_offspring
-  public :: screen_offspring
-  public :: screen_select
 
 contains
 
@@ -237,8 +234,9 @@ contains
     logical(lgt), allocatable :: active(:)       ! variables with room to vary
     real(rkind)  :: c(size(parents,1),2)         ! one pair of children, scaled
     real(rkind)  :: x(size(parents,1))           ! one child, physical
-    integer(i4b) :: nParam,nChild,iChild,iPair,iTry,d,p1,p2
+    integer(i4b) :: nParam,nChild,iChild,iPair,iTry,i,d,p1,p2
     integer(i4b), parameter :: maxtry=10000      ! pairs bred per child before giving up
+    real(rkind)  :: s
     character(len=1024) :: cmessage
 
     err=0
@@ -251,10 +249,17 @@ contains
     endif
 
     ! parents in the transformed search space, scaled to [0,1]
+    allocate(z(nParam,size(parents,2)),width(nParam),active(nParam))
     width=search%search_upper-search%search_lower
     active=(width > 0._rkind)
-    call scale_to_search(search,parents,z,err,cmessage)
-    if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+    do i=1,size(parents,2)
+      do d=1,nParam
+        call transform_parameter(parents(d,i),search%transformation(d),s,err,cmessage)
+        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
+        z(d,i)=0._rkind
+        if(active(d)) z(d,i)=min(max((s-search%search_lower(d))/width(d),0._rkind),1._rkind)
+      enddo
+    enddo
 
     iChild=0
     iTry=0
@@ -285,109 +290,6 @@ contains
     enddo
 
   end subroutine make_offspring
-
-  ! **************************************************************************************************
-  ! Pick nKeep of a pool of candidates for real trials. A Gaussian-process surrogate of each objective
-  ! is fitted to the trials already run, and screen_select picks on its optimistic estimate, mean minus
-  ! kappa standard deviations, so unexplored ground keeps a chance.
-  ! **************************************************************************************************
-  subroutine screen_offspring(search,xDone,fDone,pool,kappa,keep,gp_cv,err,message)
-    implicit none
-    type(parameter_search_info), intent(in)  :: search
-    real(rkind),                 intent(in)  :: xDone(:,:)    ! physical values of the finished trials (nParam,nDone)
-    real(rkind),                 intent(in)  :: fDone(:,:)    ! their oriented objectives, smaller is better (nObjective,nDone)
-    real(rkind),                 intent(in)  :: pool(:,:)     ! physical values of the candidates (nParam,nPool)
-    real(rkind),                 intent(in)  :: kappa         ! standard deviations credited to uncertainty
-    integer(i4b),                intent(out) :: keep(:)       ! positions in pool of the picked candidates
-    real(rkind),                 intent(out) :: gp_cv(:)      ! cross-validated Spearman of each objective's surrogate
-    integer(i4b),                intent(out) :: err
-    character(*),                intent(out) :: message
-    real(rkind),  allocatable :: zDone(:,:),zPool(:,:),est(:,:),mean(:),sd(:)
-    type(gp_model) :: gp
-    integer(i4b) :: k
-    character(len=1024) :: cmessage
-
-    err=0
-    message='screen_offspring/'
-    call scale_to_search(search,xDone,zDone,err,cmessage)
-    if(err==0) call scale_to_search(search,pool,zPool,err,cmessage)
-    if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-    allocate(est(size(fDone,1),size(pool,2)))
-    do k=1,size(fDone,1)
-      call gp_fit(zDone,fDone(k,:),gp,err,cmessage)
-      if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-      call gp_predict(gp,zPool,mean,sd)
-      est(k,:)=mean-kappa*sd
-      gp_cv(k)=gp%cv
-    enddo
-    call screen_select(est,keep)
-  end subroutine screen_offspring
-
-  ! **************************************************************************************************
-  ! Pick size(keep) candidates on estimated objectives, smaller is better. Three quarters of the places
-  ! go round robin, each objective in turn taking its best untaken candidate, so every objective's
-  ! leaders run; the rest go by front and crowding over the candidates left.
-  ! **************************************************************************************************
-  subroutine screen_select(est,keep)
-    implicit none
-    real(rkind),  intent(in)  :: est(:,:)        ! estimated objectives (nObjective,nPool)
-    integer(i4b), intent(out) :: keep(:)         ! positions in est of the picked candidates
-    integer(i4b), allocatable :: order(:,:)      ! candidates sorted on each objective
-    integer(i4b), allocatable :: next(:)         ! next place to look in each objective's order
-    integer(i4b), allocatable :: rest(:),pick(:),rank(:)
-    real(rkind),  allocatable :: distance(:)
-    logical(lgt), allocatable :: taken(:)
-    integer(i4b) :: i,k,nTurn
-
-    allocate(order(size(est,1),size(est,2)),next(size(est,1)),taken(size(est,2)))
-    do k=1,size(est,1)
-      order(k,:)=sort_index(est(k,:))
-    enddo
-    next=1
-    taken=.false.
-    nTurn=nint(0.75_rkind*size(keep))
-    do i=1,nTurn
-      k=mod(i-1,size(est,1))+1
-      do while(taken(order(k,next(k))))
-        next(k)=next(k)+1
-      enddo
-      keep(i)=order(k,next(k))
-      taken(keep(i))=.true.
-    enddo
-    if(nTurn == size(keep)) return
-    rest=pack([(i,i=1,size(est,2))],.not.taken)
-    allocate(pick(size(keep)-nTurn),rank(size(keep)-nTurn),distance(size(keep)-nTurn))
-    call select_survivors(est(:,rest),size(pick),pick,rank,distance)
-    keep(nTurn+1:)=rest(pick)
-  end subroutine screen_select
-
-  ! **************************************************************************************************
-  ! Physical decision vectors in the transformed search space, scaled to [0,1]; fixed variables are 0.
-  ! **************************************************************************************************
-  subroutine scale_to_search(search,x,z,err,message)
-    implicit none
-    type(parameter_search_info), intent(in)  :: search
-    real(rkind),                 intent(in)  :: x(:,:)        ! (nParam,n)
-    real(rkind), allocatable,    intent(out) :: z(:,:)        ! (nParam,n)
-    integer(i4b),                intent(out) :: err
-    character(*),                intent(out) :: message
-    real(rkind)  :: s,width
-    integer(i4b) :: i,d
-    character(len=1024) :: cmessage
-
-    err=0
-    message='scale_to_search/'
-    allocate(z(size(x,1),size(x,2)))
-    do i=1,size(x,2)
-      do d=1,size(x,1)
-        call transform_parameter(x(d,i),search%transformation(d),s,err,cmessage)
-        if(err/=0)then; message=trim(message)//trim(cmessage); return; endif
-        width=search%search_upper(d)-search%search_lower(d)
-        z(d,i)=0._rkind
-        if(width > 0._rkind) z(d,i)=min(max((s-search%search_lower(d))/width,0._rkind),1._rkind)
-      enddo
-    enddo
-  end subroutine scale_to_search
 
   ! --------------------------------------------------------------------------------------------------
   ! --- PRIVATE HELPER ROUTINES ----------------------------------------------------------------------
@@ -507,5 +409,27 @@ contains
       y(d)=min(max(y(d)+deltaq,0._rkind),1._rkind)
     enddo
   end subroutine mutate
+
+  ! **************************************************************************************************
+  ! Stable ascending sort order of a vector (insertion sort; populations are small).
+  ! **************************************************************************************************
+  function sort_index(v) result(idx)
+    implicit none
+    real(rkind), intent(in) :: v(:)
+    integer(i4b)            :: idx(size(v))
+    integer(i4b) :: i,j,t
+
+    idx=[(i,i=1,size(v))]
+    do i=2,size(v)
+      t=idx(i)
+      j=i-1
+      do while(j >= 1)
+        if(v(idx(j)) <= v(t)) exit
+        idx(j+1)=idx(j)
+        j=j-1
+      enddo
+      idx(j+1)=t
+    enddo
+  end function sort_index
 
 end module nsga2

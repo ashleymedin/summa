@@ -343,8 +343,6 @@ AFTER tag of v4.0.0-exp-Sundials
      calibration.nsga2.resume continues an NSGA-II search in a new job, and the calibration file is synced after every trial, commit bd8be7d1 Nov 30, 2026
      calibration.resume continues a DDS search too, from the earlier file's finished trials, commit fdb63071 Nov 30, 2026
      The MPI and calibration drivers run OpenBLAS and OpenMP on one thread per rank unless OPENBLAS_NUM_THREADS or OMP_NUM_THREADS is set; threaded OpenBLAS ranks slowed trials ~1000x on Fir, Dec 14, 2026
-     calibration.nsga2.surrogate_pool breeds that many candidates per trial and a Gaussian process per target picks which run, commit d3c5850e Dec 15, 2026
-     The surrogate screen gives 3/4 of its places to each target's best estimates in turn, the rest by front, commit 899b0d4d Dec 15, 2026
      metric = "corr" scores a target by Pearson correlation (timing and shape, not amount), commits 4f812b74 and a679b268 Dec 15, 2026
      calibration.nsga2.asynchronous breeds each trial as a worker frees, from every trial finished so far (steady state), commit 527d4b7c Dec 16, 2026
  68) Stream temperature on the coupled river network (stream HRUs, lake layers as a mixed column), commits 035d1efd to ea384f4a Sep 21, 2026
@@ -472,4 +470,4 @@ AFTER tag of v4.0.0-exp-Sundials
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.
      - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit fe6e08e8 Dec 16, 2026
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
--111) Positive head in any root-zone layer closes infiltration, ice layers and thawed layers above them included, commit d455b132 Dec 16, 2026
+-111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
