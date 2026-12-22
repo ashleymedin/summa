@@ -127,6 +127,8 @@ subroutine glacAreaChange(&
                     glacierAccArea,          & ! intent(inout): per glacier accumulation area (m2)
                     dom_area,                & ! intent(inout): area of each domain (m2)
                     dom_ablFrac,             & ! intent(out):   per domain ablation fraction (-)
+                    ! land the ice left and took
+                    landChange,              & ! intent(out):   per HRU area and summed elevation of the cells the ice left and took, and its elevation range
                     ! error handling
                     err, message)              ! intent(out):   error control
   ! ---------------------------------------------------------------------------------------------
@@ -165,6 +167,7 @@ subroutine glacAreaChange(&
   real(rkind), intent(inout)         :: glacierAccArea(nGlac)           ! per glacier accumulation area (m2)
   real(rkind), intent(inout)         :: dom_area(:)                     ! area of each glacier domain (m2)
   real(rkind), intent(out)           :: dom_ablFrac(nDOM)               ! per domain ablation fraction (-)
+  real(rkind), intent(out)           :: landChange(:,:)                 ! (6,HRUs): area left (m2), its elevation x area (m3), the same taken, lowest and highest surface (m)
   integer(i4b),intent(out)           :: err                             ! error code
   character(*),intent(out)           :: message                         ! error message
   ! locals: mass balance vs elevation, one column per debris condition (1 = clean, 2 = debris covered)
@@ -183,6 +186,8 @@ subroutine glacAreaChange(&
   integer(i4b)                       :: nx, ny                          ! number of grid cells in x and y directions
   real(rkind)                        :: dx, dy                          ! grid cell size in x and y directions (m)
   real(rkind), allocatable           :: surface(:,:)                    ! surface elevation of each cell (m)
+  real(rkind), allocatable           :: surface0(:,:)                   ! surface elevation of each cell before the update (m)
+  logical(lgt), allocatable          :: iced0(:,:), iced(:,:)           ! glacier cells before and after the update
   real(rkind), allocatable           :: bed(:,:)                        ! bed elevation of each cell (m)
   real(rkind), allocatable           :: hgt(:,:)                        ! ice thickness of each cell (m)
   real(rkind), allocatable           :: debris(:,:)                     ! debris thickness of each cell (m)
@@ -281,6 +286,9 @@ subroutine glacAreaChange(&
   dom_debris_thick  = 0._rkind
   aspect_sin_sum    = 0._rkind
   aspect_cos_sum    = 0._rkind
+  landChange(1:4,:) = 0._rkind
+  landChange(5,:)   = huge(1._rkind)
+  landChange(6,:)   = -huge(1._rkind)
 
   ! map each glacier to its grid
   allocate(glacid_to_index(nGlac))
@@ -321,6 +329,9 @@ subroutine glacAreaChange(&
     ! keep the ELA within the surface range of this glacier so it can have a debris emergence area
     ELA_use_glac = min(max(ELA_use, minval(surface)-verySmall), maxval(surface)+verySmall)
 
+    surface0 = surface
+    iced0    = surface - debris - bed > thick4area
+
     ! run the flow model, which updates surface and debris
     call run_flowModel(t_total, debris, surface, bed, glacierMask, slope, intercept, validElev, validCount, maxCount, debrisConc, &
                        wallErosionRate, debrisCritStress, latMoraineWidth, glenAFactor, iden_soil, theta_sat, ELA_use_glac, nx, ny, dx, dy, volume, printFlag, &
@@ -330,6 +341,16 @@ subroutine glacAreaChange(&
 
     ! new glacier geometry
     hgt = surface - debris - bed
+    iced = hgt > thick4area
+    do iHRU = 1, size(landChange,2)
+      if(.not.any(cell2hru==iHRU)) cycle
+      landChange(1,iHRU) = landChange(1,iHRU) + count(cell2hru==iHRU .and. iced0 .and. .not.iced)*dx*dy
+      landChange(2,iHRU) = landChange(2,iHRU) + sum(surface,  mask=cell2hru==iHRU .and. iced0 .and. .not.iced)*dx*dy
+      landChange(3,iHRU) = landChange(3,iHRU) + count(cell2hru==iHRU .and. iced .and. .not.iced0)*dx*dy
+      landChange(4,iHRU) = landChange(4,iHRU) + sum(surface0, mask=cell2hru==iHRU .and. iced .and. .not.iced0)*dx*dy
+      landChange(5,iHRU) = min(landChange(5,iHRU), minval(surface, mask=cell2hru==iHRU))
+      landChange(6,iHRU) = max(landChange(6,iHRU), maxval(surface, mask=cell2hru==iHRU))
+    enddo
     call cell_slopeAspect(surface, glacierMask==1_i4b .and. hgt>thick4area, nx, ny, dx, dy, cell_tan_slope, cell_aspect)
     glacierAccArea(iGlac) = count(hgt>thick4area .and. surface>=ELA_use_glac)*dx*dy
     glacierAblArea(iGlac) = count(hgt>thick4area .and. surface< ELA_use_glac)*dx*dy

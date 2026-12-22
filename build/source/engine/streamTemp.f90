@@ -46,11 +46,18 @@ USE data_types,only:gru_hru_dom_doubleVec ! x%gru(:)%hru(:)%dom(:)%var(:)%dat (r
 USE data_types,only:gru_hru_dom_intVec    ! x%gru(:)%hru(:)%dom(:)%var(:)%dat (i4b)
 USE data_types,only:gru_hru_dom_z_vLookup ! x%gru(:)%hru(:)%dom(:)%z(:)%var(:)%lookup(:)
 USE data_types,only:gru_doubleVec         ! x%gru(:)%var(:)%dat (rkind)
+USE data_types,only:hru_dom_doubleVec     ! x%hru(:)%dom(:)%var(:)%dat (rkind)
+USE data_types,only:hru_dom_intVec        ! x%hru(:)%dom(:)%var(:)%dat (i4b)
+USE data_types,only:var_dlength           ! x%var(:)%dat        (rkind)
+USE data_types,only:var_ilength           ! x%var(:)%dat        (i4b)
 
 ! physical constants
 USE multiconst,only:Tfreeze               ! freezing point of pure water (K)
 USE multiconst,only:iden_water            ! intrinsic density of liquid water (kg m-3)
 USE multiconst,only:gravity               ! acceleration of gravity (m s-2)
+USE multiconst,only:iden_ice              ! intrinsic density of ice (kg m-3)
+USE multiconst,only:LH_fus                ! latent heat of fusion (J kg-1)
+USE multiconst,only:Cp_ice                ! specific heat of ice (J kg-1 K-1)
 
 ! named variables
 USE var_lookup,only:iLookTYPE             ! look-up values for classification of veg, soils etc.
@@ -60,11 +67,14 @@ USE var_lookup,only:iLookPROG             ! look-up values for local column mode
 USE var_lookup,only:iLookBVAR             ! look-up values for basin-average variables
 USE var_lookup,only:iLookATTR             ! look-up values for local attributes
 USE var_lookup,only:iLookPARAM            ! look-up values for model parameters
+USE var_lookup,only:iLookINDEX            ! look-up values for layer indices
 USE var_lookup,only:iLookFORCE            ! look-up values for forcing data
 
 ! constants
 USE globalData,only:yes,no                ! .true. and .false.
 USE globalData,only:stream                ! horizontal domain type for a stream reach
+USE globalData,only:upland                ! horizontal domain type for the land beside it
+USE globalData,only:data_step             ! length of the time step (s)
 
 implicit none
 private
@@ -156,6 +166,7 @@ subroutine run_streamNetwork(&
   real(rkind)                               :: qUpSum,eUpSum        ! discharge and energy flux arriving from upstream
   real(rkind)                               :: iceUpSum             ! ice arriving from upstream, at freezing (kg s-1)
   real(rkind)                               :: drop                 ! fall the reach's flow dissipates (m)
+  real(rkind)                               :: bankMelt             ! upland snow the reach melted over itself (kg, then kg m-2 s-1)
   real(rkind)                               :: qFall                ! discharge that falls the whole drop (m3 s-1)
   logical(lgt)                              :: computeVegFluxFlag   ! flag to indicate if we are computing fluxes over vegetation
   real(rkind),parameter                     :: minFlow=1.e-12_rkind ! flow below which a temperature is not defined (m3 s-1)
@@ -214,6 +225,11 @@ subroutine run_streamNetwork(&
         end associate
         fluxDOM%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1)  = iden_water*gravity*max(qFall, 0._rkind)*drop &
                                                                   /(progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)*net%wetFrac(iSeg))
+        ! a reach narrower than streamSnowWidth lies under the snow of its GRU's upland
+        diagDOM%var(iLookDIAG%scalarStreamSnowCover)%dat(1) = 0._rkind
+        fluxDOM%var(iLookFLUX%scalarStreamBankMelt)%dat(1)  = 0._rkind ! none unless the reach melts some this step
+        if(attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea) < mparStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPARAM%streamSnowWidth)%dat(1)*net%length(iSeg)) &
+          diagDOM%var(iLookDIAG%scalarStreamSnowCover)%dat(1) = bankSnowShare(gru_struc(iGRU),indxStruct%gru(iGRU),progStruct%gru(iGRU))
       end associate
       computeVegFluxFlag = (computeVegFlux%gru(iGRU)%hru(iHRU) == yes)
       call run_oneHRU(&
@@ -239,6 +255,19 @@ subroutine run_streamNetwork(&
                      err,cmessage,                           & ! intent(out):   error control
                      streamPass=.true.)                        ! intent(in):    only the stream domain
       if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; endif
+      ! the heat the water gave the snow over it melts that snow, and the melt joins the reach at the next step
+      if(diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookDIAG%scalarStreamSnowCover)%dat(1) > 0._rkind)then
+        associate(fluxDOM => fluxStruct%gru(iGRU)%hru(iHRU)%dom(iDOM), diagDOM => diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM), &
+                  DOMarea => progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1))
+          call meltBankSnow(fluxDOM%var(iLookFLUX%scalarStreamSnowHeat)%dat(1)*DOMarea*net%wetFrac(iSeg)*data_step, &
+                            gru_struc(iGRU),indxStruct%gru(iGRU),progStruct%gru(iGRU),bankMelt,err,cmessage)
+          if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; endif
+          bankMelt = bankMelt/(DOMarea*data_step) ! kg m-2 s-1
+          fluxDOM%var(iLookFLUX%scalarStreamBankMelt)%dat(1)  = bankMelt/iden_water
+          fluxDOM%var(iLookFLUX%scalarStreamRunoff)%dat(1)    = fluxDOM%var(iLookFLUX%scalarStreamRunoff)%dat(1) + bankMelt/iden_water
+          diagDOM%var(iLookDIAG%scalarTotalMassChange)%dat(1) = diagDOM%var(iLookDIAG%scalarTotalMassChange)%dat(1) - bankMelt ! left the upland after its own balance
+        end associate
+      end if
       ! the column temperature is the temperature of the water leaving the reach; its liquid depth and ice cover set
       ! the roughness of the reach at the next routing step
       net%tOut(iSeg)     = diagStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookDIAG%scalarStreamTemp)%dat(1)
@@ -262,6 +291,94 @@ subroutine run_streamNetwork(&
   end do ! (looping through reaches)
 
 end subroutine run_streamNetwork
+
+! ************************************************************************************************
+! private function bankSnowShare: share of a GRU's upland under snow (-)
+! ************************************************************************************************
+! Upland with less than minSWE counts as bare, so the snow is always far more than a reach melts in a step.
+pure function bankSnowShare(gruInfo,indxGRU,progGRU) result(share)
+  implicit none
+  type(gru2hru_map),intent(in)          :: gruInfo              ! HRU information of the GRU
+  type(hru_dom_intVec),intent(in)       :: indxGRU              ! model indices
+  type(hru_dom_doubleVec),intent(in)    :: progGRU              ! prognostic variables
+  real(rkind)                           :: share                ! share of the upland area under snow (-)
+  real(rkind)                           :: total,covered        ! upland area, and that of it under snow (m2)
+  integer(i4b)                          :: iHRU,iDOM            ! loop indices
+  total = 0._rkind; covered = 0._rkind
+  do iHRU=1,gruInfo%hruCount
+    do iDOM=1,gruInfo%hruInfo(iHRU)%domCount
+      if(gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=upland) cycle
+      total = total + progGRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
+      if(hasBankSnow(indxGRU%hru(iHRU)%dom(iDOM),progGRU%hru(iHRU)%dom(iDOM))) covered = covered + progGRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1)
+    end do
+  end do
+  share = 0._rkind
+  if(total > 0._rkind) share = covered/total
+end function bankSnowShare
+
+! ************************************************************************************************
+! private function hasBankSnow: flag for upland with snow enough to cover a reach
+! ************************************************************************************************
+pure function hasBankSnow(indx,prog) result(snowy)
+  implicit none
+  type(var_ilength),intent(in) :: indx                          ! model indices of the domain
+  type(var_dlength),intent(in) :: prog                          ! prognostic variables of the domain
+  logical(lgt)                 :: snowy                         ! flag for enough snow, in layers
+  real(rkind),parameter        :: minSWE=10._rkind              ! least snow that counts (kg m-2)
+  snowy = indx%var(iLookINDEX%nSnow)%dat(1) > 0 .and. prog%var(iLookPROG%scalarSWE)%dat(1) > minSWE .and. prog%var(iLookPROG%DOMarea)%dat(1) > 0._rkind
+end function hasBankSnow
+
+! ************************************************************************************************
+! private subroutine meltBankSnow: melt upland snow with the heat of the reach under it
+! ************************************************************************************************
+! Every snow layer of the GRU's snowy upland loses the same small fraction of its depth, a strip along the channel, so its
+! density and temperature stay as they are. The heat warms that snow to freezing and melts it; its water leaves with it.
+subroutine meltBankSnow(heat,gruInfo,indxGRU,progGRU,melt,err,message)
+  USE var_derive_module,only:calcHeight                         ! layer heights from layer depths
+  implicit none
+  real(rkind),intent(in)                :: heat                 ! heat from the reach over the step (J)
+  type(gru2hru_map),intent(in)          :: gruInfo              ! HRU information of the GRU
+  type(hru_dom_intVec),intent(in)       :: indxGRU              ! model indices
+  type(hru_dom_doubleVec),intent(inout) :: progGRU              ! prognostic variables
+  real(rkind),intent(out)               :: melt                 ! water that left the snow (kg)
+  integer(i4b),intent(out)              :: err                  ! error code
+  character(*),intent(out)              :: message              ! error message
+  character(len=256)                    :: cmessage             ! error message of downwind routine
+  real(rkind)                           :: heatAll              ! heat that would melt all of the snow (J)
+  real(rkind)                           :: frac                 ! fraction of the snow melted (-)
+  integer(i4b)                          :: iHRU,iDOM,nSnow      ! loop indices, number of snow layers
+  err=0; message='meltBankSnow/'; melt = 0._rkind
+  if(heat <= 0._rkind) return
+  heatAll = 0._rkind
+  do iHRU=1,gruInfo%hruCount
+    do iDOM=1,gruInfo%hruInfo(iHRU)%domCount
+      if(gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=upland) cycle
+      if(.not.hasBankSnow(indxGRU%hru(iHRU)%dom(iDOM),progGRU%hru(iHRU)%dom(iDOM))) cycle
+      nSnow = indxGRU%hru(iHRU)%dom(iDOM)%var(iLookINDEX%nSnow)%dat(1)
+      associate(prog => progGRU%hru(iHRU)%dom(iDOM)%var)
+        heatAll = heatAll + prog(iLookPROG%DOMarea)%dat(1)*iden_ice*sum(prog(iLookPROG%mLayerDepth)%dat(1:nSnow)*prog(iLookPROG%mLayerVolFracIce)%dat(1:nSnow) &
+                                                                       *(LH_fus + Cp_ice*(Tfreeze - prog(iLookPROG%mLayerTemp)%dat(1:nSnow))))
+      end associate
+    end do
+  end do
+  if(heatAll <= heat)then; err=20; message=trim(message)//'the reach melts more than the snow over it'; return; end if
+  frac = heat/heatAll
+  do iHRU=1,gruInfo%hruCount
+    do iDOM=1,gruInfo%hruInfo(iHRU)%domCount
+      if(gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=upland) cycle
+      if(.not.hasBankSnow(indxGRU%hru(iHRU)%dom(iDOM),progGRU%hru(iHRU)%dom(iDOM))) cycle
+      nSnow = indxGRU%hru(iHRU)%dom(iDOM)%var(iLookINDEX%nSnow)%dat(1)
+      associate(prog => progGRU%hru(iHRU)%dom(iDOM)%var)
+        melt = melt + frac*prog(iLookPROG%DOMarea)%dat(1)*prog(iLookPROG%scalarSWE)%dat(1)
+        prog(iLookPROG%mLayerDepth)%dat(1:nSnow) = prog(iLookPROG%mLayerDepth)%dat(1:nSnow)*(1._rkind - frac)
+        prog(iLookPROG%scalarSnowDepth)%dat(1)   = prog(iLookPROG%scalarSnowDepth)%dat(1)*(1._rkind - frac)
+        prog(iLookPROG%scalarSWE)%dat(1)         = prog(iLookPROG%scalarSWE)%dat(1)*(1._rkind - frac)
+      end associate
+      call calcHeight(indxGRU%hru(iHRU)%dom(iDOM),progGRU%hru(iHRU)%dom(iDOM),err,cmessage)
+      if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+    end do
+  end do
+end subroutine meltBankSnow
 
 ! ************************************************************************************************
 ! public subroutine stream_water_only: the water a stream domain adds to its reach, without its column
