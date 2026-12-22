@@ -211,7 +211,9 @@ contains
                  DOMcontourLength => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMcontourLength)%dat(1) )
          if (typeDOM==upland) then
            DOMarea = remaining_area
-           if(remaining_area>0._rkind)then
+           if(remaining_area>0._rkind .and. .not.no_dom_vars .and. DOMelev/=realMissing .and. DOMtan_slope/=realMissing)then
+             continue ! the file's own upland elevation, slope and aspect: what the ice's thinning leaves of the HRU mean is not the upland's
+           else if(remaining_area>0._rkind)then
              ! default: upland domain inherits the HRU attributes verbatim
              DOMelev = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%elevation)
              DOMtan_slope = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%tan_slope)
