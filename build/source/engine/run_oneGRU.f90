@@ -648,7 +648,9 @@ subroutine run_oneGRU(&
           ! the reach itself: rain and melt on the water minus evaporation join the flow, at the column temperature
           ! NOTE: the stream domain runs in the network pass, so these are the values of the previous step
           bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) = bvar(iLookBVAR%basin__SurfaceRunoff)%dat(1) + flux(iLookFLUX%scalarStreamRunoff)%dat(1)*fracDOM
-          basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*flux(iLookFLUX%scalarStreamRunoff)%dat(1)*max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze)
+          ! the upland snow the reach melted over itself joins it at freezing
+          basinNrgFlux = basinNrgFlux + iden_water*Cp_water*fracDOM*(flux(iLookFLUX%scalarStreamRunoff)%dat(1)*max(diag(iLookDIAG%scalarStreamTemp)%dat(1), Tfreeze) &
+                                      - flux(iLookFLUX%scalarStreamBankMelt)%dat(1)*max(diag(iLookDIAG%scalarStreamTemp)%dat(1) - Tfreeze, 0._rkind))
         else if(typeDOM==wetland)then
           ! the wetland's outflow, and the rain and melt on its water less evaporation, leave at the column temperature;
           ! the outflow of a wetland with another after it in series goes to that one at the next step instead

@@ -465,6 +465,7 @@ contains
   case('streamShadeFrac'          ); get_ixParam = iLookPARAM%streamShadeFrac        ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   case('liquidPrecipMultip'       ); get_ixParam = iLookPARAM%liquidPrecipMultip     ! rainfall multiplier (-)
   case('streamBreakupRatio'       ); get_ixParam = iLookPARAM%streamBreakupRatio     ! stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover (-)
+  case('streamSnowWidth'          ); get_ixParam = iLookPARAM%streamSnowWidth        ! width below which a reach lies under the snow of the upland beside it (m)
   case('wetlandStorageK'          ); get_ixParam = iLookPARAM%wetlandStorageK        ! storage time constant of the wetland outflow (s)
   case('wetlandMinDepth'          ); get_ixParam = iLookPARAM%wetlandMinDepth        ! mean liquid depth of a wetland filled to its outlet (m)
   ! lower boundary condition for thermodynamics
@@ -708,6 +709,7 @@ contains
   case('scalarStreamDepth'              ); get_ixDiag = iLookDIAG%scalarStreamDepth                ! liquid depth of the stream water column (m)
   case('scalarStreamVelocity'           ); get_ixDiag = iLookDIAG%scalarStreamVelocity             ! reach mean velocity (m s-1)
   case('scalarStreamWetFrac'            ); get_ixDiag = iLookDIAG%scalarStreamWetFrac              ! wetted width of the reach over its full width (-)
+  case('scalarStreamSnowCover'          ); get_ixDiag = iLookDIAG%scalarStreamSnowCover            ! share of the reach under the snow of the upland beside it (-)
   case('scalarStreamTemp'               ); get_ixDiag = iLookDIAG%scalarStreamTemp                 ! reach outlet temperature (K)
   ! frozen ground
   case('scalarFrostTableDepth'          ); get_ixDiag = iLookDIAG%scalarFrostTableDepth            ! depth to the top of the shallowest frozen soil layer (m)
@@ -866,6 +868,8 @@ contains
   case('scalarStreamBedIceHeat'         ); get_ixFlux = iLookFLUX%scalarStreamBedIceHeat           ! heat the reach water gives the bed ice beneath it (W m-2)
   case('scalarStreamIceRun'             ); get_ixFlux = iLookFLUX%scalarStreamIceRun               ! ice of a broken cover leaving the reach with its outflow (kg m-2 s-1)
   case('scalarStreamIceInflow'          ); get_ixFlux = iLookFLUX%scalarStreamIceInflow            ! ice arriving from the upstream reaches (kg s-1)
+  case('scalarStreamSnowHeat'           ); get_ixFlux = iLookFLUX%scalarStreamSnowHeat             ! heat the reach water gives the snow that covers it (W m-2)
+  case('scalarStreamBankMelt'           ); get_ixFlux = iLookFLUX%scalarStreamBankMelt             ! upland snow that heat melted, joining the reach at freezing (m s-1)
   ! return missing if variable not found
   case default
    get_ixFlux = integerMissing

@@ -393,6 +393,11 @@ contains
     parFallback(iLookPARAM%streamBreakupRatio)%lower_limit = 0._rkind
     parFallback(iLookPARAM%streamBreakupRatio)%upper_limit = 3._rkind
   end if
+  if (parFallback(iLookPARAM%streamSnowWidth)%default_val < 0.99_rkind*realMissing) then
+    parFallback(iLookPARAM%streamSnowWidth)%default_val = 0._rkind ! no reach under the upland's snow (m)
+    parFallback(iLookPARAM%streamSnowWidth)%lower_limit = 0._rkind
+    parFallback(iLookPARAM%streamSnowWidth)%upper_limit = 50._rkind
+  end if
   if (parFallback(iLookPARAM%wetlandPoolCooling)%default_val < 0.99_rkind*realMissing) then
     parFallback(iLookPARAM%wetlandPoolCooling)%default_val = 0._rkind ! no pooling, the HRU's air (K)
     parFallback(iLookPARAM%wetlandPoolCooling)%lower_limit = 0._rkind

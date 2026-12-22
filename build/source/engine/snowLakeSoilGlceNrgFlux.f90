@@ -123,6 +123,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
   integer(i4b)                        :: iceBase                    ! the interface between the ice or snow over a reach and the water beneath it
   real(rkind)                         :: hIceWater                  ! turbulent heat transfer coefficient from the flowing water to the ice or snow base (W m-2 K-1)
   real(rkind)                         :: hBedIce                    ! the same coefficient from the flowing water to the bed ice beneath it (W m-2 K-1)
+  real(rkind)                         :: hSnowRoof                  ! the same coefficient to the upland snow over the reach, times its share of the reach (W m-2 K-1)
   real(rkind),parameter               :: C_wi=1622._rkind           ! Ashton (1986) water-ice coefficient (W s0.8 m-2.6 K-1)
   logical(lgt)                        :: zeroFlux_noThetaBdry       ! flag to denote if zero flux at noThetaChange boundary
   logical(lgt)                        :: aquiferBase                ! prescribed lower temperature is the coupled aquifer's
@@ -183,6 +184,8 @@ subroutine snowLakeSoilGlceNrgFlux(&
     scalarHypTemp              => diag_data%var(iLookDIAG%scalarHypTemp)%dat(1),           & ! intent(in):    temperature of the hyporheic bed layer at the start of the substep (K)
     scalarStreamOutflow        => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1),     & ! intent(in):    discharge leaving the reach (m3 s-1)
     scalarStreamBedIce         => prog_data%var(iLookPROG%scalarStreamBedIce)%dat(1),      & ! intent(in):    ice the flow runs over, left on the bed by overflow (kg m-2)
+    scalarStreamSnowCover      => diag_data%var(iLookDIAG%scalarStreamSnowCover)%dat(1),   & ! intent(in):    share of the reach under the snow of the upland beside it (-)
+    scalarStreamSnowHeat       => flux_data%var(iLookFLUX%scalarStreamSnowHeat)%dat(1),    & ! intent(out):   heat the reach water gives that snow (W m-2)
     scalarStreamBedIceHeat     => flux_data%var(iLookFLUX%scalarStreamBedIceHeat)%dat(1),  & ! intent(out):   heat the reach water gives the bed ice (W m-2)
     scalarStreamFrictionHeat   => flux_data%var(iLookFLUX%scalarStreamFrictionHeat)%dat(1),& ! intent(in):    heat the reach flow dissipates falling through the reach (W m-2)
     hypFrac                    => mpar_data%var(iLookPARAM%hypFrac)%dat(1),                & ! intent(in):    fraction of the reach inflow exchanged with the bed (-)
@@ -280,6 +283,12 @@ subroutine snowLakeSoilGlceNrgFlux(&
     if(domType==stream .and. scalarStreamBedIce>0._rkind .and. scalarStreamDepth>0._rkind .and. scalarStreamVelocity>0._rkind) &
       hBedIce = C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind &
                 *min(1._rkind, 2._rkind*scalarStreamVelocity*scalarStreamDepth**2/max(scalarStreamOutflow, verySmall))
+    ! the upland snow over a narrow reach takes heat the same way, over the share of the water it covers
+    hSnowRoof = 0._rkind
+    if(domType==stream)then
+      if(scalarStreamSnowCover>0._rkind .and. scalarStreamDepth>0._rkind .and. scalarStreamVelocity>0._rkind) &
+        hSnowRoof = scalarStreamSnowCover*C_wi*scalarStreamVelocity**0.8_rkind/scalarStreamDepth**0.2_rkind
+    end if
     ! hyporheic flow enters a thawed bed at the water's temperature and returns at the bed's, rho*c*q*(T_water - T_bed) down
     bedTop = integerMissing; hHyp = 0._rkind
     if(domType==stream .and. ix_hyporhTdyn==hyporheicBed .and. nLakeFrz<nLake .and. nSoil>0 .and. DOMarea>0._rkind .and. scalarHypTemp>Tfreeze)then
@@ -332,7 +341,7 @@ subroutine snowLakeSoilGlceNrgFlux(&
     ! the ice cover, the top nLakeFrz lake layers, takes no part
     if(nLake>0)then
       mLayerLakeAdvNrgFlux(:)   = 0._rkind
-      if(domType==stream) scalarStreamBedIceHeat = 0._rkind
+      if(domType==stream)then; scalarStreamBedIceHeat = 0._rkind; scalarStreamSnowHeat = 0._rkind; end if
       dLakeAdvNrgFlux_dTemp(:)  = 0._rkind
       dLakeAdvNrgFlux_dLiq(:)   = 0._rkind
       dLakeAdvNrgFlux_dDepth(:) = 0._rkind
@@ -346,17 +355,19 @@ subroutine snowLakeSoilGlceNrgFlux(&
           ! bed ice takes h*(T - Tfreeze) per unit area from the mixed water, shared by the liquid of each layer
           if(hBedIce > 0._rkind) scalarStreamBedIceHeat = hBedIce*sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracLiqTrial(nSnow+nLakeFrz+1:nSnow+nLake) &
                                                                       *max(mLayerTempTrial(nSnow+nLakeFrz+1:nSnow+nLake) - Tfreeze, 0._rkind))/lakeLiqDepth
+          if(hSnowRoof > 0._rkind) scalarStreamSnowHeat = hSnowRoof*sum(mLayerDepth(nSnow+nLakeFrz+1:nSnow+nLake)*mLayerVolFracLiqTrial(nSnow+nLakeFrz+1:nSnow+nLake) &
+                                                                        *max(mLayerTempTrial(nSnow+nLakeFrz+1:nSnow+nLake) - Tfreeze, 0._rkind))/lakeLiqDepth
           do iLayer=nSnow+nLakeFrz+1,nSnow+nLake
             if(iLayer<ixTop .or. iLayer>ixBot) cycle ! scalar solution: only the layer being solved
             srcPerLiq = advScale*( scalarStreamInflow   *(scalarStreamInflowTemp    - mLayerTempTrial(iLayer)) &
                                  + scalarStreamLatInflow*(scalarStreamLatInflowTemp - mLayerTempTrial(iLayer)) &
                                  + scalarStreamSfcInflow*wetArea*(scalarStreamSfcInflowTemp - mLayerTempTrial(iLayer)) ) &
                       + scalarStreamFrictionHeat/lakeLiqDepth &
-                      - hBedIce*max(mLayerTempTrial(iLayer) - Tfreeze, 0._rkind)/lakeLiqDepth
+                      - (hBedIce + hSnowRoof)*max(mLayerTempTrial(iLayer) - Tfreeze, 0._rkind)/lakeLiqDepth
             mLayerLakeAdvNrgFlux(iLayer-nSnow)   = mLayerVolFracLiqTrial(iLayer)*srcPerLiq
             dLakeAdvNrgFlux_dTemp(iLayer-nSnow)  = -mLayerVolFracLiqTrial(iLayer)*advScale*(scalarStreamInflow + scalarStreamLatInflow + scalarStreamSfcInflow*wetArea)
             if(mLayerTempTrial(iLayer) > Tfreeze) dLakeAdvNrgFlux_dTemp(iLayer-nSnow) = dLakeAdvNrgFlux_dTemp(iLayer-nSnow) &
-                                                                                         - mLayerVolFracLiqTrial(iLayer)*hBedIce/lakeLiqDepth
+                                                                                         - mLayerVolFracLiqTrial(iLayer)*(hBedIce + hSnowRoof)/lakeLiqDepth
             ! the source also depends on the liquid water, directly and through the liquid depth it is spread over
             dLakeAdvNrgFlux_dLiq(iLayer-nSnow)   = srcPerLiq
             dLakeAdvNrgFlux_dDepth(iLayer-nSnow) = -mLayerLakeAdvNrgFlux(iLayer-nSnow)/lakeLiqDepth

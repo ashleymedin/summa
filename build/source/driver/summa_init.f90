@@ -584,6 +584,7 @@ contains
       do iGRU=1,summa1_struc%nGRU_local
         if(ixStreamHRU(iGRU) < 1) cycle
         summa1_struc%fluxStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookFLUX%scalarStreamRunoff)%dat(1) = 0._rkind
+        summa1_struc%fluxStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookFLUX%scalarStreamBankMelt)%dat(1) = 0._rkind
         summa1_struc%diagStruct%gru(iGRU)%hru(ixStreamHRU(iGRU))%dom(ixStreamDOM(iGRU))%var(iLookDIAG%scalarTotalMassChange)%dat(1) = 0._rkind
       end do
     endif
