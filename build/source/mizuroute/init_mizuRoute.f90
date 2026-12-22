@@ -83,7 +83,6 @@ CONTAINS
   use public_var, only: ancil_dir
   use public_var, only: idSegOut
   use public_var, only: ntopAugmentMode
-  use public_var, only: is_lake_sim
   use globalData, only: onRoute
   use globaldata, only: nRoutes
   use globaldata, only: routeMethods
@@ -165,11 +164,9 @@ CONTAINS
   ! the complete set of routing-specific network data structures is available.
   onRoute(:) = .true.
 
-  ! read the lake flags and lake-model parameters from the hydrofabric
-  if (is_lake_sim) then
-    call mod_meta_varFile(ierr, cmessage)
-    if(ierr/=0)then; message=trim(message)//trim(cmessage); return; endif
-  endif
+  ! flag the channel geometry, Manning n and lake variables the hydrofabric holds, to be read from it
+  call mod_meta_varFile(ierr, cmessage)
+  if(ierr/=0)then; message=trim(message)//trim(cmessage); return; endif
 
   ! Read the hydrofabric and compute the derived network attributes.
 
