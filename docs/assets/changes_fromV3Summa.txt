@@ -471,4 +471,4 @@ AFTER tag of v4.0.0-exp-Sundials
      - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit fe6e08e8 Dec 16, 2026
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
--112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. No aspect is unchanged, commit 19ddb12a Dec 23, 2026
+-112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. Unchanged to rounding without an aspect, commit 19ddb12a Dec 23, 2026
