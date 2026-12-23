@@ -251,6 +251,7 @@ subroutine run_oneGRU(&
   real(rkind), allocatable            :: glac_elev(:)                   ! elevation of each glacier domain (m)
   real(rkind), allocatable            :: glac_tan_slope(:)              ! tan local ground surface slope of each glacier domain (m/m)
   real(rkind), allocatable            :: glac_aspect(:)                 ! azimuth in degrees East of North of each glacier domain (degrees)
+  real(rkind), allocatable            :: glac_net_slope(:)              ! tan slope of the mean surface gradient of each glacier domain (m/m)
   real(rkind), allocatable            :: glac_contourLength(:)          ! length of contour at downslope edge of each glacier domain (m)
   real(rkind), allocatable            :: glac_debris_thick(:)           ! debris thickness of each glacier domain (m)
   real(rkind), allocatable            :: glac_ablFrac(:)                ! ablation fraction of each glacier domain (-)
@@ -364,7 +365,7 @@ subroutine run_oneGRU(&
     enddo ! (looping through domains)
   enddo ! (looping through HRUs)
   if(updateGlacArea)then
-    allocate(glac_hru(nglacDOM),glac_area(nglacDOM),glac_elev(nglacDOM),glac_tan_slope(nglacDOM),glac_aspect(nglacDOM), &
+    allocate(glac_hru(nglacDOM),glac_area(nglacDOM),glac_elev(nglacDOM),glac_tan_slope(nglacDOM),glac_aspect(nglacDOM),glac_net_slope(nglacDOM), &
              glac_contourLength(nglacDOM),glac_debris_thick(nglacDOM),glac_ablFrac(nglacDOM),massChange(nglacDOM), &
              iden_soil_mean(nglacDOM),theta_sat_mean(nglacDOM),nclean(nglacHRU),ndebris(nglacHRU))
   endif
@@ -696,6 +697,7 @@ subroutine run_oneGRU(&
     glac_elev          = realMissing
     glac_tan_slope     = realMissing
     glac_aspect        = realMissing
+    glac_net_slope     = realMissing
     glac_contourLength = 0._rkind
     glac_debris_thick  = 0._rkind
     massChange         = 0._rkind
@@ -729,6 +731,7 @@ subroutine run_oneGRU(&
           glac_elev(iglacDOM)          = prog(iLookPROG%DOMelev)%dat(1)
           glac_tan_slope(iglacDOM)     = prog(iLookPROG%DOMtan_slope)%dat(1)
           glac_aspect(iglacDOM)        = prog(iLookPROG%DOMaspect)%dat(1)
+          glac_net_slope(iglacDOM)     = prog(iLookPROG%DOMnet_slope)%dat(1)
           glac_contourLength(iglacDOM) = prog(iLookPROG%DOMcontourLength)%dat(1)
           massChange(iglacDOM)         = prog(iLookPROG%glacMass4AreaChange)%dat(1)
           ! the debris of a debris domain is its soil column: thickness, and depth-weighted density and porosity
@@ -852,6 +855,7 @@ subroutine run_oneGRU(&
                   glac_elev,                                  & ! intent(inout): elevation of each glacier domain (m)
                   glac_tan_slope,                             & ! intent(inout): tan local ground surface slope of each glacier domain (m/m)
                   glac_aspect,                                & ! intent(inout): azimuth in degrees East of North of each glacier domain (degrees)
+                  glac_net_slope,                             & ! intent(inout): tan slope of the mean surface gradient of each glacier domain (m/m)
                   glac_contourLength,                         & ! intent(inout): length of contour at downslope edge of each glacier domain (m)
                   ! debris
                   glac_debris_thick,                          & ! intent(inout): debris thickness of each glacier domain (m)
@@ -893,6 +897,7 @@ subroutine run_oneGRU(&
                       glac_area,                                 & ! intent(in):    area of each glacier domain (m2)
                       glac_tan_slope,                            & ! intent(in):    tan local ground surface slope of the domain (m/m)
                       glac_aspect,                               & ! intent(in):    azimuth in degrees East of North of the domain (degrees)
+                      glac_net_slope,                            & ! intent(in):    tan slope of the mean surface gradient of the domain (m/m)
                       glac_contourLength,                        & ! intent(in):    length of contour at downslope edge of the domain (m)
                       glac_ablFrac,                              & ! intent(in):    fraction of glacier area that is ablation area
                       glac_debris_thick,                         & ! intent(in):    debris thickness of each glacier domain (m) per HRU
@@ -969,7 +974,7 @@ subroutine run_oneGRU(&
       enddo
     enddo
     deallocate(newDOM)
-    deallocate(glac_hru,glac_area,glac_elev,glac_tan_slope,glac_aspect,glac_contourLength,glac_debris_thick, &
+    deallocate(glac_hru,glac_area,glac_elev,glac_tan_slope,glac_aspect,glac_net_slope,glac_contourLength,glac_debris_thick, &
                glac_ablFrac,massChange,iden_soil_mean,theta_sat_mean,nclean,ndebris)
   endif ! (if updateGlacArea)
 
@@ -1049,6 +1054,7 @@ subroutine run_oneGRU(&
                   DOMelev => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMelev)%dat(1), &
                   DOMtan_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMtan_slope)%dat(1), &
                   DOMaspect => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMaspect)%dat(1), &
+                  DOMnet_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMnet_slope)%dat(1), &
                   DOMcontourLength => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMcontourLength)%dat(1))
           if(remaining_area>0._rkind)then
             if(aOld(iHRU,iUpland)<=0._rkind .or. DOMelev==realMissing)then ! no upland before: the land the ice left, else the HRU's
@@ -1058,6 +1064,7 @@ subroutine run_oneGRU(&
               endif
               DOMtan_slope     = attr(iLookATTR%tan_slope)
               DOMaspect        = attr(iLookATTR%aspect)
+              DOMnet_slope     = attr(iLookATTR%tan_slope)
               DOMcontourLength = attr(iLookATTR%contourLength) ! could be improved in the future
             elseif(aOld(iHRU,iUpland) + moved_area > 0._rkind)then
               lowElev = DOMelev; highElev = DOMelev
@@ -1072,6 +1079,7 @@ subroutine run_oneGRU(&
             DOMelev          = realMissing
             DOMtan_slope     = realMissing
             DOMaspect        = realMissing
+            DOMnet_slope     = realMissing
             DOMcontourLength = 0._rkind
           endif
         end associate
