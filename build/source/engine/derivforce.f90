@@ -100,8 +100,12 @@ contains
  ! cosine of the solar zenith angle
  real(rkind)                          :: ahour                         ! hour at start of time step
  real(rkind)                          :: dataStep                      ! data step (hours)
- real(rkind)                          :: slope                         ! terrain slope (assume flat)
- real(rkind)                          :: azimuth                       ! terrain azimuth (assume zero)
+ real(rkind)                          :: slope                         ! slope of the domain's mean gradient (degrees)
+ real(rkind)                          :: hriSlope                      ! average radiation index on the slope over time step DT
+ real(rkind)                          :: cosSlope                      ! average cosine of the sun's incidence on the slope over time step DT (not used)
+ real(rkind)                          :: directRatio                   ! direct beam on the slope relative to flat ground, per horizontal area (-)
+ real(rkind)                          :: slopeRatio                    ! total shortwave on the slope relative to flat ground (-)
+ real(rkind),parameter                :: solarConstant=1367._rkind     ! direct beam above the atmosphere (W m-2)
  real(rkind)                          :: hri                           ! average radiation index over time step DT
  ! general local variables
  character(len=256)                   :: cmessage                      ! error message for downwind routine
@@ -154,8 +158,8 @@ contains
  ! radiation geometry variables
  latitude                => attr_data%var(iLookATTR%latitude)                     , & ! latitude (degrees north)
  longitude               => attr_data%var(iLookATTR%longitude)                    , & ! longitude (degrees east)
- tan_slope               => prog_data%var(iLookPROG%DOMtan_slope)%dat(1)          , & ! tan domain ground surface slope (-)
- aspect                  => prog_data%var(iLookPROG%DOMaspect)%dat(1)             , & ! mean azimuth of HRU in degrees E of N (degrees)
+ net_slope               => prog_data%var(iLookPROG%DOMnet_slope)%dat(1)          , & ! tan slope of the domain's mean gradient (-)
+ aspect                  => prog_data%var(iLookPROG%DOMaspect)%dat(1)             , & ! azimuth the domain's mean gradient falls toward, degrees E of N (degrees)
  cosZenith               => diag_data%var(iLookDIAG%scalarCosZenith)%dat(1)       , & ! average cosine of the zenith angle over time step DT
  ! elevation variables to adjust forcings (assuming forcings are at the HRU mean elevation)
  elevation               => attr_data%var(iLookATTR%elevation)                    , & ! mean elevation of HRU (m)
@@ -303,19 +307,10 @@ contains
  dataStep = data_step/secprhour  ! time step (hours)
  ahour    = real(jh,kind(rkind)) + real(jmin,kind(rkind))/minprhour - data_step/secprhour  ! decimal hour (start of the step)
 
- ! check slope/aspect intent for radiation calculation
- if(aspect == nr_realMissing)then
-  azimuth = 0._rkind              ! if aspect is not an input attribute, slope & azimuth = zero (flat Earth)
-  slope   = 0._rkind
- else
-  azimuth = aspect                                  ! in degrees
-  slope   = atan(abs(tan_slope))*180._rkind/PI_D    ! convert from m/m to degrees
- endif
-
- ! compute the cosine of the solar zenith angle
- call clrsky_rad(jm,jd,ahour,dataStep,   &  ! intent(in): time variables
-                 slope,azimuth,latitude, &  ! intent(in): location variables
-                 hri,cosZenith)             ! intent(out): cosine of the solar zenith angle
+ ! compute the cosine of the solar zenith angle (the radiation index of flat ground)
+ call clrsky_rad(jm,jd,ahour,dataStep,         &  ! intent(in): time variables
+                 0._rkind,0._rkind,latitude,   &  ! intent(in): location variables
+                 hri,cosZenith)                   ! intent(out): radiation index and cosine of the solar zenith angle
 
  ! ensure solar radiation is non-negative
  if(SWRadAtm < 0._rkind) SWRadAtm = 0._rkind
@@ -324,6 +319,16 @@ contains
   scalarFractionDirect = Frad_direct*cosZenith/(cosZenith + directScale)
  else
   scalarFractionDirect = 0._rkind
+ end if
+
+ ! the direct beam falls on the domain's slope, no stronger than the beam above the atmosphere; flat ground if the aspect is 0 or missing
+ if(aspect > 0._rkind .and. net_slope > 0._rkind .and. SWRadAtm*scalarFractionDirect > 0._rkind)then
+  slope = atan(net_slope)*180._rkind/PI_D
+  call clrsky_rad(jm,jd,ahour,dataStep, slope,aspect,latitude, hriSlope,cosSlope)
+  directRatio = max(0._rkind, min(hriSlope/cosZenith, solarConstant*hriSlope/(SWRadAtm*scalarFractionDirect)))
+  slopeRatio  = 1._rkind - scalarFractionDirect + scalarFractionDirect*directRatio
+  scalarFractionDirect = scalarFractionDirect*directRatio/max(slopeRatio, tiny(slopeRatio))
+  SWRadAtm    = SWRadAtm*slopeRatio
  end if
 
  ! compute direct shortwave and diffuse radiation, in the visible and near-infra-red part of the spectrum

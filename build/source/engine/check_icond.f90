@@ -166,14 +166,15 @@ contains
      remaining_area = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)
      remaining_elev = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%elevation)
      remaining_tan_slope = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%tan_slope)
-     remaining_aspect_sin = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*sin(attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%aspect)*deg2rad)
-     remaining_aspect_cos = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*cos(attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%aspect)*deg2rad)
+     remaining_aspect_sin = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%tan_slope)*sin(attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%aspect)*deg2rad)
+     remaining_aspect_cos = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)*attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%tan_slope)*cos(attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%aspect)*deg2rad)
      do iDOM = 1, gru_struc(iGRU)%hruInfo(iHRU)%domCount
        associate(typeDOM => gru_struc(iGRU)%hruInfo(iHRU)%domInfo(iDOM)%dom_type, &
                  DOMarea => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1), &
                  DOMelev => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMelev)%dat(1), &
                  DOMtan_slope => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMtan_slope)%dat(1), &
                  DOMaspect => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMaspect)%dat(1), &
+                 DOMnet_slope => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMnet_slope)%dat(1), &
                  DOMcontourLength => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMcontourLength)%dat(1), &
                  glacMass4AreaChange => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%glacMass4AreaChange)%dat(1), &
                  scalarGlceWE => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarGlceWE)%dat(1), &
@@ -182,13 +183,16 @@ contains
            glacMass4AreaChange = 0._rkind
            scalarGlceWE = 0._rkind
          endif
+         if(DOMnet_slope==realMissing) DOMnet_slope = DOMtan_slope ! not in the file
          if (typeDOM.ne.upland .and. DOMarea>0._rkind) then
            if(no_dom_vars)then; err=20; message=trim(message)//'problem with getting variable id, var= DOMarea or DOMelev'; return; endif
            remaining_area = remaining_area - DOMarea
            remaining_elev = remaining_elev - DOMarea * DOMelev
            remaining_tan_slope = remaining_tan_slope - DOMarea * DOMtan_slope
-           remaining_aspect_sin = remaining_aspect_sin - DOMarea*sin(DOMaspect*deg2rad)
-           remaining_aspect_cos = remaining_aspect_cos - DOMarea*cos(DOMaspect*deg2rad)
+           if(DOMaspect > 0._rkind)then ! flat if 0 or missing
+             remaining_aspect_sin = remaining_aspect_sin - DOMarea*DOMnet_slope*sin(DOMaspect*deg2rad)
+             remaining_aspect_cos = remaining_aspect_cos - DOMarea*DOMnet_slope*cos(DOMaspect*deg2rad)
+           endif
          endif
          if (typeDOM==glacCln1 .or. typeDOM==glacCln2 .or. typeDOM==glacDbr) then
            if(no_ice_vars) write(*,'(A)') 'WARNING: glacier domain found but glacMass4AreaChange or scalarGlceWE missing, setting both to 0.0.'
@@ -208,6 +212,7 @@ contains
                  DOMelev => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMelev)%dat(1), &
                  DOMtan_slope => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMtan_slope)%dat(1), &
                  DOMaspect => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMaspect)%dat(1), &
+                 DOMnet_slope => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMnet_slope)%dat(1), &
                  DOMcontourLength => progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMcontourLength)%dat(1) )
          if (typeDOM==upland) then
            DOMarea = remaining_area
@@ -218,14 +223,16 @@ contains
              DOMelev = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%elevation)
              DOMtan_slope = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%tan_slope)
              DOMaspect = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%aspect)
+             DOMnet_slope = DOMtan_slope
              DOMcontourLength = attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%contourLength) ! for now, just set to the HRU contour length, but could be improved in the future
              ! other domains took part of the HRU, so re-derive the upland residual by area weighting
              if(remaining_area /= attrData%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea))then
                DOMelev = remaining_elev/remaining_area
                DOMtan_slope = remaining_tan_slope/remaining_area
-               if(DOMaspect /= realMissing)then ! aspect is optional, when it is absent it is realMissing
+               if(DOMaspect > 0._rkind)then ! aspect is optional, 0 or realMissing when not set
+                 DOMnet_slope = sqrt(remaining_aspect_sin**2 + remaining_aspect_cos**2)/remaining_area
                  if(remaining_aspect_sin**2 + remaining_aspect_cos**2 > aspect_tol)then
-                   DOMaspect = modulo(atan2(remaining_aspect_sin,remaining_aspect_cos)*rad2deg,360._rkind)
+                   DOMaspect = 360._rkind - modulo(-atan2(remaining_aspect_sin,remaining_aspect_cos)*rad2deg,360._rkind) ! due north is 360
                  else
                    DOMaspect = 0._rkind
                  endif
@@ -237,6 +244,7 @@ contains
              DOMarea = 0._rkind
              DOMtan_slope = realMissing
              DOMaspect = realMissing
+             DOMnet_slope = realMissing
              DOMcontourLength = 0._rkind
            end if
          end if

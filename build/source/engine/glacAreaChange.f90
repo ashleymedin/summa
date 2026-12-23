@@ -110,6 +110,7 @@ subroutine glacAreaChange(&
                     dom_elev,                & ! intent(inout): elevation in each glacier domain (m)
                     dom_tan_slope,           & ! intent(inout): tan local ground surface slope in each glacier domain (m/m)
                     dom_aspect,              & ! intent(inout): azimuth in degrees East of North of each glacier domain (degrees)
+                    dom_net_slope,           & ! intent(inout): tan slope of the mean surface gradient of each glacier domain (m/m)
                     dom_contourLength,       & ! intent(inout): length of contour at downslope edge of each glacier domain (m)
                     ! debris
                     dom_debris_thick,        & ! intent(inout): debris thickness in each glacier domain (m)
@@ -150,6 +151,7 @@ subroutine glacAreaChange(&
   real(rkind), intent(inout)         :: dom_elev(:)                     ! elevation of each glacier domain (m)
   real(rkind), intent(inout)         :: dom_tan_slope(:)                ! tan local ground surface slope in each glacier domain (m/m)
   real(rkind), intent(inout)         :: dom_aspect(:)                   ! azimuth in degrees East of North of each glacier domain (degrees)
+  real(rkind), intent(inout)         :: dom_net_slope(:)                ! tan slope of the mean surface gradient of each glacier domain (m/m)
   real(rkind), intent(inout)         :: dom_contourLength(:)            ! length of contour at downslope edge of each glacier domain (m)
   ! debris
   real(rkind), intent(inout)         :: dom_debris_thick(:)             ! debris thickness in glacier domain (m)
@@ -204,8 +206,8 @@ subroutine glacAreaChange(&
   ! locals: domain sums
   real(rkind)                        :: elev0(nDOM)                     ! elevation of each glacier domain at entry (m)
   real(rkind)                        :: area0(nDOM)                     ! area of each glacier domain at entry (m2)
-  real(rkind)                        :: aspect_sin_sum(nDOM)            ! running sine sum for area-weighted domain aspect averaging
-  real(rkind)                        :: aspect_cos_sum(nDOM)            ! running cosine sum for area-weighted domain aspect averaging
+  real(rkind)                        :: aspect_sin_sum(nDOM)            ! running sum of the cells' eastward fall times area, for the mean gradient (m2)
+  real(rkind)                        :: aspect_cos_sum(nDOM)            ! running sum of the cells' northward fall times area, for the mean gradient (m2)
   real(rkind)                        :: areaAdd                         ! area to give to the higher of two clean domains (m2)
   real(rkind)                        :: cumulativeArea                  ! area given so far to the higher clean domain (m2)
   integer(i4b)                       :: hiInd, loInd                    ! domain indices of the higher and lower clean domains
@@ -282,6 +284,7 @@ subroutine glacAreaChange(&
   dom_elev          = 0._rkind
   dom_tan_slope     = 0._rkind
   dom_aspect        = 0._rkind
+  dom_net_slope     = 0._rkind
   dom_contourLength = 0._rkind
   dom_debris_thick  = 0._rkind
   aspect_sin_sum    = 0._rkind
@@ -423,13 +426,15 @@ subroutine glacAreaChange(&
       dom_tan_slope(iDOM)     = dom_tan_slope(iDOM)/dom_area(iDOM)
       dom_ablFrac(iDOM)       = dom_ablFrac(iDOM)/dom_area(iDOM)
       dom_debris_thick(iDOM)  = dom_debris_thick(iDOM)/dom_area(iDOM)
+      dom_net_slope(iDOM)     = sqrt(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2)/dom_area(iDOM)
       dom_aspect(iDOM)        = 0._rkind
       if(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2 > 0._rkind) &
-        dom_aspect(iDOM) = modulo(atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind)
+        dom_aspect(iDOM) = 360._rkind - modulo(-atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind) ! due north is 360, 0 is no aspect
     else
       dom_elev(iDOM)          = realMissing
       dom_tan_slope(iDOM)     = realMissing
       dom_aspect(iDOM)        = realMissing
+      dom_net_slope(iDOM)     = realMissing
       dom_area(iDOM)          = 0._rkind
       dom_ablFrac(iDOM)       = 0._rkind
       dom_contourLength(iDOM) = 0._rkind
@@ -457,8 +462,8 @@ contains
     dom_area(iDOM)          = dom_area(iDOM)          + area
     dom_elev(iDOM)          = dom_elev(iDOM)          + sum(surface, mask=mask)*dx*dy
     dom_tan_slope(iDOM)     = dom_tan_slope(iDOM)     + sum(cell_tan_slope, mask=mask)*dx*dy
-    aspect_sin_sum(iDOM)    = aspect_sin_sum(iDOM)    + sum(sin(cell_aspect*deg2rad), mask=mask .and. cell_tan_slope>=flat_threshold)*dx*dy
-    aspect_cos_sum(iDOM)    = aspect_cos_sum(iDOM)    + sum(cos(cell_aspect*deg2rad), mask=mask .and. cell_tan_slope>=flat_threshold)*dx*dy
+    aspect_sin_sum(iDOM)    = aspect_sin_sum(iDOM)    + sum(cell_tan_slope*sin(cell_aspect*deg2rad), mask=mask)*dx*dy
+    aspect_cos_sum(iDOM)    = aspect_cos_sum(iDOM)    + sum(cell_tan_slope*cos(cell_aspect*deg2rad), mask=mask)*dx*dy
     dom_contourLength(iDOM) = dom_contourLength(iDOM) + sqrt(area)
     dom_ablFrac(iDOM)       = dom_ablFrac(iDOM)       + count(mask .and. surface<ELA_use_glac)*dx*dy
   end subroutine addCellsToDomain
@@ -608,7 +613,7 @@ subroutine cell_slopeAspect(surface, onGlacier, nx, ny, dx, dy, tan_slope, aspec
   where(.not.onGlacier)
     tan_slope = 0._rkind
   elsewhere(tan_slope >= flat_threshold)
-    aspect = modulo(90._rkind - atan2(-dzdx, dzdy)*rad2deg, 360._rkind)
+    aspect = modulo(atan2(-dzdx, dzdy)*rad2deg, 360._rkind) ! x runs east and y south
   end where
 
 end subroutine cell_slopeAspect
@@ -1507,6 +1512,7 @@ subroutine updateGlacDomain(&
                   glac_area,           & ! intent(in):    area of each glacier domain (m2)
                   glac_tan_slope,      & ! intent(in):    tan local ground surface slope of the domain (m/m)
                   glac_aspect,         & ! intent(in):    azimuth in degrees East of North of the domain (degrees)
+                  glac_net_slope,      & ! intent(in):    tan slope of the mean surface gradient of the domain (m/m)
                   glac_contourLength,  & ! intent(in):    length of contour at downslope edge of the domain (m)
                   glac_ablFrac,        & ! intent(in):    fraction of glacier domain area that is ablating
                   glac_debris_thick,   & ! intent(in):    debris thickness of each glacier domain (m) per HRU
@@ -1537,6 +1543,7 @@ subroutine updateGlacDomain(&
   real(rkind), intent(in)         :: glac_area(:)             ! area of each glacier domain (m2)
   real(rkind), intent(in)         :: glac_tan_slope(:)        ! tan local ground surface slope of the domain (m/m)
   real(rkind), intent(in)         :: glac_aspect(:)           ! azimuth in degrees East of North of the domain (degrees)
+  real(rkind), intent(in)         :: glac_net_slope(:)        ! tan slope of the mean surface gradient of the domain (m/m)
   real(rkind), intent(in)         :: glac_contourLength(:)    ! length of contour at downslope edge of the domain (m)
   real(rkind), intent(in)         :: glac_ablFrac(:)          ! fraction of glacier domain area that is ablating
   real(rkind), intent(in)         :: glac_debris_thick(:)     ! debris thickness of each glacier domain (m) per HRU
@@ -1573,6 +1580,7 @@ subroutine updateGlacDomain(&
    DOMelev              => prog_data%var(iLookPROG%DOMelev)%dat(1),             & ! elevation of each domain (m)
    DOMtan_slope         => prog_data%var(iLookPROG%DOMtan_slope)%dat(1),        & ! tan local ground surface slope of the domain (m/m)
    DOMaspect            => prog_data%var(iLookPROG%DOMaspect)%dat(1),           & ! azimuth in degrees East of North of the domain (degrees)
+   DOMnet_slope         => prog_data%var(iLookPROG%DOMnet_slope)%dat(1),        & ! tan slope of the mean surface gradient of the domain (m/m)
    DOMcontourLength     => prog_data%var(iLookPROG%DOMcontourLength)%dat(1),    & ! length of contour at downslope edge of the domain (m)
    scalarAblFrac        => prog_data%var(iLookPROG%scalarAblFrac)%dat(1)        & ! fraction of glacier domain area that is ablating
    ) ! end associate
@@ -1586,6 +1594,7 @@ subroutine updateGlacDomain(&
    DOMarea = glac_area(iglac) ! may be 0
    DOMtan_slope = glac_tan_slope(iglac) ! realMissing if no area
    DOMaspect = glac_aspect(iglac) ! realMissing if no area
+   DOMnet_slope = glac_net_slope(iglac) ! realMissing if no area
    DOMcontourLength = glac_contourLength(iglac) ! may be 0
    scalarAblFrac = glac_ablFrac(iglac) ! may be 0
    glacMass4AreaChange = 0._rkind ! reset
