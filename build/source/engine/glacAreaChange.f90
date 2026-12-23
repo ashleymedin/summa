@@ -429,7 +429,7 @@ subroutine glacAreaChange(&
       dom_net_slope(iDOM)     = sqrt(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2)/dom_area(iDOM)
       dom_aspect(iDOM)        = 0._rkind
       if(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2 > 0._rkind) &
-        dom_aspect(iDOM) = modulo(atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind)
+        dom_aspect(iDOM) = 360._rkind - modulo(-atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind) ! due north is 360, 0 is no aspect
     else
       dom_elev(iDOM)          = realMissing
       dom_tan_slope(iDOM)     = realMissing

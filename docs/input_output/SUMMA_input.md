@@ -271,7 +271,7 @@ The restart file does not have a time dimension, since it represents a specific 
 | DOMarea | scalarv, hru, dom | double | m2 | Area of the domain |
 | DOMelev | scalarv, hru, dom | double | m | Elevation of the domain |
 | DOMtan_slope | scalarv, hru, dom | double | - | tan local ground surface slope of the domain |
-| DOMaspect | scalarv, hru, dom | double | degrees | downslope azimuth of the mean surface gradient of the domain, degrees East of North; flat for sunlight if missing |
+| DOMaspect | scalarv, hru, dom | double | degrees | downslope azimuth of the mean surface gradient of the domain, degrees East of North, due north 360; flat for sunlight if 0 or missing |
 | DOMnet_slope | scalarv, hru, dom | double | - | tan slope of the mean surface gradient of the domain, for sunlight (optional, default DOMtan_slope) |
 | DOMcontourLength | scalarv, hru, dom | double | m | length of contour at downslope edge of the domain |
 | scalarCanopyIce | scalarv, hru, dom | double | kg m-2 | Mass of ice on the vegetation canopy |

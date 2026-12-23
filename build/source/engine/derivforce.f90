@@ -333,8 +333,8 @@ contains
   scalarFractionDirect = 0._rkind
  end if
 
- ! the direct beam falls on the domain's slope, no stronger than the beam above the atmosphere; flat ground if there is no aspect
- if(aspect /= nr_realMissing .and. net_slope > 0._rkind .and. SWRadAtm*scalarFractionDirect > 0._rkind)then
+ ! the direct beam falls on the domain's slope, no stronger than the beam above the atmosphere; flat ground if the aspect is 0 or missing
+ if(aspect > 0._rkind .and. net_slope > 0._rkind .and. SWRadAtm*scalarFractionDirect > 0._rkind)then
   slope = atan(net_slope)*180._rkind/PI_D
   call clrsky_rad(jm,jd,ahour,dataStep, slope,aspect,latitude, hriSlope,cosSlope)
   directRatio = max(0._rkind, min(hriSlope/cosZenith, solarConstant*hriSlope/(SWRadAtm*scalarFractionDirect)))
