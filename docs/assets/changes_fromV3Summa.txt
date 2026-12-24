@@ -478,3 +478,4 @@ AFTER tag of v4.0.0-exp-Sundials
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
 -112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. An aspect of 0 or missing is flat ground, unchanged; due north is 360, commits 19ddb12a and 1d578b88 Dec 23, 2026
 -113) thermConductivity.f90 funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
+-114) soilLiqFlux.f90 ice impedance applies to macropore conductivity too, as in groundwatr.f90, commit cfc0fca9 Dec 24, 2026
