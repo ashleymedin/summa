@@ -626,6 +626,7 @@ subroutine diagv_node(in_diagv_node,out_diagv_node)
   real(rkind)                      :: dHydCondMacro_dMatric     ! derivative in hydraulic conductivity of macropores w.r.t matric head (s-1)
   real(rkind)                      :: dHydCondMicro_dMatric     ! derivative in hydraulic conductivity of micropores w.r.t matric head (s-1)
   real(rkind)                      :: dHydCondMicro_dTemp       ! derivative in hydraulic conductivity of micropores w.r.t temperature (m s-1 K-1)
+  real(rkind)                      :: dHydCondMacro_dTemp       ! derivative in hydraulic conductivity of macropores w.r.t temperature, through the liquid head (m s-1 K-1)
   real(rkind)                      :: dIceImpede_dLiq           ! derivative in ice impedence factor w.r.t. volumetric liquid water content (-)
   real(rkind)                      :: dIce_dPsiLiq              ! derivative in volumetric ice w.r.t. liquid matric head at fixed temperature (m-1)
   real(rkind)                      :: hydCond_noIce             ! hydraulic conductivity in the absence of ice (m s-1)
@@ -743,7 +744,7 @@ contains
    ! compute the hydraulic conductivity of macropores (m s-1)
    localVolFracLiq = volFracLiq(scalarMatricHeadLiqTrial,vGn_alpha,theta_res,theta_sat,vGn_n,vGn_m)
    scalarHydCondMP = hydCondMP_liq(localVolFracLiq,theta_sat,theta_mp,mpExp,scalarSatHydCondMP,scalarSatHydCond)
-   scalarHydCond   = hydCond_noIce*iceImpedeFac + scalarHydCondMP
+   scalarHydCond   = (hydCond_noIce + scalarHydCondMP)*iceImpedeFac ! ice slows both
 
    ! compute derivative in hydraulic conductivity (m s-1)
    ! compute derivative for macropores
@@ -755,6 +756,7 @@ contains
      dHydCondMacro_dVolLiq = 0._rkind
      dHydCondMacro_dMatric = 0._rkind
    end if
+   dHydCondMacro_dTemp = dHydCondMacro_dMatric*dPsiLiq_dTemp
    ! compute derivatives for micropores
    if (scalarVolFracIceTrial > verySmaller) then
      dK_dPsi__noIce        = dHydCond_dPsi(scalarMatricHeadLiqTrial,scalarSatHydCond,vGn_alpha,vGn_n,vGn_m)
@@ -763,6 +765,7 @@ contains
      dIce_dPsiLiq = 0._rkind ! ice held fixed when the liquid head is the state
      if (.not.in_diagv_node%iceFixed) dIce_dPsiLiq = dIceFrozen_dPsiLiq(scalarMatricHeadLiqTrial,scalarVolFracLiqTrial,scalarVolFracIceTrial,vGn_alpha,theta_res,theta_sat,vGn_n,vGn_m)
      dHydCondMicro_dMatric = -hydCond_noIce*log(10._rkind)*f_impede*iceImpedeFac*dIce_dPsiLiq + dK_dPsi__noIce*iceImpedeFac
+     dHydCondMacro_dMatric = -scalarHydCondMP*log(10._rkind)*f_impede*iceImpedeFac*dIce_dPsiLiq + dHydCondMacro_dMatric*iceImpedeFac
    else
      dHydCondMicro_dTemp   = 0._rkind
      dHydCondMicro_dMatric = dHydCond_dPsi(scalarMatricHeadLiqTrial,scalarSatHydCond,vGn_alpha,vGn_n,vGn_m)
@@ -775,8 +778,8 @@ contains
                          dTheta_dTk,            & ! intent(in):  derivative in volumetric liquid water content w.r.t. temperature (K-1)
                          f_impede,              & ! intent(in):  ice impedance parameter (-)
                          dIceImpede_dT          ) ! intent(out): derivative in ice impedance factor w.r.t. temperature (K-1)
-   ! compute derivative in hydraulic conductivity w.r.t. temperature, macropores through the liquid head
-   dHydCond_dTemp = hydCond_noIce*dIceImpede_dT + dHydCondMicro_dTemp*iceImpedeFac + dHydCondMacro_dMatric*dPsiLiq_dTemp
+   ! compute derivative in hydraulic conductivity w.r.t. temperature
+   dHydCond_dTemp = (hydCond_noIce + scalarHydCondMP)*dIceImpede_dT + (dHydCondMicro_dTemp + dHydCondMacro_dTemp)*iceImpedeFac
 
   end associate
  end subroutine update_diagv_node_hydraulic_conductivity_mixed_form
