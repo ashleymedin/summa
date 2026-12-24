@@ -458,6 +458,7 @@ MODULE var_lookup
   integer(i4b)    :: scalarStreamFrzStage        = integerMissing    ! flow depth of a stream when its ice cover formed (m)
   integer(i4b)    :: scalarCanopyAirVPlast       = integerMissing    ! canopy air vapor pressure at the end of the data step (Pa)
   integer(i4b)    :: mLayerEnthTempLast          = integerMissing    ! temperature component of enthalpy at the end of the data step (J m-3)
+  integer(i4b)    :: DOMnet_slope                = integerMissing    ! tan slope of the mean surface gradient of the domain, falling toward DOMaspect (-)
  endtype iLook_prog
 
  ! ***********************************************************************************************************
@@ -1167,7 +1168,7 @@ MODULE var_lookup
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
-                                                                         31, 32, 33, 34, 35, 36)
+                                                                         31, 32, 33, 34, 35, 36, 37)
  ! named variables: model diagnostic variables
  type(iLook_diag),    public,parameter :: iLookDIAG     =iLook_diag    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
