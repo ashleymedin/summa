@@ -19,13 +19,7 @@
 ! along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 module wetlandArea_module
-! The area of a wetland from the liquid water it holds, for a wetland with wetlandMaxArea > 0.
-! Filled to its outlet the wetland covers its full area at a mean depth of wetlandMinDepth. Below the
-! outlet its stage follows area**wetlandShape (0.5 a cone, 1 a paraboloid, large a pan); above it the
-! area grows by wetlandFlatArea for each metre of rise. The full area is wetlandMaxArea, or the part
-! of the wetlandMask cells of the wetland's HRU that the glacier has left free of ice if that is
-! smaller, so a wetland with no area opens when the ice leaves its basin. Sediment it traps fills the basin:
-! the full area and depth shrink with the filled fraction f as (1-f)**wetlandInfillShape and (1-f)**(1-wetlandInfillShape).
+! The area and depth of a wetland from the liquid water it holds, for a wetland with wetlandMaxArea > 0.
 
 USE nr_type
 USE data_types,only:var_ilength,var_dlength          ! data vectors with variable length dimension
@@ -50,8 +44,8 @@ contains
 
 ! ************************************************************************************************
 ! public subroutine lakeImposeLiquid: set the liquid depth of the water layers of a stream or wetland
+!   The layers keep their temperature and their ice, so the enthalpy per unit volume follows the new fractions.
 ! ************************************************************************************************
-! The layers keep their temperature and their ice, so the enthalpy per unit volume follows the new fractions.
 subroutine lakeImposeLiquid(liqDepth,mpar_data,indx_data,prog_data,diag_data,err,message)
   USE var_derive_module,only:calcHeight                  ! height at layer interfaces and layer mid-point
   USE snowLakeGlceDepth_module,only:lakePrescribeDepth   ! liquid depth of the lake layers
@@ -98,8 +92,9 @@ end subroutine lakeImposeLiquid
 
 ! ************************************************************************************************
 ! public function wetlandFullArea: area of a wetland filled to its outlet (m2)
+!   maxArea, or the ice-free part of the wetlandMask cells of HRU ixHRU if the HRU has any and that is smaller,
+!   so a wetland with no area opens when the ice leaves its basin
 ! ************************************************************************************************
-! maxArea, or the ice-free part of the wetlandMask cells of HRU ixHRU if the HRU has any and that is smaller
 function wetlandFullArea(ixHRU,maxArea,useMask,gridInfo,gridData) result(fullArea)
   implicit none
   integer(i4b),intent(in)          :: ixHRU       ! index of the wetland's HRU in its GRU
@@ -129,9 +124,9 @@ end function wetlandFullArea
 
 ! ************************************************************************************************
 ! public function reachOpenFraction: part of a reach the glacier has left (-)
+!   The reach runs up its reachDist cells from its outlet to the lowest of them that holds ice; the fraction is that
+!   distance over the distance of its highest cell, 1 with no ice on it, and realMissing when the GRU has no reach cells
 ! ************************************************************************************************
-! The reach runs up its reachDist cells from its outlet to the lowest of them that holds ice; the fraction is that
-! distance over the distance of its highest cell, 1 with no ice on it, and realMissing when the GRU has no reach cells
 function reachOpenFraction(gridInfo,gridData) result(frac)
   USE globalData,only:realMissing                    ! missing real number
   implicit none
@@ -159,9 +154,9 @@ end function reachOpenFraction
 
 ! ************************************************************************************************
 ! public function terminusElev: surface elevation of the lowest ice of a GRU's largest glacier, where its meltwater leaves the ice (m)
+!   The glacier is the largest body of edge-connected ice cells over the GRU's grids, so ice cut off from it does not
+!   count; realMissing when the GRU has no glacier grids or no ice left
 ! ************************************************************************************************
-! The glacier is the largest body of edge-connected ice cells over the GRU's grids, so ice cut off from it does not
-! count; realMissing when the GRU has no glacier grids or no ice left
 function terminusElev(gridInfo,gridData) result(elev)
   USE globalData,only:realMissing                    ! missing real number
   implicit none
@@ -212,8 +207,8 @@ end function terminusElev
 
 ! ************************************************************************************************
 ! public function wetlandSill: mean depth of a wetland's water at its outlet (m)
+!   The outlet depth is that of the full area, so it is deeper over a wetland that has shrunk
 ! ************************************************************************************************
-! The outlet depth is that of the full area, so it is deeper over a wetland that has shrunk
 function wetlandSill(mpar_data,prog_data,diag_data) result(sill)
   implicit none
   type(var_dlength),intent(in)     :: mpar_data  ! model parameters
@@ -228,6 +223,7 @@ end function wetlandSill
 
 ! ************************************************************************************************
 ! public subroutine wetlandInfill: full area and depth of a wetland whose basin holds sediment
+!   They shrink with the filled fraction f as (1-f)**wetlandInfillShape and (1-f)**(1-wetlandInfillShape)
 ! ************************************************************************************************
 subroutine wetlandInfill(basinArea,mpar_data,prog_data,diag_data)
   implicit none
@@ -248,9 +244,11 @@ end subroutine wetlandInfill
 
 ! ************************************************************************************************
 ! public subroutine wetlandUpdateArea: set the area of a wetland from the liquid water it holds
+!   Filled to its outlet it covers its full area at a mean depth of wetlandMinDepth. Below the outlet its stage goes as
+!   area**wetlandShape (0.5 a cone, 1 a paraboloid, large a pan); above it the area grows by wetlandFlatArea per metre of rise.
+!   The water volume and temperature are kept, so the liquid depth changes with the area. A wetland with snow or ice
+!   keeps its area. A wetland with no area opens at its smallest area, with wetMinLiquid of water, once its full area is not zero.
 ! ************************************************************************************************
-! The water volume and temperature are kept, so the liquid depth changes with the area. A wetland with snow or ice
-! keeps its area. A wetland with no area opens at its smallest area, with wetMinLiquid of water, once its full area is not zero.
 subroutine wetlandUpdateArea(fullArea,availArea,mpar_data,indx_data,prog_data,diag_data,changed,err,message)
   implicit none
   real(rkind),intent(in)           :: fullArea   ! area of the wetland filled to its outlet (m2)
