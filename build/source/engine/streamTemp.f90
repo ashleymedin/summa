@@ -19,18 +19,7 @@
 ! along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 module streamTemp_module
-! Water is routed by mizuRoute; heat is routed here. Each GRU may hold one stream HRU: a river-only HRU whose 
-! stream domain is the water column of the reach the GRU drains to. The physics of that column live in the
-! usual SUMMA routines. This module does the network part, following Wanders et al. (2019, WRR, DynWat) after 
-! van Beek et al. (2012, WRR): once the land HRUs have run and mizuRoute has routed this step's runoff, it 
-! walks the reaches from upstream to downstream and
-!   * mixes the outflow of the upstream reaches into the temperature of the inflow,
-!   * hands the stream domain its reach inflow, lateral inflow and their temperatures, its outflow and
-!     the reach depth and velocity, and runs the column 
-!   * reads back the column temperature as the temperature of the water leaving the reach, and its liquid
-!     depth and ice cover, from which the coupling sets the roughness of the reach for the next routing step.
-! Ice of a broken cover runs from reach to reach here too, within the walk: mizuRoute carries its mass as water in the
-! runoff of the reach it left, and the reach that takes it gives that mass back while it holds the ice.
+! Heat routing on the river network, after van Beek et al. (2012) and Wanders et al. (2019); mizuRoute routes the water.
 
 ! data types
 USE nr_type
@@ -87,6 +76,7 @@ contains
 
 ! ************************************************************************************************
 ! public subroutine stream_domain_map: locate the stream HRU and domain of each GRU
+!   A stream HRU is river only, and its stream domain is the water column of the reach the GRU drains to.
 ! ************************************************************************************************
 subroutine stream_domain_map(nGRU,gru_struc,typeStruct,streamSegId,ixStreamHRU,ixStreamDOM,nStream)
   implicit none
@@ -115,7 +105,11 @@ subroutine stream_domain_map(nGRU,gru_struc,typeStruct,streamSegId,ixStreamHRU,i
 end subroutine stream_domain_map
 
 ! ************************************************************************************************
-! public subroutine run_streamNetwork: the network pass over the stream domains
+! public subroutine run_streamNetwork: the network pass over the stream domains, after the land HRUs and the routing
+!   Walks the reaches from upstream to downstream. Each mixes the outflow of the reaches above it, runs its column with that
+!   and the lateral inflow, and passes on the column's temperature; its liquid depth and ice cover set the roughness of the
+!   next routing step. Ice of a broken cover is passed on in the same walk: mizuRoute carries its mass as water in the runoff
+!   of the reach it left, and the reach that takes it gives that mass back while it holds the ice.
 ! ************************************************************************************************
 subroutine run_streamNetwork(&
                       ! the river network
@@ -304,8 +298,8 @@ end subroutine run_streamNetwork
 
 ! ************************************************************************************************
 ! private function bankSnowShare: share of a GRU's upland under snow (-)
+!   Upland with less than minSWE counts as bare, so the snow is always far more than a reach melts in a step.
 ! ************************************************************************************************
-! Upland with less than minSWE counts as bare, so the snow is always far more than a reach melts in a step.
 pure function bankSnowShare(gruInfo,indxGRU,progGRU) result(share)
   implicit none
   type(gru2hru_map),intent(in)          :: gruInfo              ! HRU information of the GRU
@@ -340,9 +334,9 @@ end function hasBankSnow
 
 ! ************************************************************************************************
 ! private subroutine meltBankSnow: melt upland snow with the heat of the reach under it
+!   Every snow layer of the GRU's snowy upland loses the same small fraction of its depth, a strip along the channel, so its
+!   density and temperature stay as they are. The heat warms that snow to freezing and melts it; its water leaves with it.
 ! ************************************************************************************************
-! Every snow layer of the GRU's snowy upland loses the same small fraction of its depth, a strip along the channel, so its
-! density and temperature stay as they are. The heat warms that snow to freezing and melts it; its water leaves with it.
 subroutine meltBankSnow(heat,gruInfo,indxGRU,progGRU,melt,err,message)
   USE var_derive_module,only:calcHeight                         ! layer heights from layer depths
   implicit none
@@ -392,9 +386,9 @@ end subroutine meltBankSnow
 
 ! ************************************************************************************************
 ! public subroutine stream_water_only: the water a stream domain adds to its reach, without its column
+!   Stands in for run_streamNetwork when the stream temperature is not wanted: precipitation on the
+!   reach joins the flow at the next step, and the reach is routed without ice cover.
 ! ************************************************************************************************
-! Stands in for run_streamNetwork when the stream temperature is not wanted: precipitation on the
-! reach joins the flow at the next step, and the reach is routed without ice cover.
 subroutine stream_water_only(net,forcStruct,fluxStruct)
   implicit none
   type(stream_network),intent(inout)        :: net                  ! per-reach hydraulics and temperatures

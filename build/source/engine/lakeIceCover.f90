@@ -19,47 +19,8 @@
 ! along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 module lakeIceCover_module
-! The ice cover of a lake or stream, after van Beek et al. (2012) and Wanders et al. (2019):
-! an ice layer at the freezing point on top of a mixed water body. The lake layers are of two
-! kinds, both of type iname_lake: the top nLakeFrz are ice (ice density, residual liquid, treated
-! like glacier ice: impermeable, melt squeezed upward, sharp freezing curve) and the rest are
-! water (full of liquid, mixed, advected by the reach flow). This module moves ice between the
-! two once per outer step, next to the snow layer merging and dividing:
-!   * freeze-up: ice that formed in the water layers (their energy dropped below the plateau at
-!     the freezing point; the water is mixed, so it rises) is moved into the ice cover, creating
-!     the ice layer when the cover is thick enough to stand on its own, otherwise thickening it;
-!   * breakup: an ice cover thinner than lakeIceMinThick (5 mm in flowing water, Wanders et al.)
-!     returns to the water beneath, mass and latent heat conserved; the same happens when forced,
-!     after a step failed because the cover could not absorb the step's energy (the lake analog of
-!     the snow layer merge on too much melt);
-!   * overflow: on a stream whose cover rests on the bed (at least as thick as the flow is deep), spring flow runs over
-!     it; once the cover is free of snow layers and near freezing it leaves the layers as bed ice (scalarStreamBedIce), at
-!     freezing, which the open water above melts (snowLakeSoilGlceNrgFlux); its cold content freezes water onto it;
-!   * ice run: a floating stream cover breaks up mechanically once the stage has risen streamBreakupRatio ice thicknesses
-!     above its freeze-up stage (Beltaos, 2003, eq 8), and leaves the column at freezing with the outflow, its cold content
-!     freezing water onto it first; the network hands it to the next reach (streamTemp), whose water takes it (lakeIceRunIn);
-!     snow on the cover goes with it, its ice in the run, its liquid to the water, its cold content freezing water too;
-!     an open reach carries arriving ice on up to streamIceJamConc of its outflow, the excess and any under a cover jamming;
-!     the water a reach mixes melts the ice it can, with or without a stream domain (streamTemp), so the routed temperature sees it;
-!   * white ice: snow heavy enough to push the cover below the water line floods from beneath, and
-!     the bottom snow, with the lake water that fills it, becomes slush at the white-ice density
-!     (lakeWhiteIceDensity), which the solver then freezes (Lepparanta, 2015).
-! The cover is black (congelation) ice, grown at its base, under any white ice, grown at its top:
-! at most one layer of each (nLakeFrz is 0, 1 or 2). The mass of a black ice layer sets its depth
-! (no air), so the 9% expansion on freezing happens here, where the ice moves, and not inside the
-! solver; a white ice layer keeps its depth and the air its slush froze around (isWhiteIce).
-!
-! This module owns the lake layering: layerDivide and layerMerge never touch lake layers. A cover of
-! more layers, to resolve the temperature gradient through thick ice, should be built here:
-!   * divide the bottom ice layer when it grows past a thickness threshold (an ice parameter, not
-!     the snow zmax), duplicating its state at half the depth with addLakeLayer, up to
-!     nLakeIceLayers_poss layers (summa_setup already sizes the ice enthalpy lookup for it);
-!   * merge an ice layer thinner than a threshold into its ice neighbour, conserving mass and
-!     enthalpy as layer_combine of layerMerge does, before the breakup test on the bottom one;
-!   * on a forced breakup, return the bottom ice layer to the water and let the next step decide
-!     about the rest, or merge the cover into one layer first.
-! The ice run is a first form of mechanical breakup, for the big rivers (the Yukon, the Kenai). It still needs:
-!   * Beltaos' (1997) onset index in place of the fitted ratio, where the channel width, curvature and ice strength are known;
+! The ice cover on the mixed water of a lake or stream (van Beek et al., 2012; Wanders et al., 2019). The top nLakeFrz
+! lake layers are ice and the rest water; layerDivide and layerMerge never touch them.
 
 USE nr_type
 USE data_types,only:var_ilength,var_dlength,var_info ! data vectors with variable length dimension, and metadata
@@ -90,7 +51,10 @@ real(rkind),parameter :: overflowCold=0.5_rkind    ! coldest a cover layer can b
 contains
 
 ! ************************************************************************************************
-! public subroutine lakeIceCover: grow or break up the ice cover of the lake layers
+! public subroutine lakeIceCover: move ice between the water and its cover, once per outer step
+!   The cover is at most one layer of white ice, grown at its top, over one of black ice, grown at its base.
+!   Black ice has no air, so its mass sets its depth and the expansion on freezing happens here, not in the solver;
+!   white ice keeps its depth and the air its slush froze around (isWhiteIce).
 ! ************************************************************************************************
 subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flux_data,modifiedLayers,floodSnow,iceRun,err,message)
   USE var_derive_module,only:calcHeight   ! compute the height at layer interfaces and layer mid-points
@@ -173,8 +137,11 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   ! minimum ice cover mass is sized for the minimum thickness at ice density, with no liquid
   minMassIce = mpar_data%var(iLookPARAM%lakeIceMinThick)%dat(1)*iden_ice*(1._rkind - iceResidWaterFrac)
 
-  ! ***** a stream cover leaves the layers: overflow puts a grounded one with no snow layers, warmed to near freezing, on
-  ! the bed under the flow; mechanical breakup sends a floating one, with any snow layers on it, downstream as an ice run
+  ! ***** a stream cover leaves the layers at freezing, its cold content freezing water onto it:
+  !   overflow puts a grounded one with no snow layers, warmed to near freezing, on the bed as scalarStreamBedIce, melted by
+  !   the open water above; mechanical breakup sends a floating one downstream as an ice run, once the stage has risen
+  !   streamBreakupRatio ice thicknesses above its freeze-up stage (Beltaos, 2003, eq 8), with any snow layers on it: their
+  !   ice joins the run, their liquid the water, and their cold content freezes water too
   isStream = indx_data%var(iLookINDEX%domType)%dat(1)==stream
   if(nLakeFrz > 0 .and. isStream)then
     coverWat = 0._rkind; coldCover = 0._rkind; iceThick = 0._rkind; coldSnow = 0._rkind
@@ -254,7 +221,8 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     end associate
   end if
 
-  ! ***** breakup: an ice cover too thin to stand, or one that could not absorb the step's energy, returns to the water beneath
+  ! ***** breakup in place: an ice cover thinner than lakeIceMinThick, or one that could not absorb the step's energy
+  !   (forceBreakup), returns to the water beneath, mass and latent heat conserved
   if(nLakeFrz > 0)then
     ixIce = nSnow + nLakeFrz
     ixWat = ixIce + 1
@@ -363,7 +331,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
       call setTemp(ixIce, iceTemp(liq(ixIce),ice(ixIce)))
     else
       ! thicken the bottom ice layer with the new ice
-      ! NOTE: a cover of more layers would divide this layer here once it is thick enough, see the module header
+      ! NOTE: a cover of more layers would divide this layer here once it is thick enough
       ixIce = nSnow + nLakeFrz
       massIceCover = depth(ixIce)*ice(ixIce)*iden_ice
       massLiqCover = depth(ixIce)*liq(ixIce)*iden_water
@@ -532,11 +500,11 @@ end subroutine lakeIceCover
 
 ! ************************************************************************************************
 ! public subroutine lakeIceRunIn: the water layers of a stream take the ice arriving from upstream
+!   The ice, at freezing, shares out over the water layers by their liquid, and each layer's heat above freezing melts what
+!   it can. Under a cover the rest jams, staying in the layers on the ice freezing curve, where lakeIceCover raises it into the
+!   cover; an open reach carries it on up to iceCap (streamIceJamConc of its outflow) and only the excess jams. Called before
+!   the liquid depth is imposed, which keeps the layer temperatures and ice and sets the enthalpy.
 ! ************************************************************************************************
-! The ice, at freezing, shares out over the water layers by their liquid, and each layer's heat above freezing melts what
-! it can. Under a cover the rest jams, staying in the layers on the ice freezing curve, where lakeIceCover raises it into the
-! cover; an open reach carries it on up to iceCap and only the excess jams. Called before the liquid depth is imposed, which
-! keeps the layer temperatures and ice and sets the enthalpy.
 subroutine lakeIceRunIn(iceIn,iceCap,mpar_data,indx_data,prog_data,icePass)
   implicit none
   real(rkind),intent(in)          :: iceIn           ! ice arriving over the step (kg m-2)
@@ -610,9 +578,8 @@ end function iceCurveTemp
 
 ! ************************************************************************************************
 ! private subroutine addLakeLayer: insert a lake layer at index ixInsert, copying that layer's state
+!   Follows addModelLayer of layerDivide, for the lake dimension: the original moves to ixInsert+1.
 ! ************************************************************************************************
-! Follows addModelLayer of layerDivide, for the lake dimension: the layer at ixInsert is duplicated,
-! the new copy taking index ixInsert and the original moving to ixInsert+1.
 subroutine addLakeLayer(dataStruct,metaStruct,ixInsert,nSnow,nLake,nLayers,err,message)
   USE f2008_funcs_module,only:cloneStruc               ! used to "clone" data structures
   implicit none
