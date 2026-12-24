@@ -104,10 +104,8 @@ contains
  real(rkind)                     :: bulkden_soil           ! bulk density of soil (kg m-3)
  real(rkind)                     :: lambda_drysoil         ! thermal conductivity of dry soil (W m-1)
  real(rkind)                     :: lambda_wetsoil         ! thermal conductivity of wet soil (W m-1)
- real(rkind)                     :: lambda_wet             ! thermal conductivity of the wet material
- real(rkind)                     :: relativeSat            ! relative saturation (-)
- real(rkind)                     :: kerstenNum             ! the Kersten number (-), defining weight applied to conductivity of the wet medium
  real(rkind)                     :: den                    ! denominator in the thermal conductivity calculations
+ real(rkind)                     :: dTherm_dLiq,dTherm_dIce ! derivatives in soil thermal conductivity w.r.t. liquid water and ice (W m-1 K-1)
  ! local variables to reproduce the thermal conductivity of Hansson et al. VZJ 2005
  real(rkind),parameter           :: c1=0.55_rkind          ! optimized parameter from Hansson et al. VZJ 2005 (W m-1 K-1)
  real(rkind),parameter           :: c2=0.8_rkind           ! optimized parameter from Hansson et al. VZJ 2005 (W m-1 K-1)
@@ -191,19 +189,10 @@ contains
     ! select option for thermal conductivity of soil
     select case(ixThCondLayer)
 
-      ! ** function of soil wetness
+      ! ** function of soil wetness (Johansen, 1975)
       case(funcSoilWet)
-        ! compute the thermal conductivity of the wet material (W m-1)
-        lambda_wet  = lambda_wetsoil**( 1._rkind - theta_sat(iSoil) ) * lambda_water**theta_sat(iSoil) * lambda_ice**(theta_sat(iSoil) - mLayerVolFracLiq(iLayer))
-        relativeSat = (mLayerVolFracIce(iLayer) + mLayerVolFracLiq(iLayer))/theta_sat(iSoil)  ! relative saturation
-        ! compute the Kersten number (-)
-        if(relativeSat > 0.1_rkind)then ! log10(0.1) = -1
-          kerstenNum = log10(relativeSat) + 1._rkind
-        else
-          kerstenNum = 0._rkind  ! dry thermal conductivity
-        endif
-        ! ...and, compute the thermal conductivity
-        mLayerThermalC(iLayer) = kerstenNum*lambda_wet + (1._rkind - kerstenNum)*lambda_drysoil
+        call johansenConductivity(theta_sat(iSoil), lambda_drysoil, lambda_wetsoil, mLayerVolFracLiq(iLayer), mLayerVolFracIce(iLayer), &
+                                  mLayerThermalC(iLayer), dTherm_dLiq, dTherm_dIce)
 
       ! ** mixture of constituents
       case(mixConstit)
@@ -360,16 +349,11 @@ subroutine thermConductivity(&
   real(rkind)                          :: bulkden_soil             ! bulk density of soil (kg m-3)
   real(rkind)                          :: lambda_drysoil           ! thermal conductivity of dry soil (W m-1)
   real(rkind)                          :: lambda_wetsoil           ! thermal conductivity of wet soil (W m-1)
-  real(rkind)                          :: lambda_wet               ! thermal conductivity of the wet material
-  real(rkind)                          :: relativeSat              ! relative saturation (-)
-  real(rkind)                          :: kerstenNum               ! the Kersten number (-), defining weight applied to conductivity of the wet medium
   real(rkind)                          :: den                      ! denominator in the thermal conductivity calculations
+  real(rkind)                          :: dTherm_dLiq,dTherm_dIce  ! derivatives in soil thermal conductivity w.r.t. liquid water and ice (W m-1 K-1)
   real(rkind)                          :: Tcrit                    ! temperature where all water is unfrozen (K)
   real(rkind),allocatable,save         :: dThermalC_dWat(:)        ! derivative in thermal conductivity w.r.t. matric head or volumetric liquid water
   real(rkind),allocatable,save         :: dThermalC_dNrg(:)        ! derivative in thermal conductivity w.r.t. temperature
-  real(rkind)                          :: dlambda_wet_dWat         ! derivative in thermal conductivity of wet material w.r.t.soil water state variable
-  real(rkind)                          :: dlambda_wet_dTk          ! derivative in thermal conductivity of wet material w.r.t. temperature
-  real(rkind)                          :: dkerstenNum_dWat         ! derivative in Kersten number w.r.t. soil water state variable
   real(rkind)                          :: dVolFracLiq_dWat         ! derivative in vol fraction of liquid w.r.t. water state variable
   real(rkind)                          :: dVolFracIce_dWat         ! derivative in vol fraction of ice w.r.t. water state variable
   real(rkind)                          :: dk_dDen                  ! derivative of snow conductivity with ice density (W m2 K-1 kg-1)
@@ -501,28 +485,12 @@ subroutine thermConductivity(&
           ! select option for thermal conductivity of soil
           select case(ixThCondLayer)
 
-            ! ** function of soil wetness
+            ! ** function of soil wetness (Johansen, 1975)
             case(funcSoilWet)
-              ! compute the thermal conductivity of the wet material (W m-1)
-              lambda_wet  = wetSoilBase(lambda_wetsoil, theta_sat(iSoil)) * lambda_ice**(theta_sat(iSoil) - mLayerVolFracLiq(iLayer))
-              dlambda_wet_dWat = -lambda_wet * log(lambda_ice) * dVolFracLiq_dWat
-              dlambda_wet_dTk  = -lambda_wet * log(lambda_ice) * dVolFracLiq_dTk
-
-              relativeSat = (mLayerVolFracIce(iLayer) + mLayerVolFracLiq(iLayer))/theta_sat(iSoil)  ! relative saturation
-              ! drelativeSat_dWat = dPsi0_dWat/theta_sat(iLayer), and drelativeSat_dTk = 0 (so dkerstenNum_dTk = 0)
-              ! compute the Kersten number (-)
-              if(relativeSat > 0.1_rkind)then ! log10(0.1) = -1
-                kerstenNum = log10(relativeSat) + 1._rkind
-                dkerstenNum_dWat = (dVolFracIce_dWat + dVolFracLiq_dWat) / ( theta_sat(iSoil) * relativeSat * log(10._rkind) )
-              else
-                kerstenNum = 0._rkind  ! dry thermal conductivity
-                dkerstenNum_dWat = 0._rkind
-              endif
-              ! ...and, compute the thermal conductivity
-              mLayerThermalC(iLayer) = kerstenNum*lambda_wet + (1._rkind - kerstenNum)*lambda_drysoil
-              ! compute derivatives
-              dThermalC_dWat(iLayer) = dkerstenNum_dWat * ( lambda_wet - lambda_drysoil ) + kerstenNum*dlambda_wet_dWat
-              dThermalC_dNrg(iLayer) = kerstenNum*dlambda_wet_dTk
+              call johansenConductivity(theta_sat(iSoil), lambda_drysoil, lambda_wetsoil, mLayerVolFracLiq(iLayer), mLayerVolFracIce(iLayer), &
+                                        mLayerThermalC(iLayer), dTherm_dLiq, dTherm_dIce)
+              dThermalC_dWat(iLayer) = dTherm_dLiq*dVolFracLiq_dWat + dTherm_dIce*dVolFracIce_dWat
+              dThermalC_dNrg(iLayer) = dTherm_dLiq*dVolFracLiq_dTk  + dTherm_dIce*dVolFracIce_dTk
 
             ! ** mixture of constituents
             case(mixConstit)
@@ -678,5 +646,52 @@ function wetSoilBase(lambda_wetsoil, theta_sat)
   iMemo = mod(iMemo,nMemo) + 1
   memo(:,iMemo) = [lambda_wetsoil, theta_sat, wetSoilBase]
 end function wetSoilBase
+
+! **********************************************************************************************************
+! private subroutine johansenConductivity: soil thermal conductivity between dry and saturated by the Kersten number (Johansen, 1975)
+!   The pores hold water and ice in the shares of the soil's own water; the Kersten number is weighted by them between unfrozen and frozen.
+! **********************************************************************************************************
+subroutine johansenConductivity(theta_sat, lambda_drysoil, lambda_solid, volFracLiq, volFracIce, thermalC, dTherm_dLiq, dTherm_dIce)
+  implicit none
+  real(rkind),intent(in)  :: theta_sat         ! porosity (-)
+  real(rkind),intent(in)  :: lambda_drysoil    ! thermal conductivity of dry soil (W m-1 K-1)
+  real(rkind),intent(in)  :: lambda_solid      ! thermal conductivity of the soil solids (W m-1 K-1)
+  real(rkind),intent(in)  :: volFracLiq        ! volumetric fraction of liquid water (-)
+  real(rkind),intent(in)  :: volFracIce        ! volumetric fraction of ice (-)
+  real(rkind),intent(out) :: thermalC          ! thermal conductivity (W m-1 K-1)
+  real(rkind),intent(out) :: dTherm_dLiq       ! derivative in thermal conductivity w.r.t. liquid water (W m-1 K-1)
+  real(rkind),intent(out) :: dTherm_dIce       ! derivative in thermal conductivity w.r.t. ice (W m-1 K-1)
+  real(rkind)             :: watTot            ! liquid water and ice (-)
+  real(rkind)             :: relSat            ! relative saturation (-)
+  real(rkind)             :: xLiq              ! unfrozen share of the water (-)
+  real(rkind)             :: lambda_sat        ! thermal conductivity of saturated soil (W m-1 K-1)
+  real(rkind)             :: kerLiq,dKerLiq    ! unfrozen Kersten number, and its derivative w.r.t. relative saturation (-)
+  real(rkind)             :: ker               ! Kersten number (-); its frozen part is the relative saturation
+  real(rkind)             :: dTherm_dSat       ! derivative in thermal conductivity w.r.t. relative saturation (W m-1 K-1)
+  real(rkind)             :: dTherm_dxLiq      ! derivative in thermal conductivity w.r.t. the unfrozen share (W m-1 K-1)
+  dTherm_dLiq = 0._rkind
+  dTherm_dIce = 0._rkind
+  watTot = volFracLiq + volFracIce
+  if(watTot <= epsilon(watTot))then
+    thermalC = lambda_drysoil; return
+  end if
+  relSat  = watTot/theta_sat
+  xLiq    = volFracLiq/watTot
+  kerLiq  = 0._rkind
+  dKerLiq = 0._rkind
+  if(relSat > 0.1_rkind)then ! log10(0.1) = -1
+    kerLiq  = log10(relSat) + 1._rkind
+    dKerLiq = 1._rkind/(relSat*log(10._rkind))
+  end if
+
+  lambda_sat = wetSoilBase(lambda_solid, theta_sat)
+  if(volFracIce > 0._rkind) lambda_sat = lambda_sat * (lambda_ice/lambda_water)**(theta_sat*(1._rkind - xLiq))
+  ker          = xLiq*kerLiq + (1._rkind - xLiq)*relSat
+  thermalC     = ker*lambda_sat + (1._rkind - ker)*lambda_drysoil
+  dTherm_dSat  = (xLiq*dKerLiq + 1._rkind - xLiq)*(lambda_sat - lambda_drysoil)
+  dTherm_dxLiq = (kerLiq - relSat)*(lambda_sat - lambda_drysoil) + ker*lambda_sat*theta_sat*log(lambda_water/lambda_ice)
+  dTherm_dLiq  = dTherm_dSat/theta_sat + dTherm_dxLiq*volFracIce/watTot**2_i4b
+  dTherm_dIce  = dTherm_dSat/theta_sat - dTherm_dxLiq*volFracLiq/watTot**2_i4b
+end subroutine johansenConductivity
 
 end module thermConductivity_module
