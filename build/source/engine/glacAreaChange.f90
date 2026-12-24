@@ -620,25 +620,42 @@ end subroutine cell_slopeAspect
 
 
 ! ************************************************************************************************
-! private subroutine argsort_desc: indices that order x in descending order (stable insertion sort)
+! private subroutine argsort_desc: indices that order x in descending order (stable merge sort)
 ! ************************************************************************************************
 subroutine argsort_desc(x, idx)
   implicit none
   real(rkind), intent(in)     :: x(:)               ! values to order
   integer(i4b), intent(out)   :: idx(size(x))       ! indices of x in descending order of value
   ! locals
-  integer(i4b)                :: i, j, tmp
+  integer(i4b), allocatable   :: work(:)            ! indices merged at the current run length
+  integer(i4b)                :: n, run             ! number of values, length of the sorted runs
+  integer(i4b)                :: lo, mid, hi        ! first index of a pair of runs, last of its first run, last of the pair
+  integer(i4b)                :: i, j, k            ! position in the first run, the second run and the merged run
 
-  idx = [(i, i=1, size(x))]
-  do i = 2, size(x)
-    tmp = idx(i)
-    j = i - 1
-    do while(j >= 1)
-      if(x(idx(j)) >= x(tmp)) exit
-      idx(j+1) = idx(j)
-      j = j - 1
+  n = size(x)
+  idx = [(i, i=1, n)]
+  allocate(work(n))
+  run = 1
+  do while(run < n)
+    do lo = 1, n, 2*run
+      mid = min(lo+run-1, n)
+      hi  = min(lo+2*run-1, n)
+      i = lo
+      j = mid + 1
+      do k = lo, hi
+        if(j > hi)then
+          work(k) = idx(i); i = i + 1
+        else if(i > mid)then
+          work(k) = idx(j); j = j + 1
+        else if(x(idx(i)) >= x(idx(j)))then ! ties keep their order
+          work(k) = idx(i); i = i + 1
+        else
+          work(k) = idx(j); j = j + 1
+        endif
+      enddo
     enddo
-    idx(j+1) = tmp
+    idx = work
+    run = 2*run
   enddo
 
 end subroutine argsort_desc
