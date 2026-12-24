@@ -398,7 +398,7 @@ The lower-boundary energy flux is written as `scalarLowerBoundNrgFlux` (W m-2, p
 
 | Option | Description |
 |---|---|
-| funcSoilWet | function of soil wetness (Kersten-number approach) |
+| funcSoilWet | Johansen (1975): Kersten number from the soil wetness, ice and liquid in the shares of the soil's water |
 | mixConstit | volume-weighted mixture of soil constituents |
 | hanssonVZJ | Hansson et al. (VZJ 2004); tuned to the Mizoguchi laboratory freezing experiment |
 
