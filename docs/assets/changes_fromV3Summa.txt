@@ -375,6 +375,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Ice arriving at an open stream runs on up to streamIceJamConc of the outflow and jams beyond; mixing-only reaches melt it, commit c229d496 Dec 16, 2026
      Calibration target breakup_window scores the first simulated ice run against observed breakup dates, in days, commit f62d9bb7 Dec 16, 2026
      Mechanical breakup counts only the stage rise from more flow since freeze-up (state scalarStreamFrzFlow replaces scalarStreamFrzStage), commit 170fff09 Dec 24, 2026
+     glacAreaChange.f90 sorts grid cells by merge, same order, so a large glacier grid no longer stalls the yearly update, commit 92d58eef Dec 24, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
