@@ -472,3 +472,4 @@ AFTER tag of v4.0.0-exp-Sundials
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
 -112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. An aspect of 0 or missing is flat ground, unchanged; due north is 360, commits 19ddb12a and 1d578b88 Dec 23, 2026
+-113) thermConductivity.f90 funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
