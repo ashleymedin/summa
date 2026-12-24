@@ -37,7 +37,7 @@ USE wetlandArea_module,only:wetMinLiquid             ! water depth a wetland kee
 USE wetlandArea_module,only:wetlandSill              ! mean depth of a wetland's water at its outlet (m)
 USE layerMerge_module,only:rmLyAllVars                ! remove a layer from the data structures
 USE globalData,only:prog_meta,diag_meta,flux_meta,indx_meta ! metadata, to resize the data structures
-USE var_lookup,only:iLookPROG,iLookDIAG,iLookINDEX,iLookPARAM,iLookVarType ! named variables
+USE var_lookup,only:iLookPROG,iLookDIAG,iLookFLUX,iLookINDEX,iLookPARAM,iLookVarType ! named variables
 USE snow_utils_module,only:isWhiteIce               ! a lake ice cover layer with air in it is white ice
 
 implicit none
@@ -114,6 +114,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   real(rkind)                     :: massIceSnow     ! ice mass of the snow layers (kg m-2)
   real(rkind)                     :: massLiqSnow     ! liquid mass of the snow layers (kg m-2)
   real(rkind)                     :: iceThick        ! thickness of the cover (m)
+  real(rkind)                     :: stageRise       ! rise of the stage since freeze-up from the change in flow (m)
   logical(lgt)                    :: isStream        ! flag for a stream domain
   logical(lgt)                    :: toBed           ! flag for a grounded cover that goes to the bed under the flow
   logical(lgt)                    :: toRun           ! flag for a floating cover that breaks up and runs downstream
@@ -139,8 +140,8 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
 
   ! ***** a stream cover leaves the layers at freezing, its cold content freezing water onto it:
   !   overflow puts a grounded one with no snow layers, warmed to near freezing, on the bed as scalarStreamBedIce, melted by
-  !   the open water above; mechanical breakup sends a floating one downstream as an ice run, once the stage has risen
-  !   streamBreakupRatio ice thicknesses above its freeze-up stage (Beltaos, 2003, eq 8), with any snow layers on it: their
+  !   the open water above; mechanical breakup sends a floating one downstream as an ice run, once more flow has
+  !   raised the stage streamBreakupRatio ice thicknesses since freeze-up (Beltaos, 2003, eq 8), with any snow layers on it: their
   !   ice joins the run, their liquid the water, and their cold content freezes water too
   isStream = indx_data%var(iLookINDEX%domType)%dat(1)==stream
   if(nLakeFrz > 0 .and. isStream)then
@@ -164,11 +165,14 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     frzBed = coldCover/(LH_fus + Cp_water*max(tempWat - Tfreeze, 0._rkind))
     frzSnow = coldSnow/(LH_fus + Cp_water*max(tempWat - Tfreeze, 0._rkind))
     associate(flowDepth => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), minDepth => mpar_data%var(iLookPARAM%streamMinDepth)%dat(1), &
-              frzStage => prog_data%var(iLookPROG%scalarStreamFrzStage)%dat(1), breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1))
+              frzFlow => prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1), outflow => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1), &
+              breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1))
       toBed = nSnow == 0 .and. flowDepth > minDepth .and. coverWat >= flowDepth .and. &
               all(prog_data%var(iLookPROG%mLayerTemp)%dat(nSnow+1:nSnow+nLakeFrz) >= Tfreeze - overflowCold)
-      toRun = breakupRatio >= 0._rkind .and. frzStage >= 0._rkind .and. coverWat < flowDepth .and. &
-              flowDepth - frzStage >= breakupRatio*iceThick
+      ! the stage rise is that of the flow alone, both flows at Manning depth under the present cover, so its friction adds none
+      stageRise = 0._rkind
+      if(frzFlow >= 0._rkind .and. outflow > frzFlow) stageRise = flowDepth*(1._rkind - (frzFlow/outflow)**0.6_rkind)
+      toRun = breakupRatio >= 0._rkind .and. stageRise > 0._rkind .and. coverWat < flowDepth .and. stageRise >= breakupRatio*iceThick
       if(toRun) frzBed = frzBed + frzSnow
       if((toBed .or. toRun) .and. frzBed <= 0.5_rkind*massLiqWat)then
         ! the cover's ice and the frozen water go to the bed or downstream; its liquid joins the water at freezing
@@ -324,7 +328,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
       call addLakeLayer(indx_data,indx_meta,ixWat,nSnow,nLake,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
       nLake = nLake + 1; nLakeFrz = nLakeFrz + 1; nLayers = nLayers + 1
       ixIce = ixWat  ! the new layer took the water layer's place, the water layer is now beneath it
-      if(nLakeFrz==1 .and. isStream) prog_data%var(iLookPROG%scalarStreamFrzStage)%dat(1) = diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1)
+      if(nLakeFrz==1 .and. isStream) prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1) = flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1)
       call setDepth(ixIce, depthIce)
       call setIce(ixIce, massIce/(iden_ice*depthIce))
       call setLiq(ixIce, massLiq/(iden_water*depthIce))
@@ -463,8 +467,8 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     end if
   end if
 
-  ! a stream with no cover has no freeze-up stage
-  if(nLakeFrz==0 .and. isStream) prog_data%var(iLookPROG%scalarStreamFrzStage)%dat(1) = realMissing
+  ! a stream with no cover has no freeze-up flow
+  if(nLakeFrz==0 .and. isStream) prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1) = realMissing
 
   ! save the layer counts and types, and the heights that follow from the new depths
   if(modifiedLayers)then

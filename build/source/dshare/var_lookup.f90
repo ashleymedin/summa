@@ -455,7 +455,7 @@ MODULE var_lookup
   ! sediment in a wetland basin
   integer(i4b)    :: scalarWetlandSediment       = integerMissing    ! volume of sediment a wetland has trapped (m3)
   integer(i4b)    :: scalarStreamBedIce          = integerMissing    ! ice a stream's flow runs over, left on its bed by overflow (kg m-2)
-  integer(i4b)    :: scalarStreamFrzStage        = integerMissing    ! flow depth of a stream when its ice cover formed (m)
+  integer(i4b)    :: scalarStreamFrzFlow         = integerMissing    ! outflow of a stream when its ice cover formed (m3 s-1)
   integer(i4b)    :: scalarCanopyAirVPlast       = integerMissing    ! canopy air vapor pressure at the end of the data step (Pa)
   integer(i4b)    :: mLayerEnthTempLast          = integerMissing    ! temperature component of enthalpy at the end of the data step (J m-3)
   integer(i4b)    :: DOMnet_slope                = integerMissing    ! tan slope of the mean surface gradient of the domain, falling toward DOMaspect (-)
