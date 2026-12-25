@@ -204,6 +204,7 @@ MODULE data_types
   integer(i4b)                           :: gru_nc                        ! index of gru in the netcdf file
   integer(i4b), allocatable              :: downIdx(:)                    ! index of the downslope HRU (0 = GRU outlet), set on the first time step
   integer(i4b), allocatable              :: hruOrder(:)                   ! HRU indices upslope before downslope, set on the first time step
+  real(rkind)                            :: reachOpen = -1._rkind         ! part of the reach the glacier has left, 0 with no reach cells, negative until computed (-)
  endtype gru2hru_map
 
  ! the mapping from the HRUs to the GRUs

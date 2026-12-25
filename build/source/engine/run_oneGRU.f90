@@ -233,7 +233,6 @@ subroutine run_oneGRU(&
   real(rkind),allocatable             :: canL0(:,:),canI0(:,:),aq0(:,:),aqH0(:,:) ! canopy liquid and ice (kg m-2), aquifer storage (m) and its heat above freezing (J m-2) before
   real(rkind),allocatable             :: soilW0(:,:,:),soilH0(:,:,:)    ! soil total water (-) and enthalpy (J m-3) of each layer before
   real(rkind)                         :: areaW(2),areaH(2)              ! water (m3) and heat (J) of the GRU's land stores before and after
-  real(rkind)                         :: openFrac                       ! part of the reach the glacier has left (-)
   logical(lgt)                        :: wetChanged                     ! flag that a wetland changed its area
   logical(lgt)                        :: wetOpen                        ! flag that a wetland with area takes the glacier runoff
   real(rkind)                         :: availArea                      ! HRU area a wetland can take (m2)
@@ -1004,14 +1003,14 @@ subroutine run_oneGRU(&
 
   ! ----- set the area of the reach to the part of its HRU the glacier has left, the rest staying with the HRU's upland --------
   if(allocated(gridData%grid))then
-    openFrac = reachOpenFraction(gruInfo%gridInfo, gridData)
-    if(openFrac > 0._rkind)then
+    if(updateGlacArea .or. gruInfo%reachOpen < 0._rkind) gruInfo%reachOpen = max(reachOpenFraction(gruInfo%gridInfo, gridData), 0._rkind) ! the grids change only with the glacier area
+    if(gruInfo%reachOpen > 0._rkind)then
       do iHRU=1,gruInfo%hruCount
         do iDOM = 1, gruInfo%hruInfo(iHRU)%domCount
           if(gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=stream) cycle
           associate(DOMarea => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1))
-            if(abs(openFrac*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea) - DOMarea) > 1.e-6_rkind*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea))then
-              DOMarea = openFrac*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea)
+            if(abs(gruInfo%reachOpen*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea) - DOMarea) > 1.e-6_rkind*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea))then
+              DOMarea = gruInfo%reachOpen*attrHRU%hru(iHRU)%var(iLookATTR%HRUarea)
               updateLakeArea = .true.
             endif
           end associate
