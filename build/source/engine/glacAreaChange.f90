@@ -68,12 +68,9 @@ real(rkind),parameter :: wallMinSlope=40._rkind      ! slope above which ground 
 
 ! nx by ny scratch arrays shared by the flow, diffusion and debris routines; allocated once per run_flowModel call
 type flowWork
-  real(rkind), allocatable, dimension(:,:) :: H, Sklp, Sklm, Skpl, Skl, Skml
-  real(rkind), allocatable, dimension(:,:) :: u_l_up, u_k_up, influx, div_uD
-  real(rkind), allocatable, dimension(:,:) :: drivingStress, S_l_up, S_l_dn, S_k_up, S_k_dn
-  real(rkind), allocatable, dimension(:,:) :: slope_l, slope_k, slope_g, div_q, m_dot
+  real(rkind), allocatable, dimension(:,:) :: H, u_l_up, u_k_up, influx, div_uD, div_q, m_dot
   integer(i4b), allocatable, dimension(:,:) :: mask
-  logical, allocatable, dimension(:,:) :: wet
+  logical, allocatable, dimension(:,:) :: wet, failing
 end type flowWork
 
 ! privacy
@@ -667,10 +664,8 @@ subroutine allocFlowWork(w, nx, ny)
   implicit none
   type(flowWork), intent(out) :: w
   integer(i4b), intent(in) :: nx, ny
-  allocate(w%H(nx,ny), w%Sklp(nx,ny), w%Sklm(nx,ny), w%Skpl(nx,ny), w%Skl(nx,ny), w%Skml(nx,ny))
-  allocate(w%u_l_up(nx,ny), w%u_k_up(nx,ny), w%influx(nx,ny), w%div_uD(nx,ny))
-  allocate(w%drivingStress(nx,ny), w%S_l_up(nx,ny), w%S_l_dn(nx,ny), w%S_k_up(nx,ny), w%S_k_dn(nx,ny), &
-           w%slope_l(nx,ny), w%slope_k(nx,ny), w%slope_g(nx,ny), w%div_q(nx,ny), w%m_dot(nx,ny), w%mask(nx,ny), w%wet(nx,ny))
+  allocate(w%H(nx,ny), w%u_l_up(nx,ny), w%u_k_up(nx,ny), w%influx(nx,ny), w%div_uD(nx,ny), w%div_q(nx,ny), w%m_dot(nx,ny), &
+           w%mask(nx,ny), w%wet(nx,ny), w%failing(nx,ny))
 end subroutine allocFlowWork
 
 
@@ -702,6 +697,7 @@ subroutine run_flowModel(t_total, debris, S, B, glacierMask, slope, intercept, v
   integer(i4b),parameter :: n=3 ! Glen's flow law exponent
   real(rkind),parameter :: A=2.4e-24 ! Modern Glen parameter
   real(rkind),parameter :: cfl= 0.124 ! Courant-Friedrichs-Lewy condition
+  real(rkind) :: Skl, slope_l, slope_k, slope_g, drivingStress
   type(flowWork) :: w
   integer(i4b) :: i, j, isteps
   integer(i4b) :: l(ny), lp(ny), lm(ny), lpp(ny), lmm(ny), k(nx), kp(nx), km(nx), kpp(nx), kmm(nx)
@@ -746,9 +742,7 @@ subroutine run_flowModel(t_total, debris, S, B, glacierMask, slope, intercept, v
     lat_rockfall = 0._rkind
   endif
 
-  associate(H=>w%H, m_dot=>w%m_dot, div_q=>w%div_q, drivingStress=>w%drivingStress, &
-            Sklp=>w%Sklp, Sklm=>w%Sklm, Skl=>w%Skl, Skpl=>w%Skpl, Skml=>w%Skml, S_l_up=>w%S_l_up, S_l_dn=>w%S_l_dn, &
-            S_k_up=>w%S_k_up, S_k_dn=>w%S_k_dn, slope_l=>w%slope_l, slope_k=>w%slope_k, slope_g=>w%slope_g)
+  associate(H=>w%H, m_dot=>w%m_dot, div_q=>w%div_q, failing=>w%failing)
 
   ! time loop
   do while (t < t_total)
@@ -811,25 +805,21 @@ subroutine run_flowModel(t_total, debris, S, B, glacierMask, slope, intercept, v
       call run_debrisModel(S, B, debris, gamma, n, deltat, m_dot, emergenceMask, lat_rockfall,&
                debrisConc, theta_sat, iden_soil, nx, ny, dx, dy, w, l, lp, lm, k, kp, km)
 
-      ! calculate glacier ice surface slope with a finite difference, add debris back to surface for slope calculation
-      Sklp  = S(k ,lp) + debris(k ,lp)
-      Sklm  = S(k ,lm) + debris(k ,lm)
-      Skl   = S(k ,l ) + debris(k ,l )
-      S_l_up = midpt(Sklp, Skl)
-      S_l_dn = midpt(Skl, Sklm)
-      slope_l= (S_l_up - S_l_dn) / dy ! (m m-1)
-
-      Skpl  = S(kp,l ) + debris(kp,l)
-      Skml  = S(km,l ) + debris(km,l)
-      Skl   = S(k ,l ) + debris(k ,l)
-      S_k_up = midpt(Skpl, Skl)
-      S_k_dn = midpt(Skl, Skml)
-      slope_k= (S_k_up - S_k_dn) / dx ! (m m-1)
-
       ! remove debris where the slope is too steep to hold it, > yield stress, and downstream, following Mayer and Licciulli (2021)
-      slope_g = merge(sqrt(slope_k**2_i4b + slope_l**2_i4b), 0._rkind, S>B) ! Slope in m/m, set to zero where no glacier
-      drivingStress = (iden_soil*(1._rkind - theta_sat)) * gravity * debris * (abs(slope_g)/sqrt(slope_g**2_i4b + 1_i4b)) ! driving stress in Pa
-      call debris_unload(S, S>B, drivingStress > debrisCritStress, nx, ny, dx, dy, debris)
+      failing = .false.
+      do j = 1, ny
+        do i = 1, nx
+          if(.not.S(i,j) > B(i,j)) cycle
+          ! glacier surface slope with its debris, by a finite difference (m m-1)
+          Skl     = S(i,j) + debris(i,j)
+          slope_l = (midpt(S(i,lp(j)) + debris(i,lp(j)), Skl) - midpt(Skl, S(i,lm(j)) + debris(i,lm(j)))) / dy
+          slope_k = (midpt(S(kp(i),j) + debris(kp(i),j), Skl) - midpt(Skl, S(km(i),j) + debris(km(i),j))) / dx
+          slope_g = sqrt(slope_k**2_i4b + slope_l**2_i4b)
+          drivingStress = (iden_soil*(1._rkind - theta_sat)) * gravity * debris(i,j) * (abs(slope_g)/sqrt(slope_g**2_i4b + 1_i4b)) ! (Pa)
+          failing(i,j) = drivingStress > debrisCritStress
+        enddo
+      enddo
+      call debris_unload(S, S>B, failing, nx, ny, dx, dy, debris)
     else
       debris = 0._rkind
     endif
@@ -894,6 +884,11 @@ subroutine diffusion_MUSCL(S, B, mask, gamma, n, cfl, max_dt, nx, ny, dx, dy, di
     jp = lp(j); jm = lm(j); jpp = lpp(j); jmm = lmm(j)
     do i = 1, nx
       ip = kp(i); im = km(i); ipp = kpp(i); imm = kmm(i)
+      ! nothing moves through the faces of a cell the glacier cannot occupy, or of one with no ice near
+      if(mask(i,j)==0 .or. .not.(wet(i,j) .or. wet(ip,j) .or. wet(ipp,j) .or. wet(im,j) .or. wet(imm,j) .or. &
+                                 wet(i,jp) .or. wet(i,jpp) .or. wet(i,jm) .or. wet(i,jmm)))then
+        div_q(i,j) = 0._rkind; cycle
+      endif
 
       ! neighbouring surface and thickness
       Sklp = S(i,jp); Sklm = S(i,jm); Skpl = S(ip,j); Skl = S(i,j); Skml = S(im,j)
@@ -1036,6 +1031,7 @@ subroutine run_debrisModel(S, B, debris, gamma, n, t_total, m_dot, emergenceMask
   do j = 1, ny
     jp = lp(j); jm = lm(j)
     do i = 1, nx
+      if(mask(i,j)==0)then; u_l_up(i,j) = 0._rkind; u_k_up(i,j) = 0._rkind; cycle; endif
       ip = kp(i); im = km(i)
       ! cross-slope neighbours: an ice-free neighbour is replaced by the reflection of the other side
       call refl(S(ip,j ), S(i,j ), S(im,j ), wet(ip,j ), wet(im,j ), Xkpl , Xkml )
@@ -1046,8 +1042,8 @@ subroutine run_debrisModel(S, B, debris, gamma, n, t_total, m_dot, emergenceMask
                     * (S(i,jp) - S(i,j))/dy * midpt(H(i,j), H(i,jp))**(n + 1_i4b)
       u_k_up(i,j) = -gamma * (n + 2_i4b)/(n + 1_i4b) * flux(Xklp, Xklm, Yplp, Yplm, S(ip,j), S(i,j), dy, dx, n) &
                     * (S(ip,j) - S(i,j))/dx * midpt(H(i,j), H(ip,j))**(n + 1_i4b)
-      if(mask(i,j)==0 .or. mask(i,jp)==0) u_l_up(i,j) = 0._rkind
-      if(mask(i,j)==0 .or. mask(ip,j)==0) u_k_up(i,j) = 0._rkind
+      if(mask(i,jp)==0) u_l_up(i,j) = 0._rkind
+      if(mask(ip,j)==0) u_k_up(i,j) = 0._rkind
     enddo
   enddo
 
@@ -1055,6 +1051,7 @@ subroutine run_debrisModel(S, B, debris, gamma, n, t_total, m_dot, emergenceMask
   outMax = 0._rkind
   do j = 1, ny
     do i = 1, nx
+      if(mask(i,j)==0) cycle
       u_l_dn = 0._rkind; u_k_dn = 0._rkind
       if(j > 1) u_l_dn = u_l_up(i,lm(j))
       if(i > 1) u_k_dn = u_k_up(km(i),j)
@@ -1073,6 +1070,7 @@ subroutine run_debrisModel(S, B, debris, gamma, n, t_total, m_dot, emergenceMask
     do j = 1, ny
       jp = lp(j); jm = lm(j)
       do i = 1, nx
+        if(mask(i,j)==0)then; div_uD(i,j) = 0._rkind; cycle; endif
         ip = kp(i); im = km(i)
         f_l_up = upwindFlux(u_l_up(i,j), debris(i,j), debris(i,jp))
         f_k_up = upwindFlux(u_k_up(i,j), debris(i,j), debris(ip,j))
