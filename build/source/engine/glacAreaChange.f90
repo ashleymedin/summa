@@ -110,6 +110,7 @@ subroutine glacAreaChange(&
                     dom_elev,                & ! intent(inout): elevation in each glacier domain (m)
                     dom_tan_slope,           & ! intent(inout): tan local ground surface slope in each glacier domain (m/m)
                     dom_aspect,              & ! intent(inout): azimuth in degrees East of North of each glacier domain (degrees)
+                    dom_net_slope,           & ! intent(inout): tan slope of the mean surface gradient of each glacier domain (m/m)
                     dom_contourLength,       & ! intent(inout): length of contour at downslope edge of each glacier domain (m)
                     ! debris
                     dom_debris_thick,        & ! intent(inout): debris thickness in each glacier domain (m)
@@ -127,6 +128,8 @@ subroutine glacAreaChange(&
                     glacierAccArea,          & ! intent(inout): per glacier accumulation area (m2)
                     dom_area,                & ! intent(inout): area of each domain (m2)
                     dom_ablFrac,             & ! intent(out):   per domain ablation fraction (-)
+                    ! land the ice left and took
+                    landChange,              & ! intent(out):   per HRU area and summed elevation of the cells the ice left and took, and its elevation range
                     ! error handling
                     err, message)              ! intent(out):   error control
   ! ---------------------------------------------------------------------------------------------
@@ -148,6 +151,7 @@ subroutine glacAreaChange(&
   real(rkind), intent(inout)         :: dom_elev(:)                     ! elevation of each glacier domain (m)
   real(rkind), intent(inout)         :: dom_tan_slope(:)                ! tan local ground surface slope in each glacier domain (m/m)
   real(rkind), intent(inout)         :: dom_aspect(:)                   ! azimuth in degrees East of North of each glacier domain (degrees)
+  real(rkind), intent(inout)         :: dom_net_slope(:)                ! tan slope of the mean surface gradient of each glacier domain (m/m)
   real(rkind), intent(inout)         :: dom_contourLength(:)            ! length of contour at downslope edge of each glacier domain (m)
   ! debris
   real(rkind), intent(inout)         :: dom_debris_thick(:)             ! debris thickness in glacier domain (m)
@@ -165,6 +169,7 @@ subroutine glacAreaChange(&
   real(rkind), intent(inout)         :: glacierAccArea(nGlac)           ! per glacier accumulation area (m2)
   real(rkind), intent(inout)         :: dom_area(:)                     ! area of each glacier domain (m2)
   real(rkind), intent(out)           :: dom_ablFrac(nDOM)               ! per domain ablation fraction (-)
+  real(rkind), intent(out)           :: landChange(:,:)                 ! (6,HRUs): area left (m2), its elevation x area (m3), the same taken, lowest and highest surface (m)
   integer(i4b),intent(out)           :: err                             ! error code
   character(*),intent(out)           :: message                         ! error message
   ! locals: mass balance vs elevation, one column per debris condition (1 = clean, 2 = debris covered)
@@ -183,6 +188,8 @@ subroutine glacAreaChange(&
   integer(i4b)                       :: nx, ny                          ! number of grid cells in x and y directions
   real(rkind)                        :: dx, dy                          ! grid cell size in x and y directions (m)
   real(rkind), allocatable           :: surface(:,:)                    ! surface elevation of each cell (m)
+  real(rkind), allocatable           :: surface0(:,:)                   ! surface elevation of each cell before the update (m)
+  logical(lgt), allocatable          :: iced0(:,:), iced(:,:)           ! glacier cells before and after the update
   real(rkind), allocatable           :: bed(:,:)                        ! bed elevation of each cell (m)
   real(rkind), allocatable           :: hgt(:,:)                        ! ice thickness of each cell (m)
   real(rkind), allocatable           :: debris(:,:)                     ! debris thickness of each cell (m)
@@ -199,8 +206,8 @@ subroutine glacAreaChange(&
   ! locals: domain sums
   real(rkind)                        :: elev0(nDOM)                     ! elevation of each glacier domain at entry (m)
   real(rkind)                        :: area0(nDOM)                     ! area of each glacier domain at entry (m2)
-  real(rkind)                        :: aspect_sin_sum(nDOM)            ! running sine sum for area-weighted domain aspect averaging
-  real(rkind)                        :: aspect_cos_sum(nDOM)            ! running cosine sum for area-weighted domain aspect averaging
+  real(rkind)                        :: aspect_sin_sum(nDOM)            ! running sum of the cells' eastward fall times area, for the mean gradient (m2)
+  real(rkind)                        :: aspect_cos_sum(nDOM)            ! running sum of the cells' northward fall times area, for the mean gradient (m2)
   real(rkind)                        :: areaAdd                         ! area to give to the higher of two clean domains (m2)
   real(rkind)                        :: cumulativeArea                  ! area given so far to the higher clean domain (m2)
   integer(i4b)                       :: hiInd, loInd                    ! domain indices of the higher and lower clean domains
@@ -277,10 +284,14 @@ subroutine glacAreaChange(&
   dom_elev          = 0._rkind
   dom_tan_slope     = 0._rkind
   dom_aspect        = 0._rkind
+  dom_net_slope     = 0._rkind
   dom_contourLength = 0._rkind
   dom_debris_thick  = 0._rkind
   aspect_sin_sum    = 0._rkind
   aspect_cos_sum    = 0._rkind
+  landChange(1:4,:) = 0._rkind
+  landChange(5,:)   = huge(1._rkind)
+  landChange(6,:)   = -huge(1._rkind)
 
   ! map each glacier to its grid
   allocate(glacid_to_index(nGlac))
@@ -321,6 +332,9 @@ subroutine glacAreaChange(&
     ! keep the ELA within the surface range of this glacier so it can have a debris emergence area
     ELA_use_glac = min(max(ELA_use, minval(surface)-verySmall), maxval(surface)+verySmall)
 
+    surface0 = surface
+    iced0    = surface - debris - bed > thick4area
+
     ! run the flow model, which updates surface and debris
     call run_flowModel(t_total, debris, surface, bed, glacierMask, slope, intercept, validElev, validCount, maxCount, debrisConc, &
                        wallErosionRate, debrisCritStress, latMoraineWidth, glenAFactor, iden_soil, theta_sat, ELA_use_glac, nx, ny, dx, dy, volume, printFlag, &
@@ -330,6 +344,16 @@ subroutine glacAreaChange(&
 
     ! new glacier geometry
     hgt = surface - debris - bed
+    iced = hgt > thick4area
+    do iHRU = 1, size(landChange,2)
+      if(.not.any(cell2hru==iHRU)) cycle
+      landChange(1,iHRU) = landChange(1,iHRU) + count(cell2hru==iHRU .and. iced0 .and. .not.iced)*dx*dy
+      landChange(2,iHRU) = landChange(2,iHRU) + sum(surface,  mask=cell2hru==iHRU .and. iced0 .and. .not.iced)*dx*dy
+      landChange(3,iHRU) = landChange(3,iHRU) + count(cell2hru==iHRU .and. iced .and. .not.iced0)*dx*dy
+      landChange(4,iHRU) = landChange(4,iHRU) + sum(surface0, mask=cell2hru==iHRU .and. iced .and. .not.iced0)*dx*dy
+      landChange(5,iHRU) = min(landChange(5,iHRU), minval(surface, mask=cell2hru==iHRU))
+      landChange(6,iHRU) = max(landChange(6,iHRU), maxval(surface, mask=cell2hru==iHRU))
+    enddo
     call cell_slopeAspect(surface, glacierMask==1_i4b .and. hgt>thick4area, nx, ny, dx, dy, cell_tan_slope, cell_aspect)
     glacierAccArea(iGlac) = count(hgt>thick4area .and. surface>=ELA_use_glac)*dx*dy
     glacierAblArea(iGlac) = count(hgt>thick4area .and. surface< ELA_use_glac)*dx*dy
@@ -402,13 +426,15 @@ subroutine glacAreaChange(&
       dom_tan_slope(iDOM)     = dom_tan_slope(iDOM)/dom_area(iDOM)
       dom_ablFrac(iDOM)       = dom_ablFrac(iDOM)/dom_area(iDOM)
       dom_debris_thick(iDOM)  = dom_debris_thick(iDOM)/dom_area(iDOM)
+      dom_net_slope(iDOM)     = sqrt(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2)/dom_area(iDOM)
       dom_aspect(iDOM)        = 0._rkind
       if(aspect_sin_sum(iDOM)**2 + aspect_cos_sum(iDOM)**2 > 0._rkind) &
-        dom_aspect(iDOM) = modulo(atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind)
+        dom_aspect(iDOM) = 360._rkind - modulo(-atan2(aspect_sin_sum(iDOM), aspect_cos_sum(iDOM))*rad2deg, 360._rkind) ! due north is 360, 0 is no aspect
     else
       dom_elev(iDOM)          = realMissing
       dom_tan_slope(iDOM)     = realMissing
       dom_aspect(iDOM)        = realMissing
+      dom_net_slope(iDOM)     = realMissing
       dom_area(iDOM)          = 0._rkind
       dom_ablFrac(iDOM)       = 0._rkind
       dom_contourLength(iDOM) = 0._rkind
@@ -436,8 +462,8 @@ contains
     dom_area(iDOM)          = dom_area(iDOM)          + area
     dom_elev(iDOM)          = dom_elev(iDOM)          + sum(surface, mask=mask)*dx*dy
     dom_tan_slope(iDOM)     = dom_tan_slope(iDOM)     + sum(cell_tan_slope, mask=mask)*dx*dy
-    aspect_sin_sum(iDOM)    = aspect_sin_sum(iDOM)    + sum(sin(cell_aspect*deg2rad), mask=mask .and. cell_tan_slope>=flat_threshold)*dx*dy
-    aspect_cos_sum(iDOM)    = aspect_cos_sum(iDOM)    + sum(cos(cell_aspect*deg2rad), mask=mask .and. cell_tan_slope>=flat_threshold)*dx*dy
+    aspect_sin_sum(iDOM)    = aspect_sin_sum(iDOM)    + sum(cell_tan_slope*sin(cell_aspect*deg2rad), mask=mask)*dx*dy
+    aspect_cos_sum(iDOM)    = aspect_cos_sum(iDOM)    + sum(cell_tan_slope*cos(cell_aspect*deg2rad), mask=mask)*dx*dy
     dom_contourLength(iDOM) = dom_contourLength(iDOM) + sqrt(area)
     dom_ablFrac(iDOM)       = dom_ablFrac(iDOM)       + count(mask .and. surface<ELA_use_glac)*dx*dy
   end subroutine addCellsToDomain
@@ -587,32 +613,49 @@ subroutine cell_slopeAspect(surface, onGlacier, nx, ny, dx, dy, tan_slope, aspec
   where(.not.onGlacier)
     tan_slope = 0._rkind
   elsewhere(tan_slope >= flat_threshold)
-    aspect = modulo(90._rkind - atan2(-dzdx, dzdy)*rad2deg, 360._rkind)
+    aspect = modulo(atan2(-dzdx, dzdy)*rad2deg, 360._rkind) ! x runs east and y south
   end where
 
 end subroutine cell_slopeAspect
 
 
 ! ************************************************************************************************
-! private subroutine argsort_desc: indices that order x in descending order (stable insertion sort)
+! private subroutine argsort_desc: indices that order x in descending order (stable merge sort)
 ! ************************************************************************************************
 subroutine argsort_desc(x, idx)
   implicit none
   real(rkind), intent(in)     :: x(:)               ! values to order
   integer(i4b), intent(out)   :: idx(size(x))       ! indices of x in descending order of value
   ! locals
-  integer(i4b)                :: i, j, tmp
+  integer(i4b), allocatable   :: work(:)            ! indices merged at the current run length
+  integer(i4b)                :: n, run             ! number of values, length of the sorted runs
+  integer(i4b)                :: lo, mid, hi        ! first index of a pair of runs, last of its first run, last of the pair
+  integer(i4b)                :: i, j, k            ! position in the first run, the second run and the merged run
 
-  idx = [(i, i=1, size(x))]
-  do i = 2, size(x)
-    tmp = idx(i)
-    j = i - 1
-    do while(j >= 1)
-      if(x(idx(j)) >= x(tmp)) exit
-      idx(j+1) = idx(j)
-      j = j - 1
+  n = size(x)
+  idx = [(i, i=1, n)]
+  allocate(work(n))
+  run = 1
+  do while(run < n)
+    do lo = 1, n, 2*run
+      mid = min(lo+run-1, n)
+      hi  = min(lo+2*run-1, n)
+      i = lo
+      j = mid + 1
+      do k = lo, hi
+        if(j > hi)then
+          work(k) = idx(i); i = i + 1
+        else if(i > mid)then
+          work(k) = idx(j); j = j + 1
+        else if(x(idx(i)) >= x(idx(j)))then ! ties keep their order
+          work(k) = idx(i); i = i + 1
+        else
+          work(k) = idx(j); j = j + 1
+        endif
+      enddo
     enddo
-    idx(j+1) = tmp
+    idx = work
+    run = 2*run
   enddo
 
 end subroutine argsort_desc
@@ -1486,6 +1529,7 @@ subroutine updateGlacDomain(&
                   glac_area,           & ! intent(in):    area of each glacier domain (m2)
                   glac_tan_slope,      & ! intent(in):    tan local ground surface slope of the domain (m/m)
                   glac_aspect,         & ! intent(in):    azimuth in degrees East of North of the domain (degrees)
+                  glac_net_slope,      & ! intent(in):    tan slope of the mean surface gradient of the domain (m/m)
                   glac_contourLength,  & ! intent(in):    length of contour at downslope edge of the domain (m)
                   glac_ablFrac,        & ! intent(in):    fraction of glacier domain area that is ablating
                   glac_debris_thick,   & ! intent(in):    debris thickness of each glacier domain (m) per HRU
@@ -1516,6 +1560,7 @@ subroutine updateGlacDomain(&
   real(rkind), intent(in)         :: glac_area(:)             ! area of each glacier domain (m2)
   real(rkind), intent(in)         :: glac_tan_slope(:)        ! tan local ground surface slope of the domain (m/m)
   real(rkind), intent(in)         :: glac_aspect(:)           ! azimuth in degrees East of North of the domain (degrees)
+  real(rkind), intent(in)         :: glac_net_slope(:)        ! tan slope of the mean surface gradient of the domain (m/m)
   real(rkind), intent(in)         :: glac_contourLength(:)    ! length of contour at downslope edge of the domain (m)
   real(rkind), intent(in)         :: glac_ablFrac(:)          ! fraction of glacier domain area that is ablating
   real(rkind), intent(in)         :: glac_debris_thick(:)     ! debris thickness of each glacier domain (m) per HRU
@@ -1552,6 +1597,7 @@ subroutine updateGlacDomain(&
    DOMelev              => prog_data%var(iLookPROG%DOMelev)%dat(1),             & ! elevation of each domain (m)
    DOMtan_slope         => prog_data%var(iLookPROG%DOMtan_slope)%dat(1),        & ! tan local ground surface slope of the domain (m/m)
    DOMaspect            => prog_data%var(iLookPROG%DOMaspect)%dat(1),           & ! azimuth in degrees East of North of the domain (degrees)
+   DOMnet_slope         => prog_data%var(iLookPROG%DOMnet_slope)%dat(1),        & ! tan slope of the mean surface gradient of the domain (m/m)
    DOMcontourLength     => prog_data%var(iLookPROG%DOMcontourLength)%dat(1),    & ! length of contour at downslope edge of the domain (m)
    scalarAblFrac        => prog_data%var(iLookPROG%scalarAblFrac)%dat(1)        & ! fraction of glacier domain area that is ablating
    ) ! end associate
@@ -1565,6 +1611,7 @@ subroutine updateGlacDomain(&
    DOMarea = glac_area(iglac) ! may be 0
    DOMtan_slope = glac_tan_slope(iglac) ! realMissing if no area
    DOMaspect = glac_aspect(iglac) ! realMissing if no area
+   DOMnet_slope = glac_net_slope(iglac) ! realMissing if no area
    DOMcontourLength = glac_contourLength(iglac) ! may be 0
    scalarAblFrac = glac_ablFrac(iglac) ! may be 0
    glacMass4AreaChange = 0._rkind ! reset

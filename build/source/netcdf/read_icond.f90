@@ -467,6 +467,7 @@ else
    if(prog_meta(iVar)%varName=='spectralSnowAlbedoDiffuse' )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: built from the broadband albedo
    if(prog_meta(iVar)%varName=='mLayerEnthTempLast'        )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond builds it from the enthalpy
    if(prog_meta(iVar)%varName=='scalarCanopyAirVPlast'     )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: the first flux call sets it from the air
+   if(prog_meta(iVar)%varName=='DOMnet_slope'              )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond takes DOMtan_slope
    if(prog_meta(iVar)%varName=='scalarCanairEnthalpy' .or. &
       prog_meta(iVar)%varName=='scalarCanopyEnthalpy' .or. &  
       prog_meta(iVar)%varName=='mLayerEnthalpy'            )then; err=nf90_noerr; no_icond_enth=.true.; cycle; endif ! skip enthalpy variables if not in file

@@ -1271,15 +1271,15 @@ subroutine opSplittin(&
       fluxMask%var(iVar)%dat = .false. ! initialize to .false.
       if (desiredFlux) then ! only need to proceed if the flux is desired
        select case(iDomainSplit_use) ! different domain splitting operations
-        case(vegSplit) ! canopy fluxes -- (:1) gets the upper boundary(0) if it exists
+        case(vegSplit) ! canopy fluxes -- (:1) gets the upper boundary(0) if it exists, and a flux of a domain with no layers has none
          if (ixSolution==vector) then ! vector solution (should only be present for energy)
-          fluxMask%var(iVar)%dat(:1) = desiredFlux
+          if (size(fluxMask%var(iVar)%dat)>0) fluxMask%var(iVar)%dat(:1) = desiredFlux
           if (ixStateThenDomain>1 .and. iStateTypeSplit/=nrgSplit) then
            message=trim(message)//'only expect a vector solution for the vegetation domain for energy'
            err=20; return_flag=.true.; return
           end if
          else                         ! scalar solution
-          fluxMask%var(iVar)%dat(:1) = desiredFlux
+          if (size(fluxMask%var(iVar)%dat)>0) fluxMask%var(iVar)%dat(:1) = desiredFlux
          end if
         case(snowSplit,lakeSplit,soilSplit,glceSplit) ! fluxes through layers
 

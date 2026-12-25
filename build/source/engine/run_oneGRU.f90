@@ -212,6 +212,7 @@ subroutine run_oneGRU(&
   real(rkind), allocatable            :: glac_elev(:)                   ! elevation of each glacier domain (m)
   real(rkind), allocatable            :: glac_tan_slope(:)              ! tan local ground surface slope of each glacier domain (m/m)
   real(rkind), allocatable            :: glac_aspect(:)                 ! azimuth in degrees East of North of each glacier domain (degrees)
+  real(rkind), allocatable            :: glac_net_slope(:)              ! tan slope of the mean surface gradient of each glacier domain (m/m)
   real(rkind), allocatable            :: glac_contourLength(:)          ! length of contour at downslope edge of each glacier domain (m)
   real(rkind), allocatable            :: glac_debris_thick(:)           ! debris thickness of each glacier domain (m)
   real(rkind), allocatable            :: glac_ablFrac(:)                ! ablation fraction of each glacier domain (-)
@@ -226,14 +227,11 @@ subroutine run_oneGRU(&
   real(rkind)                         :: elevDiff,dbrDiff               ! elevation difference to the closest donor and debris donor (m)
   real(rkind)                         :: dElev                          ! elevation difference to a candidate donor (m)
   real(rkind)                         :: remaining_area                 ! HRU area not taken by glacier or wetland domains (m2)
-  real(rkind)                         :: remaining_elev                 ! area-weighted elevation of the remaining area (m m2)
-  real(rkind)                         :: remaining_tan_slope            ! area-weighted tan slope of the remaining area (m2)
-  real(rkind)                         :: remaining_aspect_sin           ! area-weighted sine of the aspect of the remaining area (m2)
-  real(rkind)                         :: remaining_aspect_cos           ! area-weighted cosine of the aspect of the remaining area (m2)
+  real(rkind)                         :: moved_area                     ! land that joined the upland less the land that left it (m2)
+  real(rkind)                         :: moved_elev                     ! the same times its elevation (m3)
+  real(rkind)                         :: lowElev,highElev               ! elevation range of the HRU's glacier grid cells and its upland (m)
+  real(rkind)                         :: landChange(6,gruInfo%hruCount) ! land the ice left and took in each HRU, and its elevation range (glacAreaChange)
   integer(i4b),dimension(8)           :: startUpdateArea,endUpdateArea  ! time at start and end of updating glacier and wetland area
-  real(rkind),parameter               :: deg2rad=PI_D/180._rkind        ! convert degrees to radians
-  real(rkind),parameter               :: rad2deg=180._rkind/PI_D        ! convert radians to degrees
-  real(rkind),parameter               :: aspect_tol=1.e-12_rkind        ! tolerance for undefined circular mean
   ! ----------------------------------------------------------------------------------------------------------------------------------------------
   ! initialize error control
   err=0; write(message, '(A21,I0,A10,I0,A2)' ) 'run_oneGRU (gru_nc = ',gruInfo%gru_nc,', gruId = ',gruInfo%gru_id,')/'
@@ -302,7 +300,7 @@ subroutine run_oneGRU(&
     enddo ! (looping through domains)
   enddo ! (looping through HRUs)
   if(updateGlacArea)then
-    allocate(glac_hru(nglacDOM),glac_area(nglacDOM),glac_elev(nglacDOM),glac_tan_slope(nglacDOM),glac_aspect(nglacDOM), &
+    allocate(glac_hru(nglacDOM),glac_area(nglacDOM),glac_elev(nglacDOM),glac_tan_slope(nglacDOM),glac_aspect(nglacDOM),glac_net_slope(nglacDOM), &
              glac_contourLength(nglacDOM),glac_debris_thick(nglacDOM),glac_ablFrac(nglacDOM),massChange(nglacDOM), &
              iden_soil_mean(nglacDOM),theta_sat_mean(nglacDOM),nclean(nglacHRU),ndebris(nglacHRU))
   endif
@@ -492,6 +490,7 @@ subroutine run_oneGRU(&
     glac_elev          = realMissing
     glac_tan_slope     = realMissing
     glac_aspect        = realMissing
+    glac_net_slope     = realMissing
     glac_contourLength = 0._rkind
     glac_debris_thick  = 0._rkind
     massChange         = 0._rkind
@@ -525,6 +524,7 @@ subroutine run_oneGRU(&
           glac_elev(iglacDOM)          = prog(iLookPROG%DOMelev)%dat(1)
           glac_tan_slope(iglacDOM)     = prog(iLookPROG%DOMtan_slope)%dat(1)
           glac_aspect(iglacDOM)        = prog(iLookPROG%DOMaspect)%dat(1)
+          glac_net_slope(iglacDOM)     = prog(iLookPROG%DOMnet_slope)%dat(1)
           glac_contourLength(iglacDOM) = prog(iLookPROG%DOMcontourLength)%dat(1)
           massChange(iglacDOM)         = prog(iLookPROG%glacMass4AreaChange)%dat(1)
           ! the debris of a debris domain is its soil column: thickness, and depth-weighted density and porosity
@@ -618,6 +618,7 @@ subroutine run_oneGRU(&
                   glac_elev,                                  & ! intent(inout): elevation of each glacier domain (m)
                   glac_tan_slope,                             & ! intent(inout): tan local ground surface slope of each glacier domain (m/m)
                   glac_aspect,                                & ! intent(inout): azimuth in degrees East of North of each glacier domain (degrees)
+                  glac_net_slope,                             & ! intent(inout): tan slope of the mean surface gradient of each glacier domain (m/m)
                   glac_contourLength,                         & ! intent(inout): length of contour at downslope edge of each glacier domain (m)
                   ! debris
                   glac_debris_thick,                          & ! intent(inout): debris thickness of each glacier domain (m)
@@ -635,6 +636,8 @@ subroutine run_oneGRU(&
                   bvarData%var(iLookBVAR%glacierAccArea)%dat, & ! intent(inout): per glacier accumulation area (m2)
                   glac_area,                                  & ! intent(inout): area of each glacier domain (m2)
                   glac_ablFrac,                               & ! intent(out):   fraction of glacier domain that is ablation area
+                  ! land the ice left and took
+                  landChange,                                 & ! intent(out):   per HRU area and elevation of the land the ice left and took
                   ! error handling
                   err, cmessage)                                ! intent(out):   error control
     if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; endif
@@ -656,6 +659,7 @@ subroutine run_oneGRU(&
                       glac_area,                                 & ! intent(in):    area of each glacier domain (m2)
                       glac_tan_slope,                            & ! intent(in):    tan local ground surface slope of the domain (m/m)
                       glac_aspect,                               & ! intent(in):    azimuth in degrees East of North of the domain (degrees)
+                      glac_net_slope,                            & ! intent(in):    tan slope of the mean surface gradient of the domain (m/m)
                       glac_contourLength,                        & ! intent(in):    length of contour at downslope edge of the domain (m)
                       glac_ablFrac,                              & ! intent(in):    fraction of glacier area that is ablation area
                       glac_debris_thick,                         & ! intent(in):    debris thickness of each glacier domain (m) per HRU
@@ -732,36 +736,36 @@ subroutine run_oneGRU(&
       enddo
     enddo
     deallocate(newDOM)
-    deallocate(glac_hru,glac_area,glac_elev,glac_tan_slope,glac_aspect,glac_contourLength,glac_debris_thick, &
+    deallocate(glac_hru,glac_area,glac_elev,glac_tan_slope,glac_aspect,glac_net_slope,glac_contourLength,glac_debris_thick, &
                glac_ablFrac,massChange,iden_soil_mean,theta_sat_mean,nclean,ndebris)
   endif ! (if updateGlacArea)
 
-  ! give the upland domain of each HRU the area, elevation, slope and aspect not taken by the other domains
+  ! give the upland domain of each HRU the area not taken by the other domains. It keeps its own elevation, slope and aspect; land the
+  !  ice leaves joins it at its own elevation, and land ice takes goes with its own, within the HRU's elevation range
   ! NOTE: contour length is not updated as we do not know how much of the HRU contour length belongs to the glacier/lake
   if(updateGlacArea .or. updateLakeArea)then
     do iHRU=1,gruInfo%hruCount
       associate(attr => attrHRU%hru(iHRU)%var)
-        ! start from the HRU attributes and remove the area-weighted contribution of each non-upland domain
-        remaining_area       = attr(iLookATTR%HRUarea)
-        remaining_elev       = attr(iLookATTR%HRUarea)*attr(iLookATTR%elevation)
-        remaining_tan_slope  = attr(iLookATTR%HRUarea)*attr(iLookATTR%tan_slope)
-        remaining_aspect_sin = attr(iLookATTR%HRUarea)*sin(attr(iLookATTR%aspect)*deg2rad)
-        remaining_aspect_cos = attr(iLookATTR%HRUarea)*cos(attr(iLookATTR%aspect)*deg2rad)
+        remaining_area = attr(iLookATTR%HRUarea)
+        moved_area = 0._rkind ! land that joined the upland less the land that left it (m2)
+        moved_elev = 0._rkind ! the same times its elevation (m3)
+        if(updateGlacArea)then
+          moved_area = landChange(1,iHRU) - landChange(3,iHRU)
+          moved_elev = landChange(2,iHRU) - landChange(4,iHRU)
+        endif
         iUpland = 0
         do iDOM = 1, gruInfo%hruInfo(iHRU)%domCount
           associate(typeDOM => gruInfo%hruInfo(iHRU)%domInfo(iDOM)%dom_type, &
                     DOMarea => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1), &
-                    DOMelev => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMelev)%dat(1), &
-                    DOMtan_slope => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMtan_slope)%dat(1), &
-                    DOMaspect => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMaspect)%dat(1))
+                    DOMelev => progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMelev)%dat(1))
             if(typeDOM==upland)then
               iUpland = iDOM
-            elseif(DOMarea>0._rkind)then
-              remaining_area       = remaining_area       - DOMarea
-              remaining_elev       = remaining_elev       - DOMarea*DOMelev
-              remaining_tan_slope  = remaining_tan_slope  - DOMarea*DOMtan_slope
-              remaining_aspect_sin = remaining_aspect_sin - DOMarea*sin(DOMaspect*deg2rad)
-              remaining_aspect_cos = remaining_aspect_cos - DOMarea*cos(DOMaspect*deg2rad)
+            else
+              if(DOMarea>0._rkind) remaining_area = remaining_area - DOMarea
+              if(typeDOM==wetland .and. DOMelev/=realMissing)then
+                moved_area = moved_area - (max(DOMarea,0._rkind) - aOld(iHRU,iDOM))
+                moved_elev = moved_elev - (max(DOMarea,0._rkind) - aOld(iHRU,iDOM))*DOMelev
+              endif
             endif
           end associate
         enddo
@@ -770,28 +774,32 @@ subroutine run_oneGRU(&
                   DOMelev => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMelev)%dat(1), &
                   DOMtan_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMtan_slope)%dat(1), &
                   DOMaspect => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMaspect)%dat(1), &
+                  DOMnet_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMnet_slope)%dat(1), &
                   DOMcontourLength => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMcontourLength)%dat(1))
           if(remaining_area>0._rkind)then
-            ! the upland domain inherits the HRU attributes, re-derived by area weighting if other domains took part of the HRU
-            DOMarea          = remaining_area
-            DOMelev          = attr(iLookATTR%elevation)
-            DOMtan_slope     = attr(iLookATTR%tan_slope)
-            DOMaspect        = attr(iLookATTR%aspect)
-            DOMcontourLength = attr(iLookATTR%contourLength) ! could be improved in the future
-            if(remaining_area /= attr(iLookATTR%HRUarea))then
-              DOMelev      = remaining_elev/remaining_area
-              DOMtan_slope = remaining_tan_slope/remaining_area
-              if(DOMaspect /= realMissing)then ! aspect is optional, realMissing when absent
-                DOMaspect = 0._rkind
-                if(remaining_aspect_sin**2 + remaining_aspect_cos**2 > aspect_tol) &
-                  DOMaspect = modulo(atan2(remaining_aspect_sin,remaining_aspect_cos)*rad2deg,360._rkind)
+            if(aOld(iHRU,iUpland)<=0._rkind .or. DOMelev==realMissing)then ! no upland before: the land the ice left, else the HRU's
+              DOMelev          = attr(iLookATTR%elevation)
+              if(updateGlacArea)then
+                if(landChange(1,iHRU)>0._rkind) DOMelev = landChange(2,iHRU)/landChange(1,iHRU)
               endif
+              DOMtan_slope     = attr(iLookATTR%tan_slope)
+              DOMaspect        = attr(iLookATTR%aspect)
+              DOMnet_slope     = attr(iLookATTR%tan_slope)
+              DOMcontourLength = attr(iLookATTR%contourLength) ! could be improved in the future
+            elseif(aOld(iHRU,iUpland) + moved_area > 0._rkind)then
+              lowElev = DOMelev; highElev = DOMelev
+              if(updateGlacArea)then
+                lowElev = min(lowElev, landChange(5,iHRU)); highElev = max(highElev, landChange(6,iHRU))
+              endif
+              DOMelev = min(max((aOld(iHRU,iUpland)*DOMelev + moved_elev)/(aOld(iHRU,iUpland) + moved_area), lowElev), highElev)
             endif
+            DOMarea = remaining_area
           else
             DOMarea          = 0._rkind
             DOMelev          = realMissing
             DOMtan_slope     = realMissing
             DOMaspect        = realMissing
+            DOMnet_slope     = realMissing
             DOMcontourLength = 0._rkind
           endif
         end associate
