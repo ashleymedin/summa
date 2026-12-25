@@ -377,6 +377,8 @@ AFTER tag of v4.0.0-exp-Sundials
      Calibration target breakup_window scores the first simulated ice run against observed breakup dates, in days, commit f62d9bb7 Dec 16, 2026
      Mechanical breakup counts only the stage rise from more flow since freeze-up (state scalarStreamFrzFlow replaces scalarStreamFrzStage), commit 170fff09 Dec 24, 2026
      glacAreaChange.f90 sorts grid cells by merge, same order, so a large glacier grid no longer stalls the yearly update, commit 92d58eef Dec 24, 2026
+     Ice flow and debris loops skip cells the glacier cannot occupy or with no ice near, and the open reach fraction is kept between glacier updates,
+      same answers, commits f1c6a368 and d9d113b5 Dec 25, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
