@@ -228,24 +228,11 @@ module mizuroute_coupling
   ! Stream temperature exchange
   ! ---------------------------
   !
-  ! When SUMMA carries stream domains (the reach water column of a GRU), a
-  ! second exchange runs after the routing step. mizuRoute hands back, per
-  ! reach, the discharge leaving the reach, the water volume and the lateral
-  ! inflow it received (get_mizuroute_reach_hydraulics), and the energy flux
-  ! carried by the GRU runoff (coupling(:)%esim) is remapped onto the reaches
-  ! exactly like the runoff itself (remap_lateral_energy). SUMMA then walks
-  ! the reaches in routing order and solves the water column of each stream
-  ! domain, so temperature is routed downstream by SUMMA while water is routed
-  ! by mizuRoute. The per-reach arrays live in summaStruct%stream_net; this
-  ! module only fills the mizuRoute side of them.
-  !
-  ! The reach volume mizuRoute carries is the liquid water of the reach. The
-  ! column holds its ice apart: water that freezes leaves the reach through
-  ! the GRU runoff, and the melt of the cover returns to it the same way.
-  ! What the routing sees of the ice is the roughness: before each routing
-  ! step the Manning n of a reach with an ice cover is raised for the friction
-  ! of the cover and the wetted perimeter it adds (set_mizuroute_reach_roughness,
-  ! Wanders et al. 2019 eqs 12-13).
+  ! With stream domains, a second exchange follows the routing step: the reach
+  ! hydraulics (get_mizuroute_reach_hydraulics) and the energy flux of the GRU
+  ! runoff (remap_lateral_energy) fill summaStruct%stream_net, and SUMMA routes
+  ! the heat (streamTemp). The reach volume is its liquid water; the ice cover
+  ! acts on the routing through set_mizuroute_reach_roughness.
   !
   ! Possible HRU-level coupling
   ! ---------------------------

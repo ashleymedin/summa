@@ -165,6 +165,7 @@ subroutine vegNrgFlux(&
   real(rkind)                        :: exposedVAI                      ! exposed vegetation area index (m2 m-2)
   real(rkind)                        :: totalCanopyWater                ! total water on the vegetation canopy (kg m-2)
   real(rkind)                        :: scalarAquiferStorage            ! aquifer storage (m)
+  real(rkind)                        :: openShare                      ! share of the surface open to the air, less than one only on a reach under snow (-)
   real(rkind)                        :: condToSoilLimiter              ! smooth limiter for condensation into pressurized top soil (-)
   real(rkind)                        :: posHeadTop                      ! smooth positive part of top-layer matric head (m)
   real(rkind),parameter              :: condHeadWidth=0.02_rkind        ! pressure-head scale of the Gaussian condensation-to-soil closure (m)
@@ -1046,6 +1047,12 @@ subroutine vegNrgFlux(&
           scalarGroundSublimation = scalarGroundSublimation*condToSoilLimiter
         end if
 
+        ! the share of a reach under the upland's snow exchanges nothing with the air
+        openShare = 1._rkind
+        if(indx_data%var(iLookINDEX%domType)%dat(1)==stream) openShare = 1._rkind - diag_data%var(iLookDIAG%scalarStreamSnowCover)%dat(1)
+        scalarGroundEvaporation = scalarGroundEvaporation*openShare
+        scalarGroundSublimation = scalarGroundSublimation*openShare
+
         ! ***** AND STITCH EVERYTHING TOGETHER  *****************************************************************************************************************
  
         ! compute derived fluxes
@@ -1055,7 +1062,7 @@ subroutine vegNrgFlux(&
         ! compute net fluxes at the canopy and ground surface
         canairNetFlux = turbFluxCanair
         canopyNetFlux = scalarCanopyAbsorbedSolar + scalarLWNetCanopy + turbFluxCanopy + scalarCanopyAdvectiveHeatFlux
-        groundNetFlux = scalarGroundAbsorbedSolar + scalarLWNetGround + turbFluxGround + scalarGroundAdvectiveHeatFlux
+        groundNetFlux = openShare*(scalarGroundAbsorbedSolar + scalarLWNetGround + turbFluxGround + scalarGroundAdvectiveHeatFlux)
 
         ! compute the energy derivatives
         dCanairNetFlux_dCanairTemp = dTurbFluxCanair_dTCanair
@@ -1064,9 +1071,9 @@ subroutine vegNrgFlux(&
         dCanopyNetFlux_dCanairTemp = dTurbFluxCanopy_dTCanair
         dCanopyNetFlux_dCanopyTemp = dLWNetCanopy_dTCanopy + dTurbFluxCanopy_dTCanopy - merge(Cp_water*(scalarRainfall - scalarThroughfallRain),0._rkind,canopyTempTrial>Tfreeze) - Cp_ice*(scalarSnowfall - scalarThroughfallSnow)
         dCanopyNetFlux_dGroundTemp = dLWNetCanopy_dTGround + dTurbFluxCanopy_dTGround
-        dGroundNetFlux_dCanairTemp = dTurbFluxGround_dTCanair
-        dGroundNetFlux_dCanopyTemp = dLWNetGround_dTCanopy + dTurbFluxGround_dTCanopy
-        dGroundNetFlux_dGroundTemp = dLWNetGround_dTGround + dTurbFluxGround_dTGround + dGroundAdvHeat_dTGround
+        dGroundNetFlux_dCanairTemp = openShare*(dTurbFluxGround_dTCanair)
+        dGroundNetFlux_dCanopyTemp = openShare*(dLWNetGround_dTCanopy + dTurbFluxGround_dTCanopy)
+        dGroundNetFlux_dGroundTemp = openShare*(dLWNetGround_dTGround + dTurbFluxGround_dTGround + dGroundAdvHeat_dTGround)
 
         ! check if evaporation or sublimation
         if (scalarLatHeatSubVapCanopy < LH_vap+verySmall) then ! evaporation
@@ -1106,14 +1113,14 @@ subroutine vegNrgFlux(&
         dGroundEvaporation_dTCanair = dLatHeatGroundEvap_dTCanair/LH_vap   ! (kg m-2 s-1 K-1)
         dGroundEvaporation_dTCanopy = dLatHeatGroundEvap_dTCanopy/LH_vap   ! (kg m-2 s-1 K-1)
         dGroundEvaporation_dTGround = dLatHeatGroundEvap_dTGround/LH_vap   ! (kg m-2 s-1 K-1)
-        dGroundEvaporation_dCanWat  = dGroundEvaporation_dCanWat*condToSoilLimiter
-        dGroundEvaporation_dTCanair = dGroundEvaporation_dTCanair*condToSoilLimiter
-        dGroundEvaporation_dTCanopy = dGroundEvaporation_dTCanopy*condToSoilLimiter
-        dGroundEvaporation_dTGround = dGroundEvaporation_dTGround*condToSoilLimiter
+        dGroundEvaporation_dCanWat  = dGroundEvaporation_dCanWat*condToSoilLimiter*openShare
+        dGroundEvaporation_dTCanair = dGroundEvaporation_dTCanair*condToSoilLimiter*openShare
+        dGroundEvaporation_dTCanopy = dGroundEvaporation_dTCanopy*condToSoilLimiter*openShare
+        dGroundEvaporation_dTGround = dGroundEvaporation_dTGround*condToSoilLimiter*openShare
 
         ! compute the cross derivative terms (only related to turbulent fluxes; specifically canopy evaporation and transpiration)
         dCanopyNetFlux_dCanWat = dTurbFluxCanopy_dCanWat  ! derivative in net canopy fluxes w.r.t. canopy total water content (J kg-1 s-1)
-        dGroundNetFlux_dCanWat = dTurbFluxGround_dCanWat  ! derivative in net ground fluxes w.r.t. canopy total water content (J kg-1 s-1)
+        dGroundNetFlux_dCanWat = openShare*dTurbFluxGround_dCanWat  ! derivative in net ground fluxes w.r.t. canopy total water content (J kg-1 s-1)
 
       ! * check upper boundary condition
       case default; err=10; message=trim(message)//'unable to identify upper boundary condition for thermodynamics'; return

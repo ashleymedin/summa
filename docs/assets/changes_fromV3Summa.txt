@@ -371,6 +371,11 @@ AFTER tag of v4.0.0-exp-Sundials
      A routed reach's depth is its discharge profile at normal depth, not mizuRoute's drifting REACH_VOL, commit a1d59859 Dec 3, 2026
      Stream overflow: spring flow over a grounded reach cover leaves it as bed ice, melted by the water along the channel banks (2D/W of Ashton's h); floating covers still melt in place, commits 2be15aa9 ad8dc18d 50c2fb7c Dec 4, 2026
      Stream ice run: a floating cover breaks up at a stage rise of streamBreakupRatio ice thicknesses above freeze-up (Beltaos 2003, default off) and goes to the next reach, commit 4bb6b889 Dec 7, 2026
+     Stream ice run takes a snow-covered cover, the snow going with the ice, commit 1c7649b4 Dec 16, 2026
+     Ice arriving at an open stream runs on up to streamIceJamConc of the outflow and jams beyond; mixing-only reaches melt it, commit c229d496 Dec 16, 2026
+     Calibration target breakup_window scores the first simulated ice run against observed breakup dates, in days, commit f62d9bb7 Dec 16, 2026
+     Mechanical breakup counts only the stage rise from more flow since freeze-up (state scalarStreamFrzFlow replaces scalarStreamFrzStage), commit 170fff09 Dec 24, 2026
+     glacAreaChange.f90 sorts grid cells by merge, same order, so a large glacier grid no longer stalls the yearly update, commit 92d58eef Dec 24, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
@@ -471,4 +476,7 @@ AFTER tag of v4.0.0-exp-Sundials
      - kirchhoff frozen rule ramps in over the first 0.01 ice, and the unfrozen half-layer flux is exponentially fitted, so the interface head has one root, commit fe6e08e8 Dec 16, 2026
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
- 112) summa_init.f90 opens the timestep file for mizuRoute output and target series even if outputControl asks for no timestep output, commit 4226e424 Dec 22, 2026
+-112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. An aspect of 0 or missing is flat ground, unchanged; due north is 360, commits 19ddb12a and 1d578b88 Dec 23, 2026
+-113) thermConductivity.f90 funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
+-114) soilLiqFlux.f90 macropore flow starts on the liquid water content and takes the ice impedance, as in groundwatr.f90, commits cfc0fca9 and e4d14e17 Dec 24, 2026
+ 115) summa_init.f90 opens the timestep file for mizuRoute output and target series even if outputControl asks for no timestep output, commit 4226e424 Dec 22, 2026

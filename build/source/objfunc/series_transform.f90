@@ -42,6 +42,7 @@ module series_transform
   public :: rebase_matched_series
   public :: balance_between_extremes
   public :: low_flow_pairs
+  public :: first_event_offsets
 
 contains
 
@@ -389,6 +390,53 @@ contains
     end function turns
 
   end subroutine balance_between_extremes
+
+  ! **************************************************************************************************
+  ! The simulated date of an event, as days after each observed date: the first step within windowDays of
+  ! it at which the series is positive, such as the first ice run of a breakup.  A window with no such step
+  ! counts as windowDays late, so a simulation that never breaks up is scored, not skipped; one the
+  ! simulation covers less than half of is NaN.
+  ! **************************************************************************************************
+  subroutine first_event_offsets(timeSim,values,timeSimUnits,timeObs,timeObsUnits,windowDays,offset,err,message)
+    real(rkind),              intent(in)  :: timeSim(:)     ! simulated time coordinate
+    real(rkind),              intent(in)  :: values(:)      ! simulated series, positive while the event happens
+    character(*),             intent(in)  :: timeSimUnits   ! units of the simulated time coordinate
+    real(rkind),              intent(in)  :: timeObs(:)     ! observed event dates
+    character(*),             intent(in)  :: timeObsUnits   ! units of the observed time coordinate
+    real(rkind),              intent(in)  :: windowDays     ! half-width of the search about each observed date (days)
+    real(rkind), allocatable, intent(out) :: offset(:)      ! simulated date less the observed date (days)
+    integer(i4b),             intent(out) :: err            ! error code
+    character(*),             intent(out) :: message        ! error message
+    real(rkind), allocatable  :: daySim(:),dayObs(:)
+    real(rkind)  :: nan,lo,hi
+    integer(i4b) :: i,j
+
+    err=0
+    message='first_event_offsets/'
+    if(size(timeSim) /= size(values))then
+      message=trim(message)//'the time and value vectors have different lengths'
+      err=20; return
+    endif
+    call absolute_days(timeSim,timeSimUnits,daySim,err,message); if(err/=0) return
+    call absolute_days(timeObs,timeObsUnits,dayObs,err,message); if(err/=0) return
+    nan=ieee_value(nan,ieee_quiet_nan)
+    allocate(offset(size(dayObs)),stat=err)
+    if(err/=0)then; message=trim(message)//'problem allocating the offsets'; return; endif
+
+    do i=1,size(dayObs)
+      offset(i)=nan
+      lo=max(dayObs(i)-windowDays,daySim(1))
+      hi=min(dayObs(i)+windowDays,daySim(size(daySim)))
+      if(hi-lo < windowDays) cycle
+      offset(i)=windowDays
+      do j=1,size(daySim)
+        if(daySim(j) < lo .or. daySim(j) > hi) cycle
+        if(ieee_is_finite(values(j)) .and. values(j) > 0._rkind)then
+          offset(i)=daySim(j)-dayObs(i); exit
+        endif
+      enddo
+    enddo
+  end subroutine first_event_offsets
 
   ! **************************************************************************************************
   ! The low end of an aligned observed and simulated series, for scoring groundwater on low flows.

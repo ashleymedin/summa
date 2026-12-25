@@ -403,6 +403,8 @@ MODULE var_lookup
   integer(i4b)    :: streamShadeFrac       = integerMissing    ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   integer(i4b)    :: liquidPrecipMultip    = integerMissing    ! rainfall multiplier (-)
   integer(i4b)    :: streamBreakupRatio    = integerMissing    ! stage rise above freeze-up, over the ice thickness, that breaks a floating stream cover; negative for none (-)
+  integer(i4b)    :: streamIceJamConc      = integerMissing    ! ice volume an open stream carries on per volume of its outflow, the rest jams; negative for no limit (-)
+  integer(i4b)    :: streamSnowWidth       = integerMissing    ! width below which a reach lies under the snow of the upland beside it; zero for none (m)
  endtype iLook_param
 
  ! ***********************************************************************************************************
@@ -453,9 +455,10 @@ MODULE var_lookup
   ! sediment in a wetland basin
   integer(i4b)    :: scalarWetlandSediment       = integerMissing    ! volume of sediment a wetland has trapped (m3)
   integer(i4b)    :: scalarStreamBedIce          = integerMissing    ! ice a stream's flow runs over, left on its bed by overflow (kg m-2)
-  integer(i4b)    :: scalarStreamFrzStage        = integerMissing    ! flow depth of a stream when its ice cover formed (m)
+  integer(i4b)    :: scalarStreamFrzFlow         = integerMissing    ! outflow of a stream when its ice cover formed (m3 s-1)
   integer(i4b)    :: scalarCanopyAirVPlast       = integerMissing    ! canopy air vapor pressure at the end of the data step (Pa)
   integer(i4b)    :: mLayerEnthTempLast          = integerMissing    ! temperature component of enthalpy at the end of the data step (J m-3)
+  integer(i4b)    :: DOMnet_slope                = integerMissing    ! tan slope of the mean surface gradient of the domain, falling toward DOMaspect (-)
  endtype iLook_prog
 
  ! ***********************************************************************************************************
@@ -617,6 +620,8 @@ MODULE var_lookup
   integer(i4b)    :: scalarSfcMeltPond               = integerMissing ! ponded water caused by melt of the "snow without a layer" (kg m-2)
   ! interface head of the kirchhoff flux
   integer(i4b)    :: iLayerIfcHead                   = integerMissing ! matric head solved at soil layer interfaces by the kirchhoff flux (m)
+  ! snow over a narrow reach
+  integer(i4b)    :: scalarStreamSnowCover           = integerMissing ! share of the reach under the snow of the upland beside it (-)
  endtype iLook_diag
 
  ! ***********************************************************************************************************
@@ -747,6 +752,8 @@ MODULE var_lookup
   integer(i4b)    :: scalarStreamBedIceHeat          = integerMissing ! heat the reach water gives the bed ice beneath it (W m-2)
   integer(i4b)    :: scalarStreamIceRun              = integerMissing ! ice of a broken cover leaving the reach with its outflow, at freezing (kg m-2 s-1)
   integer(i4b)    :: scalarStreamIceInflow           = integerMissing ! ice arriving from the upstream reaches, at freezing (kg s-1)
+  integer(i4b)    :: scalarStreamSnowHeat            = integerMissing ! heat the reach water gives the snow that covers it (W m-2)
+  integer(i4b)    :: scalarStreamBankMelt            = integerMissing ! upland snow that heat melted, joining the reach at freezing (m s-1)
  endtype iLook_flux
 
  ! ***********************************************************************************************************
@@ -1156,12 +1163,12 @@ MODULE var_lookup
                                                                         191,192,193,194,195,196,197,198,199,200,&
                                                                         201,202,203,204,205,206,207,208,209,210,&
                                                                         211,212,213,214,215,216,217,218,219,220,&
-                                                                        221,222,223,224,225,226)
+                                                                        221,222,223,224,225,226,227,228)
  ! named variables: model prognostic (state) variables
  type(iLook_prog),   public,parameter  :: iLookPROG     =iLook_prog    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
                                                                          21, 22, 23, 24, 25, 26, 27, 28, 29, 30,&
-                                                                         31, 32, 33, 34, 35, 36)
+                                                                         31, 32, 33, 34, 35, 36, 37)
  ! named variables: model diagnostic variables
  type(iLook_diag),    public,parameter :: iLookDIAG     =iLook_diag    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1175,7 +1182,7 @@ MODULE var_lookup
                                                                          91, 92, 93, 94, 95, 96, 97, 98, 99,100,&
                                                                         101,102,103,104,105,106,107,108,109,110,&
                                                                         111,112,113,114,115,116,117,118,119,120,&
-                                                                        121,122,123,124,125,126,127,128,129,130)
+                                                                        121,122,123,124,125,126,127,128,129,130,131)
  ! named variables: model fluxes
  type(iLook_flux),    public,parameter :: iLookFLUX     =iLook_flux    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
@@ -1188,7 +1195,7 @@ MODULE var_lookup
                                                                          81, 82, 83, 84, 85, 86, 87, 88, 89, 90,&
                                                                          91, 92, 93, 94, 95, 96, 97, 98, 99,100,&
                                                                         101,102,103,104,105,106,107,108,109,110,&
-                                                                        111,112)
+                                                                        111,112,113,114)
  ! named variables: derivatives in model fluxes w.r.t. relevant state variables
  type(iLook_deriv),   public,parameter :: iLookDERIV    =iLook_deriv   (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
