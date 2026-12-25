@@ -274,7 +274,8 @@ contains
   !   seasonal  the extreme within windowDays of the observed date that is a turning point - the
   !             maximum in spring, the minimum in autumn - less the opposite extreme in the year before it.
   !             Where a short melt season or a mid-winter low puts both inside the window, the observed
-  !             balance says which it is: a gain (winter) ends at the maximum, a loss (summer) at the minimum
+  !             balance says which it is: a gain (winter) ends at the maximum, a loss (summer) at the minimum;
+  !             a value whose neighbours within 300 days share its sign is the other season (a summer that gains)
   !   annual    the minimum within windowDays of the observed date, less the minimum within windowDays
   !             of a year before that
   ! The simulation starts and ends a balance year, so every search is clipped to it, and an extreme on the
@@ -295,7 +296,9 @@ contains
     integer(i4b),             intent(out) :: err            ! error code
     character(*),             intent(out) :: message        ! error message
     real(rkind), parameter    :: yearDays=365._rkind
+    real(rkind), parameter    :: seasonDays=300._rkind    ! longest gap between consecutive seasonal balances (days)
     real(rkind), allocatable  :: daySim(:),dayObs(:)
+    logical(lgt) :: isWinter(size(obsGain))
     real(rkind)  :: nan,lo,hi
     integer(i4b) :: i,iEnd,iStart,iMax,iMin
     logical(lgt) :: maxTurns,minTurns
@@ -325,6 +328,13 @@ contains
       return
     endif
 
+    ! winters and summers alternate, so a value with the sign of both its neighbours is the other season
+    isWinter=obsGain
+    do i=2,size(dayObs)-1
+      if(dayObs(i)-dayObs(i-1) > seasonDays .or. dayObs(i+1)-dayObs(i) > seasonDays) cycle
+      if((obsGain(i-1).eqv.obsGain(i)) .and. (obsGain(i+1).eqv.obsGain(i))) isWinter(i)=.not.obsGain(i)
+    enddo
+
     do i=1,size(dayObs)
       simAtObs(i)=nan
       lo=max(dayObs(i)-windowDays,daySim(1))
@@ -345,7 +355,7 @@ contains
         maxTurns=turns(iMax,lo,hi)
         minTurns=turns(iMin,lo,hi)
         if(.not.(maxTurns .or. minTurns)) cycle
-        if(maxTurns .and. minTurns) maxTurns=obsGain(i)  ! both turn: the observed season decides
+        if(maxTurns .and. minTurns) maxTurns=isWinter(i)  ! both turn: the observed season decides
         iEnd=merge(iMax,iMin,maxTurns)
         iStart=extreme_in(max(daySim(iEnd)-yearDays,daySim(1)),daySim(iEnd),.not.maxTurns)
       endif
