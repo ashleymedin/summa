@@ -114,6 +114,8 @@ contains
  real(rkind),parameter                :: minMeasHeight=1._rkind        ! minimum measurement height (m)
  real(rkind),parameter                :: bareMeasHeight=2._rkind       ! measurement height over a domain without a canopy (m), that of the on-ice air the glacier factors give at Gulkana Site B
  real(rkind)                          :: relhum                        ! relative humidity (-)
+ real(rkind)                          :: spechumAloft                  ! specific humidity above the shallow surface layer (g g-1)
+ real(rkind)                          :: spechumSfc                    ! specific humidity at saturation over melting ice (g g-1)
  real(rkind)                          :: fracrain                      ! fraction of precipitation that falls as rain
  real(rkind)                          :: maxFrozenSnowTemp             ! maximum temperature of snow when the snow is predominantely frozen (K)
  real(rkind),parameter                :: unfrozenLiq=0.01_rkind        ! unfrozen liquid water used to compute maxFrozenSnowTemp (-)
@@ -348,6 +350,13 @@ contains
   LWRadAtm = LWRadAtm * (airtempDOM/airtempHRU)**4
  endif
 
+ ! the shallow surface layer over melting ice is as much closer in vapour to the saturated surface as in temperature
+ spechumAloft = spechum
+ if(is_glac .and. katabaticCooling > 0._rkind)then
+  spechumSfc = RELHM2SPHM(1._rkind, airpres, Tfreeze)
+  spechum    = spechumSfc + glacierTempReduction*(spechum - spechumSfc)
+ end if
+
  ! compute relative humidity (-)
  relhum   = SPHM2RELHM(spechum, airpres, airtemp)
  ! if relative humidity exceeds saturation, then set relative and specific humidity to saturation
@@ -361,7 +370,7 @@ contains
 
  ! compute wet bulb temperature (K), above the shallow glacier surface layer that sets the phase
  if(katabaticCooling > 0._rkind)then
-  twetbulb = WETBULBTMP(airtemp + katabaticCooling, min(1._rkind, SPHM2RELHM(spechum, airpres, airtemp + katabaticCooling)), airpres)
+  twetbulb = WETBULBTMP(airtemp + katabaticCooling, min(1._rkind, SPHM2RELHM(spechumAloft, airpres, airtemp + katabaticCooling)), airpres)
  else
   twetbulb = WETBULBTMP(airtemp, relhum, airpres)
  end if
