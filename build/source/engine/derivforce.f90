@@ -265,9 +265,9 @@ contains
  end if
 
  ! Ensure measurement height is above the snow surface
- ! a domain without a canopy (glacier, wetland, stream) takes screen-level air, not the HRU's height above its vegetation
+ ! a domain without a canopy (glacier, wetland, stream) takes screen-level air above its snow, not the HRU's height above its vegetation
  if (.not. has_canopy) then
-  adjMeasHeight = max(bareMeasHeight, scalarSnowDepth + minMeasHeight)
+  adjMeasHeight = scalarSnowDepth + bareMeasHeight
  else
   adjMeasHeight = max(mHeight, scalarSnowDepth + minMeasHeight)
  endif
