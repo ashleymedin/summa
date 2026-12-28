@@ -261,6 +261,7 @@ AFTER tag of v4.0.0-exp-Sundials
      The lateral outflow of an HRU is added to the inflow of its downslope HRU (downHRUindex) as each HRU is run, and the inflow
      is zeroed at the start of every step, so a contributor run after its receiver would have its water silently dropped rather than delayed.
  63) New groundwatr option bbLatflow: big bucket plus lateral flow from upland soil at each layer's temperature, commits bf8f45f8 Oct 17 and 36804ccd Oct 20, 2026
+      - computFlux.f90 zeroes the lateral-flow derivatives outside the upland; unset, they could give NaNs in any other column with soil, commit 6ec2ed83 Dec 28, 2026
       ! qTopmodl   ! topmodel parameterization
       ! bigBuckt   ! a big bucket (lumped aquifer model)
       ! bbLatflow  ! a big bucket (lumped aquifer model) but allow lateral flow in soil column
