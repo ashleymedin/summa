@@ -359,6 +359,7 @@ The local attributes file contains a `gru` and an `hru` dimension as specified i
 Optionally, these attributes can be added (otherwise will be assumed 0)
 | nGlac | gru | int | number of glaciers in the GRU | |
 | nWtld | gru | int | number of wetlands in the GRU | A placeholder for lakes |
+| downHRUfrac | hru | double | fraction (0-1) of an HRU's lateral soil outflow passed to `downHRUindex` | The rest goes straight to the GRU's channel. 1 (all of it) if absent; not used where `downHRUindex` is 0 |
 | streamSegId | hru | int | mizuRoute reach id of a stream HRU | 0 (or absent) means the reach the GRU drains to; only read for stream HRUs, see [stream HRUs](#infile_stream) |
 
 If `nGlac` is greater than 0 for any GRU, the attribute file will also need to include dimensions `grid`, `xgrid`, and `ygrid` and attibutes
