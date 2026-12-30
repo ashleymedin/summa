@@ -1027,7 +1027,7 @@ subroutine run_oneGRU(&
 
   ! give the upland domain of each HRU the area not taken by the other domains. It keeps its own elevation, slope and aspect; land the
   !  ice leaves joins it at its own elevation, and land ice or water takes goes with its own, within the HRU's elevation range
-  ! NOTE: contour length is not updated as we do not know how much of the HRU contour length belongs to the glacier/lake
+  ! NOTE: its contour length follows its area, so the length of the slope above the contour stays the same
   if(updateGlacArea .or. updateLakeArea)then
     do iHRU=1,gruInfo%hruCount
       associate(attr => attrHRU%hru(iHRU)%var)
@@ -1062,6 +1062,7 @@ subroutine run_oneGRU(&
                   DOMnet_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMnet_slope)%dat(1), &
                   DOMcontourLength => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMcontourLength)%dat(1))
           if(remaining_area>0._rkind)then
+            if(aOld(iHRU,iUpland)>0._rkind .and. DOMcontourLength/=realMissing) DOMcontourLength = DOMcontourLength*(remaining_area/aOld(iHRU,iUpland))
             if(aOld(iHRU,iUpland)<=0._rkind .or. DOMelev==realMissing)then ! no upland before: the land the ice left, else the HRU's
               DOMelev          = attr(iLookATTR%elevation)
               if(updateGlacArea)then
@@ -1070,7 +1071,7 @@ subroutine run_oneGRU(&
               DOMtan_slope     = attr(iLookATTR%tan_slope)
               DOMaspect        = attr(iLookATTR%aspect)
               DOMnet_slope     = attr(iLookATTR%tan_slope)
-              DOMcontourLength = attr(iLookATTR%contourLength) ! could be improved in the future
+              DOMcontourLength = attr(iLookATTR%contourLength)*(remaining_area/attr(iLookATTR%HRUarea))
             elseif(aOld(iHRU,iUpland) + moved_area > 0._rkind)then
               lowElev = DOMelev; highElev = DOMelev
               if(updateGlacArea)then
