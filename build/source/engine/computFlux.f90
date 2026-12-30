@@ -466,6 +466,9 @@ contains
    ! flux variables in the data structures
    mLayerBaseflow(:)      = 0._rkind  ! baseflow from each soil layer (m s-1)
    scalarSoilBaseflow     = 0._rkind  ! total baseflow from the soil profile (m s-1)
+   ! derivatives, which the Jacobian adds for every domain (size zero if no domain drains laterally)
+   dBaseflow_dWat(:,:)    = 0._rkind  ! derivative in baseflow w.r.t. soil water characteristic
+   dBaseflow_dTk(:,:)     = 0._rkind  ! derivative in baseflow w.r.t. temperature (m s-1 K-1)
   end associate
  end subroutine zeroBaseflowFluxes
 
