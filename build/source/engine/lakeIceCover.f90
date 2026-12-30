@@ -47,6 +47,8 @@ public::lakeIceRunIn
 real(rkind),parameter :: floodSnowMax=0.99_rkind    ! share of the bottom snow layer one flooding takes, leaving the rest to layerMerge (-)
 real(rkind),parameter :: floodSnowMin=1.e-3_rkind   ! flooded snow mass below which no white ice forms (kg m-2)
 real(rkind),parameter :: overflowCold=0.5_rkind    ! coldest a cover layer can be and still go to the bed in an overflow (K below freezing)
+real(rkind),parameter :: bankFastCoef=44._rkind    ! widest reach a cover 1 m thick stays fast to both banks of, a fit to Beltaos (2003) Fig. 2 (m)
+real(rkind),parameter :: bankFastExp=0.75_rkind    ! exponent of that width on the cover's thickness in m (-)
 
 contains
 
@@ -139,7 +141,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   minMassIce = mpar_data%var(iLookPARAM%lakeIceMinThick)%dat(1)*iden_ice*(1._rkind - iceResidWaterFrac)
 
   ! ***** a stream cover leaves the layers at freezing, its cold content freezing water onto it:
-  !   overflow puts a grounded one with no snow layers, warmed to near freezing, on the bed as scalarStreamBedIce, melted by
+  !   overflow puts a grounded one fast to its banks, with no snow layers and warmed to near freezing, on the bed as scalarStreamBedIce, melted by
   !   the open water above; mechanical breakup sends a floating one downstream as an ice run, once more flow has
   !   raised the stage streamBreakupRatio ice thicknesses since freeze-up (Beltaos, 2003, eq 8), with any snow layers on it: their
   !   ice joins the run, their liquid the water, and their cold content freezes water too
@@ -166,8 +168,9 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     frzSnow = coldSnow/(LH_fus + Cp_water*max(tempWat - Tfreeze, 0._rkind))
     associate(flowDepth => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), minDepth => mpar_data%var(iLookPARAM%streamMinDepth)%dat(1), &
               frzFlow => prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1), outflow => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1), &
-              breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1))
-      toBed = nSnow == 0 .and. flowDepth > minDepth .and. coverWat >= flowDepth .and. &
+              breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1), reachWidth => diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1))
+      ! a wider cover cracks along both banks and floats on the flow
+      toBed = nSnow == 0 .and. reachWidth < bankFastCoef*iceThick**bankFastExp .and. flowDepth > minDepth .and. coverWat >= flowDepth .and. &
               all(prog_data%var(iLookPROG%mLayerTemp)%dat(nSnow+1:nSnow+nLakeFrz) >= Tfreeze - overflowCold)
       ! the stage rise is that of the flow alone, both flows at Manning depth under the present cover, so its friction adds none
       stageRise = 0._rkind
