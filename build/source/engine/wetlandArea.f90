@@ -155,13 +155,15 @@ end function reachOpenFraction
 ! ************************************************************************************************
 ! public function terminusElev: surface elevation of the lowest ice of a GRU's largest glacier, where its meltwater leaves the ice (m)
 !   The glacier is the largest body of edge-connected ice cells over the GRU's grids, so ice cut off from it does not
-!   count; realMissing when the GRU has no glacier grids or no ice left
+!   count. No lower than minElev, the surface of the lake the water runs into; realMissing when the GRU has no glacier
+!   grids or no ice left
 ! ************************************************************************************************
-function terminusElev(gridInfo,gridData) result(elev)
+function terminusElev(gridInfo,gridData,minElev) result(elev)
   USE globalData,only:realMissing                    ! missing real number
   implicit none
   type(grid_info),intent(in)       :: gridInfo(:) ! size and spacing of each grid of the GRU
   type(grid_double),intent(in)     :: gridData    ! grids of the GRU
+  real(rkind),intent(in)           :: minElev     ! elevation of the lake the water runs into, realMissing for none (m)
   real(rkind)                      :: elev        ! surface elevation of the lowest ice (m)
   integer(i4b)                     :: iGrid       ! grid index
   integer(i4b)                     :: i,j,k,ii,jj ! cell indices
@@ -203,6 +205,7 @@ function terminusElev(gridInfo,gridData) result(elev)
       end associate
     end associate
   end do
+  if(nBest > 0) elev = max(elev, minElev)
 end function terminusElev
 
 ! ************************************************************************************************

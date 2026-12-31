@@ -298,6 +298,7 @@ AFTER tag of v4.0.0-exp-Sundials
       15) Seepage the top soil layer has no room for runs off, so a full column cannot return it as recharge, commit 3f99a64a Dec 14, 2026
       16) simulation.use_modflow removed from the TOML (ignored with a warning): MODFLOW couples when groundwatr is modflow or modLatflow, commit 15c32452 Dec 15, 2026; a BMI host (the couplers) runs its own, commit c3fa8e87 Dec 16, 2026
      Also added bbLatflow groundwatr option: big bucket plus lateral flow from upland soil at each layer's temperature, commits bf439af4 Oct 17 and 0618f5ac Oct 20, 2026
+       - computFlux.f90 zeroes the lateral-flow derivatives outside the upland; unset, they could give NaNs in any other column with soil, commit cc58780e Dec 28, 2026
  64) Domain-parallel MPI: GRUs distributed across ranks, PR #631 -DUSE_MPI=ON 
      Builds a second executable (summa[_sundials]_mpi.exe); each rank reads/writes only its own GRUs.
      Also, later, added summa_modflow6_mpi coupler executable (-DUSE_MODFLOW6=ON -DUSE_MPI=ON), Sep 16, 2026
@@ -377,6 +378,8 @@ AFTER tag of v4.0.0-exp-Sundials
      Calibration target breakup_window scores the first simulated ice run against observed breakup dates, in days, commit f62d9bb7 Dec 16, 2026
      Mechanical breakup counts only the stage rise from more flow since freeze-up (state scalarStreamFrzFlow replaces scalarStreamFrzStage), commit 170fff09 Dec 24, 2026
      glacAreaChange.f90 sorts grid cells by merge, same order, so a large glacier grid no longer stalls the yearly update, commit 92d58eef Dec 24, 2026
+     Ice flow and debris loops skip cells the glacier cannot occupy or with no ice near, and the open reach fraction is kept between glacier updates,
+      same answers, commits f1c6a368 and d9d113b5 Dec 25, 2026
  69) Allow baseflow to have a temperature, various commits Sept 24-26 2026
       1) Geothermal heat flux as a lower boundary condition for thermodynamics-- New bcLowrTdyn option presFlux prescribes lowerBoundNrgFlux (W m-2, default 0.06) into the base of a soil column.
       2) Frozen-ground diagnostics, and ice-impeded lateral flow, scalarFrostTableDepth and scalarActiveLayerDepth; each layer's transmissivity scaled by its ice impedance factor.
@@ -428,6 +431,7 @@ AFTER tag of v4.0.0-exp-Sundials
 -79) Change scalarRootZoneTemp to be the depth-weighed (last root layer truncated at rootingDepth) arithmatic mean, instead of non depth-weighed arithmatic mean. The variable is diagnostic only, not used in model calculations, commit f681479e and d3f52c87 Oct 15, 2026
 -80) A saturated liquid matric potential state passes its pressure to the total matric head in a mass split, commit 6b65dbcb Oct 15, 2026
  81) Parameter overrides and calibration parameters can target one domain type, name@upland etc., commit e4b18278 Oct 17, 2026
+     name@offGlacier targets the upland, wetland and stream domains together, commit 80829b39 Dec 31, 2026
 -82) Lateral soil inflow carries the temperature of the layer it left, and enters a column with no saturated layer instead of being dropped, commit b5546f55 Oct 17, 2026
 -83) Soil and canopy water carries its enthalpy consistent with the Cm term, including infiltration and upflow from the aquifer or glacier ice, commits 118b8362 and a96e1a57 Nov 25, 2026
  84) Added wetland domain: a linear-reservoir water column over soil that takes the GRU glacier runoff, commit 3c791387 Oct 19, 2026
@@ -478,5 +482,5 @@ AFTER tag of v4.0.0-exp-Sundials
      - kirchhoff frozen half-layer flux is the fitted no-ice flux scaled by its node's ice impedance, monotone in both heads, commit a67cd526 Dec 16, 2026
 -111) Infiltration compression limiter averages positive head from the top soil layer, not from below the lowest ice layer, commit d455b132 Dec 16, 2026
 -112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. An aspect of 0 or missing is flat ground, unchanged; due north is 360, commits 19ddb12a and 1d578b88 Dec 23, 2026
--113) thermConductivity.f90 funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
--114) soilLiqFlux.f90 macropore flow starts on the liquid water content and takes the ice impedance, as in groundwatr.f90, commits cfc0fca9 and e4d14e17 Dec 24, 2026
+-113) Thermal conductivity funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
+-114) Macropore flow starts on the liquid water content and takes the ice impedance, as in groundwatr.f90, commits cfc0fca9 and e4d14e17 Dec 24, 2026

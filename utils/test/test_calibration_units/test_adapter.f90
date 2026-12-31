@@ -1,6 +1,6 @@
 program test_adapter
   use test_support
-  use nr_type, only: nr_integerMissing
+  use nr_type, only: nr_integerMissing,i8b
   use parameter_search, only: param_physical,param_spatial_multiplier,param_ratio
   use data_types, only: gru_hru_dom_doubleVec,gru_double
   use globalData, only: gru_struc,mpar_meta
@@ -8,7 +8,7 @@ program test_adapter
   use summa_parameter_fields, only: summa_parameter_map,summa_calibration_adapter, &
                                    initialize_summa_calibration_adapter,apply_summa_calibration_adapter
   use model_calibration, only: is_feasible
-  use parameter_overrides_module, only: split_domain_target,targets_overlap
+  use parameter_overrides_module, only: split_domain_target,targets_overlap,targets_domain
   implicit none
   type(gru_hru_dom_doubleVec) :: mpar,before
   type(gru_double) :: bpar
@@ -261,7 +261,7 @@ program test_adapter
   print '(A,I0,A)', 'PASS: SUMMA nested adapter (',assertions,' assertions).'
 contains
   subroutine target_tests()
-    integer(i4b) :: glac,glac1,cln1,dbr2,up1,bad
+    integer(i4b) :: glac,glac1,cln1,dbr2,up1,bad,off,off2,lake,reach,typ,nr
     character(len=64) :: name
     call split_domain_target('albedoMax@glacier',name,glac)
     call split_domain_target('albedoMax@glacier_gru1',name,glac1)
@@ -272,6 +272,17 @@ contains
     call require(targets_overlap(glac,glac1).and.targets_overlap(dbr2,glac),'every GRU overlaps one GRU')
     call require(targets_overlap(cln1,glac1).and.targets_overlap(glac1,cln1),'glacier overlaps a glacier type of its GRU')
     call require(.not.targets_overlap(glac1,dbr2).and..not.targets_overlap(glac1,up1),'other GRU or type does not overlap')
+    call split_domain_target('frozenPrecipMultip@offGlacier',name,off)
+    call split_domain_target('frozenPrecipMultip@offGlacier_gru2',name,off2)
+    call split_domain_target('frozenPrecipMultip@wetland',name,lake)
+    call split_domain_target('frozenPrecipMultip@stream',name,reach)
+    call require(targets_overlap(off,up1).and.targets_overlap(lake,off).and.targets_overlap(off,reach),'offGlacier overlaps its types')
+    call require(.not.targets_overlap(off,glac).and..not.targets_overlap(dbr2,off).and..not.targets_overlap(off2,up1),'offGlacier leaves the glacier and other GRUs')
+    nr=0
+    do typ=1,6
+      if(targets_domain(off,typ,1_i8b).neqv.targets_domain(glac,typ,1_i8b)) nr=nr+1
+    enddo
+    call require(nr==6,'every domain type is on or off the glacier')
     call split_domain_target('albedoMax@glacier_gru',name,bad)
     call require(bad==nr_integerMissing,'missing GRU id rejected')
     call split_domain_target('albedoMax@glacier_gru1x',name,bad)

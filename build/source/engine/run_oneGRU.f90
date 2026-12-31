@@ -213,6 +213,7 @@ subroutine run_oneGRU(&
   integer(i4b)                        :: ixStreamHRU                    ! index of the HRU holding the stream domain (0 = none)
   integer(i4b)                        :: ixWetHRU,ixWetDOM              ! HRU and domain of the wetland that takes the glacier runoff (0 = none)
   integer(i4b)                        :: nChain                         ! number of open wetlands in series
+  real(rkind)                         :: lakeElev                       ! highest wetland surface, which the glacier's water cannot leave the ice below (m)
   integer(i4b), allocatable           :: chainHRU(:),chainDOM(:)        ! HRU and domain of each, in the order the water passes
   integer(i4b)                        :: iChain                         ! index in the series
   real(rkind)                         :: basinNrgFlux                   ! instantaneous energy flux carried by the runoff handed to the channel (W m-2)
@@ -306,6 +307,7 @@ subroutine run_oneGRU(&
   ixStreamHRU    = 0
   ixWetHRU       = 0
   ixWetDOM       = 0
+  lakeElev       = realMissing
   nChain         = 0
   allocate(chainHRU(max(1, sum([(count(gruInfo%hruInfo(iHRU)%domInfo(:)%dom_type==wetland), iHRU=1,gruInfo%hruCount)]))))
   allocate(chainDOM(size(chainHRU)))
@@ -328,6 +330,7 @@ subroutine run_oneGRU(&
           endif
         endif
         if(typeDOM==wetland)then ! the full area is found once, and again when the glacier area changes
+          if(mparHRU%hru(iHRU)%dom(iDOM)%var(iLookPARAM%wetlandMaxArea)%dat(1) > 0._rkind) lakeElev = max(lakeElev, progHRU%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMelev)%dat(1))
           associate(fullArea => gruInfo%hruInfo(iHRU)%domInfo(iDOM)%wetFullArea)
             if(fullArea < 0._rkind) fullArea = wetlandFullArea(iHRU, mparHRU%hru(iHRU)%dom(iDOM)%var(iLookPARAM%wetlandMaxArea)%dat(1), &
                             mparHRU%hru(iHRU)%dom(iDOM)%var(iLookPARAM%wetlandUseMask)%dat(1) > 0.5_rkind, gruInfo%gridInfo, gridData)
@@ -371,7 +374,7 @@ subroutine run_oneGRU(&
 
   ! ----- where the glacier's meltwater leaves the ice, for the fall the reach dissipates; set again when the glacier moves -----
   if(bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) < 0.99_rkind*realMissing) &
-    bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) = terminusElev(gruInfo%gridInfo, gridData)
+    bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) = terminusElev(gruInfo%gridInfo, gridData, lakeElev)
 
   ! ----- the wetlands in series: those that feed the next, then the first that does not, which drains to the channel ------
   if(ixWetHRU > 0)then
@@ -877,7 +880,7 @@ subroutine run_oneGRU(&
                   ! error handling
                   err, cmessage)                                ! intent(out):   error control
     if(err/=0)then; err=20; message=trim(message)//trim(cmessage); return; endif
-    bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) = terminusElev(gruInfo%gridInfo, gridData)
+    bvarData%var(iLookBVAR%basin__TerminusElev)%dat(1) = terminusElev(gruInfo%gridInfo, gridData, lakeElev)
 
     ! update the glacier domains and their layers in each HRU
     allocate(newDOM(gruInfo%hruCount, maxval(gruInfo%hruInfo(:)%domCount)))
