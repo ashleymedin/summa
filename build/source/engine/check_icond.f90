@@ -493,6 +493,7 @@ USE globalData,only:gru_struc                           ! gru-hru mapping struct
      if(progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamBedIce)%dat(1) < 0._rkind .or. &
         gru_struc(iGRU)%hruInfo(iHRU)%domInfo(iDOM)%dom_type/=stream) &
        progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamBedIce)%dat(1) = 0._rkind
+     progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamJamIce)%dat(1) = max(progData%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%scalarStreamJamIce)%dat(1), 0._rkind)
 
      ! compute the maximum volumetric ice content for the layer domains
      if(nGlce>0)then ! snow can be firn

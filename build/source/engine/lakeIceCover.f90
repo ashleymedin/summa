@@ -168,9 +168,11 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     frzSnow = coldSnow/(LH_fus + Cp_water*max(tempWat - Tfreeze, 0._rkind))
     associate(flowDepth => diag_data%var(iLookDIAG%scalarStreamDepth)%dat(1), minDepth => mpar_data%var(iLookPARAM%streamMinDepth)%dat(1), &
               frzFlow => prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1), outflow => flux_data%var(iLookFLUX%scalarStreamOutflow)%dat(1), &
-              breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1), reachWidth => diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1))
-      ! a wider cover cracks along both banks and floats on the flow
-      toBed = nSnow == 0 .and. reachWidth < bankFastCoef*iceThick**bankFastExp .and. flowDepth > minDepth .and. coverWat >= flowDepth .and. &
+              breakupRatio => mpar_data%var(iLookPARAM%streamBreakupRatio)%dat(1), reachWidth => diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1), &
+              jamIce => prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1))
+      ! a wider cover cracks along both banks and floats on the flow; ice jammed under it is not fast to them
+      toBed = nSnow == 0 .and. reachWidth < bankFastCoef*max(iceThick - jamIce/iden_ice, 0._rkind)**bankFastExp .and. &
+              flowDepth > minDepth .and. coverWat >= flowDepth .and. &
               all(prog_data%var(iLookPROG%mLayerTemp)%dat(nSnow+1:nSnow+nLakeFrz) >= Tfreeze - overflowCold)
       ! the stage rise is that of the flow alone, both flows at Manning depth under the present cover, so its friction adds none
       stageRise = 0._rkind
@@ -470,8 +472,11 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     end if
   end if
 
-  ! a stream with no cover has no freeze-up flow
-  if(nLakeFrz==0 .and. isStream) prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1) = realMissing
+  ! a stream with no cover has no freeze-up flow and no jam
+  if(nLakeFrz==0 .and. isStream)then
+    prog_data%var(iLookPROG%scalarStreamFrzFlow)%dat(1) = realMissing
+    prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1)  = 0._rkind
+  end if
 
   ! save the layer counts and types, and the heights that follow from the new depths
   if(modifiedLayers)then
@@ -548,6 +553,8 @@ subroutine lakeIceRunIn(iceIn,iceCap,mpar_data,indx_data,prog_data,icePass)
       icePass = merge(iceIn - meltAll, min(iceIn - meltAll, iceCap), iceCap < 0._rkind)
     end if
     keepFrac = merge(1._rkind - icePass/(iceIn - meltAll), 0._rkind, iceIn - meltAll > verySmall)
+    if(indx_data%var(iLookINDEX%nLakeFrz)%dat(1) > 0) &
+      prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1) = prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1) + max(iceIn - meltAll, 0._rkind)*keepFrac
     do iLayer=ixWat,ixEnd
       share = merge(depth(iLayer)*liq(iLayer)*iden_water/max(massLiqWat, verySmall), depth(iLayer)/depthWat, massLiqWat > verySmall)
       massLiq   = depth(iLayer)*liq(iLayer)*iden_water
