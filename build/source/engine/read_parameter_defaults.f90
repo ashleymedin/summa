@@ -374,7 +374,7 @@ contains
     parFallback(iLookPARAM%lakeWhiteIceDensity)%upper_limit = 900._rkind
   end if
   if (parFallback(iLookPARAM%lakeSnowDensity)%default_val < 0.99_rkind*realMissing) then
-    parFallback(iLookPARAM%lakeSnowDensity)%default_val = 300._rkind ! wind-packed snow on lake ice, 250-350 kg m-3 (Sturm and Liston, 2003)
+    parFallback(iLookPARAM%lakeSnowDensity)%default_val = 200._rkind ! midwinter snow at Alaskan stations; windswept lake ice holds 250-350 kg m-3 (Sturm and Liston, 2003)
     parFallback(iLookPARAM%lakeSnowDensity)%lower_limit = 50._rkind
     parFallback(iLookPARAM%lakeSnowDensity)%upper_limit = 450._rkind
   end if
