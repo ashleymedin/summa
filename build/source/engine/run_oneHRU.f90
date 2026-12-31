@@ -55,6 +55,7 @@ USE var_lookup,only:iLookATTR              ! look-up values for local attributes
 USE var_lookup,only:iLookPARAM             ! look-up values for local column model parameters
 
 ! global metadata
+USE var_lookup,only:iLookFLUX              ! look-up values for local column model fluxes
 USE globalData,only:flux_meta              ! metadata on the model fluxes
 
 ! provide access to the named variables that describe elements of variable structures
@@ -172,8 +173,9 @@ subroutine run_oneHRU(&
       ! Set wall_clock time to zero so it does not get a random value
       diagData%dom(i)%var(iLookDIAG%wallClockTime)%dat(1) = 0._rkind
 
-      ! set fluxes to zero
+      ! set fluxes to zero, but not the soil's saturated conductivity, which is computed only at the start
       do iVar=1,size(flux_meta)
+        if(iVar==iLookFLUX%mLayerSatHydCondMP .or. iVar==iLookFLUX%mLayerSatHydCond .or. iVar==iLookFLUX%iLayerSatHydCond) cycle
         fluxData%dom(i)%var(iVar)%dat(:) = 0
       end do
 
