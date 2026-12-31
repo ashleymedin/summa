@@ -208,6 +208,7 @@ subroutine run_streamNetwork(&
         diagDOM%var(iLookDIAG%scalarStreamDepth)%dat(1)         = net%depth(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamVelocity)%dat(1)      = net%velocity(iSeg)
         diagDOM%var(iLookDIAG%scalarStreamWetFrac)%dat(1)       = net%wetFrac(iSeg)
+        diagDOM%var(iLookDIAG%scalarStreamWidth)%dat(1)         = attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%HRUarea)/net%length(iSeg)
         ! friction turns the fall into heat: upstream inflow falls the reach's open length, lateral inflow spread along it half that;
         ! below a glacier front given an outlet elevation, all the water falls from the front to the outlet
         drop = net%slope(iSeg)*net%length(iSeg)*min(1._rkind, progStruct%gru(iGRU)%hru(iHRU)%dom(iDOM)%var(iLookPROG%DOMarea)%dat(1) &

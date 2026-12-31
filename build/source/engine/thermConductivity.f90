@@ -101,6 +101,8 @@ contains
  real(rkind)                     :: TCp                    ! thermal conductivity above the layer interface (W m-1 K-1)
  real(rkind)                     :: zdn                    ! height difference between interface and lower value (m)
  real(rkind)                     :: zdp                    ! height difference between interface and upper value (m)
+ real(rkind)                     :: zNode                  ! distance between the nodes of the two layers (m)
+ real(rkind)                     :: rSnow                  ! thermal resistance of snow without a layer on a cover (m2 K W-1)
  real(rkind)                     :: bulkden_soil           ! bulk density of soil (kg m-3)
  real(rkind)                     :: lambda_drysoil         ! thermal conductivity of dry soil (W m-1)
  real(rkind)                     :: lambda_wetsoil         ! thermal conductivity of wet soil (W m-1)
@@ -252,10 +254,16 @@ contains
      TCp = mLayerThermalC(iLayer+1)  ! thermal conductivity above the layer interface (W m-1 K-1)
      zdn = iLayerHeight(iLayer)   - mLayerHeight(iLayer) ! height difference between interface and lower value (m)
      zdp = mLayerHeight(iLayer+1) - iLayerHeight(iLayer) ! height difference between interface and upper value (m)
-     den = TCn*zdp + TCp*zdn  ! denominator
+     zNode = zdn + zdp ! distance between the layers' nodes (m)
+     rSnow = 0._rkind
+     if(iLayer==1 .and. nSnow==0 .and. nLakeFrz>0)then ! a cover with no snow layer holds the surface temperature at its top
+       zdn = iLayerHeight(1) - iLayerHeight(0)
+       call thinSnowRes(mpar_data,prog_data,rSnow,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+     end if
+     den = TCn*zdp + TCp*zdn + TCn*TCp*rSnow  ! denominator
      ! compute thermal conductivity
      if(TCn+TCp > epsilon(TCn))then
-       iLayerThermalC(iLayer) = (TCn*TCp*(zdn + zdp)) / den
+       iLayerThermalC(iLayer) = TCn*TCp*zNode / den
      else
        iLayerThermalC(iLayer) = (TCn*zdn +  TCp*zdp) / (zdn + zdp)
      endif
@@ -346,6 +354,8 @@ subroutine thermConductivity(&
   real(rkind)                          :: TCp                      ! thermal conductivity above the layer interface (W m-1 K-1)
   real(rkind)                          :: zdn                      ! height difference between interface and lower value (m)
   real(rkind)                          :: zdp                      ! height difference between interface and upper value (m)
+  real(rkind)                          :: zNode                    ! distance between the nodes of the two layers (m)
+  real(rkind)                          :: rSnow                    ! thermal resistance of snow without a layer on a cover (m2 K W-1)
   real(rkind)                          :: bulkden_soil             ! bulk density of soil (kg m-3)
   real(rkind)                          :: lambda_drysoil           ! thermal conductivity of dry soil (W m-1)
   real(rkind)                          :: lambda_wetsoil           ! thermal conductivity of wet soil (W m-1)
@@ -592,14 +602,20 @@ subroutine thermConductivity(&
         TCp = mLayerThermalC(iLayer+1)  ! thermal conductivity above the layer interface (W m-1 K-1)
         zdn = iLayerHeight(iLayer)   - mLayerHeight(iLayer) ! height difference between interface and lower value (m)
         zdp = mLayerHeight(iLayer+1) - iLayerHeight(iLayer) ! height difference between interface and upper value (m)
-        den = TCn*zdp + TCp*zdn  ! denominator
+        zNode = zdn + zdp ! distance between the layers' nodes (m)
+        rSnow = 0._rkind
+        if(iLayer==1 .and. nSnow==0 .and. nLakeFrz>0)then ! a cover with no snow layer holds the surface temperature at its top
+          zdn = iLayerHeight(1) - iLayerHeight(0)
+          call thinSnowRes(mpar_data,prog_data,rSnow,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+        end if
+        den = TCn*zdp + TCp*zdn + TCn*TCp*rSnow  ! denominator
         ! compute thermal conductivity
         if(TCn+TCp > epsilon(TCn))then
-          iLayerThermalC(iLayer) = (TCn*TCp*(zdn + zdp)) / den
-          dThermalC_dWatBelow(iLayer) = ( TCn*(zdn + zdp) - iLayerThermalC(iLayer)*zdn ) / den * dThermalC_dWat(iLayer+1)
-          dThermalC_dWatAbove(iLayer) = ( TCp*(zdn + zdp) - iLayerThermalC(iLayer)*zdp ) / den * dThermalC_dWat(iLayer)
-          dThermalC_dTempBelow(iLayer) = ( TCn*(zdn + zdp) - iLayerThermalC(iLayer)*zdn ) / den * dThermalC_dNrg(iLayer+1)
-          dThermalC_dTempAbove(iLayer) = ( TCp*(zdn + zdp) - iLayerThermalC(iLayer)*zdp ) / den * dThermalC_dNrg(iLayer)
+          iLayerThermalC(iLayer) = TCn*TCp*zNode / den
+          dThermalC_dWatBelow(iLayer) = ( TCn*zNode - iLayerThermalC(iLayer)*(zdn + TCn*rSnow) ) / den * dThermalC_dWat(iLayer+1)
+          dThermalC_dWatAbove(iLayer) = ( TCp*zNode - iLayerThermalC(iLayer)*(zdp + TCp*rSnow) ) / den * dThermalC_dWat(iLayer)
+          dThermalC_dTempBelow(iLayer) = ( TCn*zNode - iLayerThermalC(iLayer)*(zdn + TCn*rSnow) ) / den * dThermalC_dNrg(iLayer+1)
+          dThermalC_dTempAbove(iLayer) = ( TCp*zNode - iLayerThermalC(iLayer)*(zdp + TCp*rSnow) ) / den * dThermalC_dNrg(iLayer)
         else
           iLayerThermalC(iLayer) = (TCn*zdn +  TCp*zdp) / (zdn + zdp)
           dThermalC_dWatBelow(iLayer) = zdp / (zdn + zdp) * dThermalC_dWat(iLayer+1)
@@ -626,6 +642,31 @@ subroutine thermConductivity(&
   end associate
 
 end subroutine thermConductivity
+
+! *************************************************************************************************************************************
+! private subroutine thinSnowRes: thermal resistance of snow too thin for a layer of its own (m2 K W-1)
+! *************************************************************************************************************************************
+subroutine thinSnowRes(mpar_data,prog_data,rSnow,err,message)
+  USE snow_utils_module,only:tcond_snow     ! compute thermal conductivity of snow
+  implicit none
+  type(var_dlength),intent(in) :: mpar_data ! model parameters
+  type(var_dlength),intent(in) :: prog_data ! model prognostic variables for a local HRU
+  real(rkind),intent(out)      :: rSnow     ! thermal resistance of the snow (m2 K W-1)
+  integer(i4b),intent(out)     :: err       ! error code
+  character(*),intent(out)     :: message   ! error message
+  real(rkind)                  :: kSnow     ! thermal conductivity of the snow (W m-1 K-1)
+  err=0; message='thinSnowRes/'
+  rSnow = 0._rkind
+  associate(SWE => prog_data%var(iLookPROG%scalarSWE)%dat(1), snowDepth => prog_data%var(iLookPROG%scalarSnowDepth)%dat(1))
+    if(SWE <= 0._rkind .or. snowDepth <= 0._rkind) return
+    if(model_decisions(iLookDECISIONS%thCondSnow)%iDecision==Smirnova2000)then
+      kSnow = mpar_data%var(iLookPARAM%fixedThermalCond_snow)%dat(1)
+    else
+      call tcond_snow(SWE/snowDepth,kSnow,err,message); if(err/=0) return
+    end if
+    rSnow = snowDepth/kSnow
+  end associate
+end subroutine thinSnowRes
 
 
 ! **********************************************************************************************************

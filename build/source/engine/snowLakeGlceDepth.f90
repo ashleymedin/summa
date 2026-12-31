@@ -160,17 +160,19 @@ subroutine snowIceDepth(&
         mLayerDepth(iLake)      = depthWhite
         cycle
       end if
-      call iceReduce(&
-                      dt_sub,                                          & ! intent(in):    time step (s)
-                      1,                                               & ! intent(in):    number of ice cover layers to reduce
-                      mLayerMeltFreeze(iLake:iLake),                   & ! intent(in):    volumetric melt in the layer (kg m-3)
-                      mLayerDepth(iLake:iLake),                        & ! intent(inout): depth of the layer (m)
-                      mLayerVolFracLiq(iLake:iLake),                   & ! intent(inout): volumetric fraction of liquid water (-)
-                      mLayerVolFracIce(iLake:iLake),                   & ! intent(inout): volumetric fraction of ice (-)
-                      lakeReduceLiq,                                   & ! intent(out):   liquid water squeezed out of the ice cover (m s-1)
-                      tooMuchLakeMelt,                                 & ! intent(inout): flag to denote that the cover melted away
-                      err,cmessage)                                      ! intent(out):   error control
-      if(err/=0)then; err=55; message=trim(message)//trim(cmessage); return; end if
+      if(mLayerMeltFreeze(iLake) > 0._rkind)then ! melt thins black ice, freezing is left to lakeResize
+        call iceReduce(&
+                        dt_sub,                                          & ! intent(in):    time step (s)
+                        1,                                               & ! intent(in):    number of ice cover layers to reduce
+                        mLayerMeltFreeze(iLake:iLake),                   & ! intent(in):    volumetric melt in the layer (kg m-3)
+                        mLayerDepth(iLake:iLake),                        & ! intent(inout): depth of the layer (m)
+                        mLayerVolFracLiq(iLake:iLake),                   & ! intent(inout): volumetric fraction of liquid water (-)
+                        mLayerVolFracIce(iLake:iLake),                   & ! intent(inout): volumetric fraction of ice (-)
+                        lakeReduceLiq,                                   & ! intent(out):   liquid water squeezed out of the ice cover (m s-1)
+                        tooMuchLakeMelt,                                 & ! intent(inout): flag to denote that the cover melted away
+                        err,cmessage)                                      ! intent(out):   error control
+        if(err/=0)then; err=55; message=trim(message)//trim(cmessage); return; end if
+      end if
       ! a cover that melted away within the step keeps a token thickness; lakeIceCover returns it to the water at the start of the next substep
       if(tooMuchLakeMelt)then
         mLayerDepth(iLake) = max(mLayerDepth(iLake), 1.e-4_rkind)

@@ -547,6 +547,7 @@ else
    if(prog_meta(iVar)%varName=='scalarAquiferTemp'         )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: stays realMissing and check_icond sets it from the soil column
    if(prog_meta(iVar)%varName=='scalarWetlandSediment'     )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond starts it at zero
    if(prog_meta(iVar)%varName=='scalarStreamBedIce'        )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond starts it at zero
+   if(prog_meta(iVar)%varName=='scalarStreamJamIce'        )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond starts it at zero
    if(prog_meta(iVar)%varName=='spectralSnowAlbedoDiffuse' )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: built from the broadband albedo
    if(prog_meta(iVar)%varName=='mLayerEnthTempLast'        )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: check_icond builds it from the enthalpy
    if(prog_meta(iVar)%varName=='scalarCanopyAirVPlast'     )then; err=nf90_noerr; cycle; endif ! backwards compatible, may be missing: the first flux call sets it from the air
