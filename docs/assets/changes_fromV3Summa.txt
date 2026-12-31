@@ -431,6 +431,7 @@ AFTER tag of v4.0.0-exp-Sundials
 -79) Change scalarRootZoneTemp to be the depth-weighed (last root layer truncated at rootingDepth) arithmatic mean, instead of non depth-weighed arithmatic mean. The variable is diagnostic only, not used in model calculations, commit f681479e and d3f52c87 Oct 15, 2026
 -80) A saturated liquid matric potential state passes its pressure to the total matric head in a mass split, commit 6b65dbcb Oct 15, 2026
  81) Parameter overrides and calibration parameters can target one domain type, name@upland etc., commit e4b18278 Oct 17, 2026
+     name@offGlacier targets the upland, wetland and stream domains together, commit 80829b39 Dec 31, 2026
 -82) Lateral soil inflow carries the temperature of the layer it left, and enters a column with no saturated layer instead of being dropped, commit b5546f55 Oct 17, 2026
 -83) Soil and canopy water carries its enthalpy consistent with the Cm term, including infiltration and upflow from the aquifer or glacier ice, commits 118b8362 and a96e1a57 Nov 25, 2026
  84) Added wetland domain: a linear-reservoir water column over soil that takes the GRU glacier runoff, commit 3c791387 Oct 19, 2026
