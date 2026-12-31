@@ -36,6 +36,7 @@ public :: targets_domain
 public :: targets_overlap
 
 integer(i4b), parameter, public :: glacierDomains = 100 ! name@glacier: every clean and debris-covered glacier domain
+integer(i4b), parameter, public :: offGlacierDomains = 101 ! name@offGlacier: every upland, wetland and stream domain
 integer(i4b), parameter, public :: gruFactor = 1000     ! name@type_gru<id>: the domain type plus gruFactor*id
 
 contains
@@ -74,7 +75,7 @@ contains
    ! a name@domainType value goes only to the domains of that type
    call split_domain_target(param_name(iParam),name,domType)
    if(domType==integerMissing)then
-     message=trim(message)//'unknown domain type in "'//trim(param_name(iParam))//'" (use upland, glacCln1, glacCln2, glacDbr, glacier, wetland or stream, optionally with _gru<id>)'
+     message=trim(message)//'unknown domain type in "'//trim(param_name(iParam))//'" (use upland, glacCln1, glacCln2, glacDbr, glacier, wetland, stream or offGlacier, optionally with _gru<id>)'
      err=20; return
    endif
 
@@ -197,7 +198,7 @@ contains
  iGru = index(suffix,'_gru')
  if(iGru>0)then
    read(suffix(iGru+4:),*,iostat=ios) gruId
-   if(ios/=0 .or. gruId<1 .or. gruId>(huge(gruId)-glacierDomains)/gruFactor .or. verify(trim(suffix(iGru+4:)),'0123456789')/=0)then
+   if(ios/=0 .or. gruId<1 .or. gruId>(huge(gruId)-offGlacierDomains)/gruFactor .or. verify(trim(suffix(iGru+4:)),'0123456789')/=0)then
      domType = integerMissing; return
    endif
    suffix = suffix(1:iGru-1)
@@ -208,6 +209,7 @@ contains
    case('glacCln2'); domType = glacCln2
    case('glacDbr');  domType = glacDbr
    case('glacier');  domType = glacierDomains
+   case('offGlacier'); domType = offGlacierDomains
    case('wetland');  domType = wetland
    case('stream');   domType = stream
    case default;     domType = integerMissing
@@ -219,7 +221,7 @@ contains
  ! public function targets_domain: true if a split_domain_target domain type selects a domain of type dom_type
  ! ************************************************************************************************
  logical function targets_domain(domType, dom_type, gru_id)
- USE globalData,only:glacCln1,glacCln2,glacDbr ! glacier domain types
+ USE globalData,only:upland,glacCln1,glacCln2,glacDbr,wetland,stream ! horizontal domain types
  USE nr_type,only:i8b
  implicit none
  integer(i4b), intent(in) :: domType  ! domain type from split_domain_target, 0 for every domain
@@ -234,6 +236,8 @@ contains
    targets_domain = .true.
  elseif(baseType==glacierDomains)then
    targets_domain = dom_type==glacCln1 .or. dom_type==glacCln2 .or. dom_type==glacDbr
+ elseif(baseType==offGlacierDomains)then
+   targets_domain = dom_type==upland .or. dom_type==wetland .or. dom_type==stream
  else
    targets_domain = dom_type==baseType
  endif
@@ -243,7 +247,7 @@ contains
  ! public function targets_overlap: true if two split_domain_target domain types can select the same domain
  ! ************************************************************************************************
  logical function targets_overlap(domTypeA, domTypeB)
- USE globalData,only:glacCln1,glacCln2,glacDbr ! glacier domain types
+ USE globalData,only:upland,glacCln1,glacCln2,glacDbr,wetland,stream ! horizontal domain types
  implicit none
  integer(i4b), intent(in) :: domTypeA,domTypeB ! domain types from split_domain_target
  integer(i4b)             :: typeA,typeB       ! domain types without the GRU
@@ -258,6 +262,10 @@ contains
    targets_overlap = any(typeB==[glacCln1,glacCln2,glacDbr])
  elseif(typeB==glacierDomains)then
    targets_overlap = any(typeA==[glacCln1,glacCln2,glacDbr])
+ elseif(typeA==offGlacierDomains)then
+   targets_overlap = any(typeB==[upland,wetland,stream])
+ elseif(typeB==offGlacierDomains)then
+   targets_overlap = any(typeA==[upland,wetland,stream])
  endif
  end function targets_overlap
 
