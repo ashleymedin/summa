@@ -283,12 +283,13 @@ transformations such as `obs_transform = "log"` or `"boxcox"`.
 ## Domain-qualified names
 
 A quoted name such as `"k_soil@upland"` scopes an adjustment to a domain type
-recognized by SUMMA. It is not an HRU-ID selector and does not mean a separate
-coefficient for each selected domain.
+recognized by SUMMA: `upland`, `glacCln1`, `glacCln2`, `glacDbr`, `wetland` or `stream`, or a group,
+`glacier` for the three glacier types or `offGlacier` for the upland, wetland and stream together.
+It is not an HRU-ID selector and does not mean a separate coefficient for each selected domain.
 
 A `_gru<id>` after the domain type keeps it to the GRU of that id, so `"albedoMax@glacier_gru2"`
 adjusts only the glacier domains of GRU 2. Two names of a parameter that share domains cannot be
-combined: one for every GRU with one for a single GRU, or `glacier` with one of its domain types.
+combined: one for every GRU with one for a single GRU, or a group with one of its domain types.
 A calibration stops on a GRU id that is not in the domain; a `--param` override ignores it.
 
 Ratio and ordered-constraint participants must select compatible model storage
