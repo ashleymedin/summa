@@ -205,6 +205,7 @@ subroutine run_oneGRU(&
   logical(lgt)                        :: runHRU                         ! flag to run the HRU (it has area)
   logical(lgt)                        :: computeVegFluxFlag             ! flag to indicate if we are computing fluxes over vegetation (.false. means veg is buried with snow)
   real(rkind)                         :: fracDOM                        ! fractional area of a given HRU domain in GRU (-)
+  real(rkind)                         :: fracDown                       ! fraction of the lateral soil outflow passed to the downslope HRU (-)
   real(rkind)                         :: ablMelt                        ! melt from the ablation part of a glacier domain (m s-1)
   real(rkind)                         :: glacIceMelt                    ! glacier ice reservoir melt (m s-1)
   real(rkind)                         :: glacSnowMelt                   ! glacier snow reservoir melt (m s-1)
@@ -559,20 +560,22 @@ subroutine run_oneGRU(&
         if(DOMarea==0._rkind) cycle ! skip domains with no area
         fracDOM = DOMarea/totalArea
 
-        ! upland outflow goes to the downslope HRU (m3 s-1), or to the basin (GRU) column outflow if there is none
+        ! upland outflow goes to the downslope HRU and to the basin (GRU) column outflow (m3 s-1), all to the latter if there is no downslope HRU
         if(typeDOM==upland)then
-          if(kHRU > 0)then
-            fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) = fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) + flux(iLookFLUX%mLayerColumnOutflow)%dat(:)
+          fracDown = 0._rkind; if(kHRU > 0) fracDown = attrHRU%hru(iHRU)%var(iLookATTR%downHRUfrac)
+          if(fracDown > 0._rkind)then
+            fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) = fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflow)%dat(:) + fracDown*flux(iLookFLUX%mLayerColumnOutflow)%dat(:)
             ! the water carries the temperature of the layer it left, the heat that layer lost with it
             associate(inflowNrg => fluxHRU%hru(kHRU)%dom(1)%var(iLookFLUX%mLayerColumnInflowNrg)%dat)
-              inflowNrg(1:nSoil) = inflowNrg(1:nSoil) + iden_water*Cp_water*flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
-                                                        *(mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil) - Tfreeze)
+              inflowNrg(1:nSoil) = inflowNrg(1:nSoil) + fracDown*(iden_water*Cp_water*flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
+                                                        *(mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil) - Tfreeze))
             end associate
-          else
-            bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) = bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) + sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(:))
+          endif
+          if(fracDown < 1._rkind)then
+            bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) = bvar(iLookBVAR%basin__ColumnOutflow)%dat(1) + (1._rkind - fracDown)*sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(:))
             ! the water leaving each soil layer carries that layer's temperature to the channel (W m-2 over the GRU)
-            basinNrgFlux = basinNrgFlux + iden_water*Cp_water*sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
-                                                                  *mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil))/totalArea
+            basinNrgFlux = basinNrgFlux + (1._rkind - fracDown)*(iden_water*Cp_water*sum(flux(iLookFLUX%mLayerColumnOutflow)%dat(1:nSoil) &
+                                                                  *mLayerTemp(nSnow+nLake+1:nSnow+nLake+nSoil))/totalArea)
           endif
         endif
 
@@ -1024,7 +1027,7 @@ subroutine run_oneGRU(&
 
   ! give the upland domain of each HRU the area not taken by the other domains. It keeps its own elevation, slope and aspect; land the
   !  ice leaves joins it at its own elevation, and land ice or water takes goes with its own, within the HRU's elevation range
-  ! NOTE: contour length is not updated as we do not know how much of the HRU contour length belongs to the glacier/lake
+  ! NOTE: its contour length follows its area, so the length of the slope above the contour stays the same
   if(updateGlacArea .or. updateLakeArea)then
     do iHRU=1,gruInfo%hruCount
       associate(attr => attrHRU%hru(iHRU)%var)
@@ -1059,6 +1062,7 @@ subroutine run_oneGRU(&
                   DOMnet_slope => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMnet_slope)%dat(1), &
                   DOMcontourLength => progHRU%hru(iHRU)%dom(iUpland)%var(iLookPROG%DOMcontourLength)%dat(1))
           if(remaining_area>0._rkind)then
+            if(aOld(iHRU,iUpland)>0._rkind .and. DOMcontourLength/=realMissing) DOMcontourLength = DOMcontourLength*(remaining_area/aOld(iHRU,iUpland))
             if(aOld(iHRU,iUpland)<=0._rkind .or. DOMelev==realMissing)then ! no upland before: the land the ice left, else the HRU's
               DOMelev          = attr(iLookATTR%elevation)
               if(updateGlacArea)then
@@ -1067,7 +1071,7 @@ subroutine run_oneGRU(&
               DOMtan_slope     = attr(iLookATTR%tan_slope)
               DOMaspect        = attr(iLookATTR%aspect)
               DOMnet_slope     = attr(iLookATTR%tan_slope)
-              DOMcontourLength = attr(iLookATTR%contourLength) ! could be improved in the future
+              DOMcontourLength = attr(iLookATTR%contourLength)*(remaining_area/attr(iLookATTR%HRUarea))
             elseif(aOld(iHRU,iUpland) + moved_area > 0._rkind)then
               lowElev = DOMelev; highElev = DOMelev
               if(updateGlacArea)then

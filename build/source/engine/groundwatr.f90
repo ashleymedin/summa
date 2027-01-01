@@ -64,9 +64,8 @@ contains
 ! ************************************************************************************************
 ! public subroutine groundwatr: compute the groundwater sink term in Richards' equation
 ! ************************************************************************************************
-! We assume that water available for shallow groundwater flow includes is all water above
-! "field capacity" below the depth zCrit, where zCrit is defined as the lowest point in the soil
-! profile where the volumetric liquid water content is less than field capacity.
+! We assume that water available for shallow groundwater flow is all water above "field capacity".
+! In debris over glacier ice only the layers up to the lowest one below field capacity count.
 !
 ! We further assume that transmssivity (m2 s-1) for each layer is defined assuming that the water
 ! available for saturated flow is located at the bottom of the soil profile. Specifically:
@@ -163,15 +162,16 @@ subroutine groundwatr(&
     fieldCapacity_use = fieldCapacity
     if(nGlce>0) fieldCapacity_use = theta_res(1:nSoil) ! over glacier ice all water above the residual is "active" for flow
 
-    ! get index of the layer closest to surface that is more than field capacity (NOTE: only compute on the first flux call)
+    ! get index of the uppermost active layer (NOTE: only compute on the first flux call)
     if (getSatDepth) then
-      ixSaturation = nSoil+1  ! unsaturated profile when ixSaturation>nSoil
-      do iLayer=nSoil,1,-1  ! start at the lowest soil layer and work upwards to the top layer
-        if (mLayerVolFracLiq(iLayer) > fieldCapacity_use(iLayer)) then; ixSaturation = iLayer  ! index of saturated layer -- keeps getting over-written as move upwards
-        else if (ixSaturation > nSoil .and. nGlce==0 .and. &
-                 mLayerVolFracLiq(iLayer) + mLayerVolFracIce(iLayer) > fieldCapacity_use(iLayer)) then; cycle ! ice-held layer below: water perches on it
-        else; exit; end if                                                         ! only consider saturated layer at the bottom of the soil profile
-      end do  ! end looping through soil layers
+      ixSaturation = 1 ! every soil layer above field capacity drains, whatever the layers below it hold
+      if (nGlce>0) then ! debris drains only the saturated layers at the base of the profile
+        ixSaturation = nSoil+1  ! unsaturated profile when ixSaturation>nSoil
+        do iLayer=nSoil,1,-1  ! start at the lowest soil layer and work upwards to the top layer
+          if (mLayerVolFracLiq(iLayer) <= fieldCapacity_use(iLayer)) exit
+          ixSaturation = iLayer
+        end do
+      end if
     end if
 
     ! check for an early return (no layers are "active")

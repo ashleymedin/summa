@@ -575,7 +575,7 @@ subroutine read_attrb(attrFile,nGRU_local,attrStruct,typeStruct,idStruct,gridStr
       end do
 
      ! ** numerical data
-     case('latitude','longitude','elevation','tan_slope','contourLength','HRUarea','mHeight','aspect')
+     case('latitude','longitude','elevation','tan_slope','contourLength','HRUarea','mHeight','aspect','downHRUfrac')
 
       ! get the index of the variable
       varType = numerical
@@ -591,6 +591,9 @@ subroutine read_attrb(attrFile,nGRU_local,attrStruct,typeStruct,idStruct,gridStr
           err = nf90_get_var(ncid,iVar,numeric_var,start=(/gru_struc(iGRU)%hruInfo(iHRU)%hru_nc/),count=(/1/))
           if(err/=nf90_noerr)then; message=trim(message)//'problem reading: '//trim(varName); return; end if
           attrStruct%gru(iGRU)%hru(iHRU)%var(varIndx) = numeric_var(1)
+          if(trim(varName)=='downHRUfrac' .and. .not.(numeric_var(1)>=0._rkind .and. numeric_var(1)<=1._rkind))then
+            err=20; message=trim(message)//'downHRUfrac must be between 0 and 1'; return
+          end if
         end do
       end do
 
@@ -622,6 +625,17 @@ subroutine read_attrb(attrFile,nGRU_local,attrStruct,typeStruct,idStruct,gridStr
    do iGRU=1,nGRU_local
      do iHRU = 1, gru_struc(iGRU)%hruCount
        attrStruct%gru(iGRU)%hru(iHRU)%var(varIndx) = nr_realMissing      ! populate variable with out-of-range value, used later
+     end do
+   end do
+   checkAttr(varIndx) = .true.
+ endif
+
+ ! ** now handle the optional downHRUfrac variable if it's missing (1 = all the lateral soil outflow goes to the downslope HRU)
+ varIndx = get_ixAttr('downHRUfrac')
+ if(.not. checkAttr(varIndx)) then
+   do iGRU=1,nGRU_local
+     do iHRU = 1, gru_struc(iGRU)%hruCount
+       attrStruct%gru(iGRU)%hru(iHRU)%var(varIndx) = 1._rkind
      end do
    end do
    checkAttr(varIndx) = .true.

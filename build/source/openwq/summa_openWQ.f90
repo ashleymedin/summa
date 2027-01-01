@@ -487,7 +487,7 @@ contains
     USE globalData, only: model_decisions
     USE globalData, only: upland, wetland
     USE mDecisions_module, only: bigBucket, singleBasin
-    USE var_lookup, only: iLookPROG, iLookFLUX, iLookINDEX, iLookBVAR, iLookDECISIONS
+    USE var_lookup, only: iLookPROG, iLookFLUX, iLookINDEX, iLookBVAR, iLookDECISIONS, iLookATTR
     USE multiconst, only: iden_water
     implicit none
     type(summa1_type_dec), intent(in) :: summa1_struc
@@ -504,6 +504,7 @@ contains
     real(rkind)              :: toVol                     ! (m s-1) to (m3 per step)
     real(rkind)              :: toVolMass                 ! (kg m-2 s-1) to (m3 per step)
     real(rkind)              :: q, qCanopy, poolVol, totalArea
+    real(rkind)              :: fracDown                 ! fraction of the lateral soil outflow passed to the downslope column (-)
 
     call get_simtime(summa1_struc, simtime)
     dt = summa1_struc%data_step
@@ -612,13 +613,11 @@ contains
             ! lateral outflow (m3 s-1, includes the exfiltration of the first layer)
             jCol = 0
             if(domInfo%dom_type == upland) jCol = colDown(iCol)
+            fracDown = 0._rkind; if(jCol > 0) fracDown = summa1_struc%attrStruct%gru(iGRU)%hru(iHRU)%var(iLookATTR%downHRUfrac)
             do iLayer = 1, nSoil
               q = flux(iLookFLUX%mLayerColumnOutflow)%dat(iLayer) * dt
-              if(jCol > 0)then
-                call move_water(soil_cmp, iCol, iLayer, soil_cmp, jCol, iLayer, q, volSoil(iLayer,iCol), 0)
-              else
-                call move_water(soil_cmp, iCol, iLayer, out_cmp, -1, -1, q, volSoil(iLayer,iCol), toStream)
-              endif
+              if(fracDown > 0._rkind) call move_water(soil_cmp, iCol, iLayer, soil_cmp, jCol, iLayer, fracDown*q, volSoil(iLayer,iCol), 0)
+              if(fracDown < 1._rkind) call move_water(soil_cmp, iCol, iLayer, out_cmp, -1, -1, (1._rkind - fracDown)*q, volSoil(iLayer,iCol), toStream)
             end do
             ! drainage from the base of the soil
             q = flux(iLookFLUX%scalarSoilDrainage)%dat(1) * toVol
