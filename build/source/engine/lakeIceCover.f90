@@ -98,7 +98,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   real(rkind)                     :: rhoSnow         ! bulk density of the bottom snow layer (kg m-3)
   real(rkind)                     :: massSnowLyr     ! mass of the bottom snow layer (kg m-2)
   real(rkind)                     :: freeboard       ! height of the cover top above the water line (m)
-  logical(lgt)                    :: grounded        ! flag for a wetland's cover that rests on the bed
+  logical(lgt)                    :: grounded        ! flag for a cover held up by the bed or both banks
   real(rkind)                     :: massFlood       ! snow mass that floods (kg m-2)
   real(rkind)                     :: massFill        ! lake water that fills the flooded snow (kg m-2)
   real(rkind)                     :: availFill       ! lake water the flooding can take (kg m-2)
@@ -279,6 +279,40 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
     end if
   end if
 
+  ! ***** snow layers left on a stream without a cover fall into the top water layer as slush, mass and heat conserved:
+  !   their cold content freezes water, and the slush forms the next cover
+  if(isStream .and. nLakeFrz==0 .and. nSnow>0)then
+    ixWat      = nSnow + 1
+    massIceWat = depth(ixWat)*ice(ixWat)*iden_ice
+    massLiqWat = depth(ixWat)*liq(ixWat)*iden_water
+    massIceSnow = 0._rkind; massLiqSnow = 0._rkind; coldSnow = 0._rkind
+    do iLayer=1,nSnow
+      massIceSnow = massIceSnow + depth(iLayer)*ice(iLayer)*iden_ice
+      massLiqSnow = massLiqSnow + depth(iLayer)*liq(iLayer)*iden_water
+      coldSnow    = coldSnow    + Cp_ice*depth(iLayer)*ice(iLayer)*iden_ice*max(Tfreeze - temp(iLayer), 0._rkind)
+    end do
+    frzSnow = coldSnow/(LH_fus + Cp_water*max(temp(ixWat) - Tfreeze, 0._rkind))
+    if(frzSnow <= 0.5_rkind*massLiqWat)then
+      massLiq  = massLiqWat - frzSnow + massLiqSnow
+      massIce  = massIceWat + frzSnow + massIceSnow
+      depthNew = massLiq/iden_water + massIce/iden_ice
+      call setTemp(ixWat, ((massLiqWat - frzSnow)*temp(ixWat) + massLiqSnow*Tfreeze)/massLiq)
+      call setLiq(ixWat, massLiq/(iden_water*depthNew))
+      call setIce(ixWat, massIce/(iden_ice*depthNew))
+      call setDepth(ixWat, depthNew)
+      floodSnow = floodSnow + massIceSnow + massLiqSnow
+      do while(nSnow > 0)
+        call rmLyAllVars(.false.,prog_data,prog_meta,0,nSnow,nGlce,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+        call rmLyAllVars(.false.,diag_data,diag_meta,0,nSnow,nGlce,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+        call rmLyAllVars(.false.,flux_data,flux_meta,0,nSnow,nGlce,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+        call rmLyAllVars(.false.,indx_data,indx_meta,0,nSnow,nGlce,nLayers,err,cmessage); if(err/=0)then; message=trim(message)//trim(cmessage); return; end if
+        nSnow = nSnow - 1; nLayers = nLayers - 1
+      end do
+      prog_data%var(iLookPROG%scalarSWE)%dat(1) = 0._rkind; prog_data%var(iLookPROG%scalarSnowDepth)%dat(1) = 0._rkind
+      modifiedLayers = .true.
+    end if
+  end if
+
   ! ***** freeze-up: ice that formed in the water (well mixed, so in any water layer) rises into the cover
   ixWat = nSnow + nLakeFrz + 1
   massIceWat = 0._rkind; massLiqWat = 0._rkind; tempWat = 0._rkind; depthWat = 0._rkind
@@ -377,7 +411,8 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
 
   ! ***** white ice: the snow sinks the cover below the water line, the water floods the bottom snow layer from beneath, and
   ! the slush (the snow and the water filling it to the white-ice density) joins the white ice at the top of the cover;
-  ! a wetland's cover holding more water than its outlet depth rests on the bed, so its snow does not flood
+  ! a wetland's cover holding more water than its outlet depth rests on the bed, so its snow does not flood,
+  ! nor does the snow on a stream's cover fast to both banks, which carry its weight
   grounded = .false.
   if(isWetland .and. nLakeFrz > 0)then
     massIceCover = 0._rkind
@@ -385,6 +420,14 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
       massIceCover = massIceCover + depth(iLayer)*(ice(iLayer)*iden_ice + liq(iLayer)*iden_water)
     end do
     grounded = massIceCover/iden_water >= wetlandSill(mpar_data,prog_data,diag_data)
+  end if
+  if(isStream .and. nLakeFrz > 0)then
+    iceThick = 0._rkind
+    do iLayer=nSnow+1,nSnow+nLakeFrz
+      iceThick = iceThick + depth(iLayer)
+    end do
+    grounded = diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1) < &
+               bankFastCoef*max(iceThick - prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1)/iden_ice, 0._rkind)**bankFastExp
   end if
   if(nLakeFrz > 0 .and. nSnow > 0 .and. .not.grounded)then
     rhoWhite    = mpar_data%var(iLookPARAM%lakeWhiteIceDensity)%dat(1)

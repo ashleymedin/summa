@@ -132,6 +132,8 @@ contains
  real(rkind),parameter                :: pahautDenWindScal=0.5_rkind   ! Scalar parameter for wind impacts on density using Pahaut (1976) function (-)
  real(rkind)                          :: airpres_base                  ! air pressure at the base elevation (Pa)
  real(rkind)                          :: katabaticCooling              ! air temperature removed by the surface layer, glacier or pooled cold air (K)
+ real(rkind)                          :: fetch                         ! open distance over the water, a reach's width or the root of a wetland's area (m)
+ real(rkind),parameter                :: fullFetch=300._rkind          ! fetch at which blowing snow is 95% developed (Takeuchi, 1980) (m)
  real(rkind),parameter                :: poolSnowFull=50._rkind        ! upland SWE above which the pooling is full (kg m-2)
  real(rkind)                          :: airtempHRU                    ! air temperature at the HRU elevation (K)
  real(rkind)                          :: airpresHRU                    ! air pressure at the HRU elevation (Pa)
@@ -150,7 +152,7 @@ contains
  frozenPrecipMultip      => mpar_data%var(iLookPARAM%frozenPrecipMultip)%dat(1)   , & ! frozen precipitation multiplier (-)
  liquidPrecipMultip      => mpar_data%var(iLookPARAM%liquidPrecipMultip)%dat(1)   , & ! rainfall multiplier (-)
  newSnowDenMin           => mpar_data%var(iLookPARAM%newSnowDenMin)%dat(1)        , & ! minimum new snow density (kg m-3)
- lakeSnowDensity         => mpar_data%var(iLookPARAM%lakeSnowDensity)%dat(1)      , & ! least density of new snow on a wetland or stream (kg m-3)
+ lakeSnowDensity         => mpar_data%var(iLookPARAM%lakeSnowDensity)%dat(1)      , & ! density of new snow on a wide wetland or stream, wind-packed (kg m-3)
  newSnowDenMult          => mpar_data%var(iLookPARAM%newSnowDenMult)%dat(1)       , & ! multiplier for new snow density (kg m-3)
  newSnowDenScal          => mpar_data%var(iLookPARAM%newSnowDenScal)%dat(1)       , & ! scaling factor for new snow density (K)
  constSnowDen            => mpar_data%var(iLookPARAM%constSnowDen)%dat(1)         , & ! Constant new snow density (kg m-3)
@@ -169,6 +171,8 @@ contains
  latitude                => attr_data%var(iLookATTR%latitude)                     , & ! latitude (degrees north)
  longitude               => attr_data%var(iLookATTR%longitude)                    , & ! longitude (degrees east)
  net_slope               => prog_data%var(iLookPROG%DOMnet_slope)%dat(1)          , & ! tan slope of the domain's mean gradient (-)
+ DOMarea                 => prog_data%var(iLookPROG%DOMarea)%dat(1)               , & ! area of the domain (m2)
+ streamWidth             => diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1)     , & ! full width of the reach (m)
  aspect                  => prog_data%var(iLookPROG%DOMaspect)%dat(1)             , & ! azimuth the domain's mean gradient falls toward, degrees E of N (degrees)
  cosZenith               => diag_data%var(iLookDIAG%scalarCosZenith)%dat(1)       , & ! average cosine of the zenith angle over time step DT
  ! elevation variables to adjust forcings (assuming forcings are at the HRU mean elevation)
@@ -450,8 +454,11 @@ contains
     newSnowDensity = constSnowDen ! new snow density (kg m-3)
    case default; message=trim(message)//'unable to identify option for new snow density'; err=20; return
   end select ! identifying option for new snow density
-  ! the wind packs the snow that falls on open water or ice
-  if(on_water) newSnowDensity = max(newSnowDensity, lakeSnowDensity)
+  ! the wind packs the snow that falls on open water or ice, more the farther it blows over it (SnowTran-3D's rise of transport with fetch)
+  if(on_water)then
+   fetch = merge(sqrt(max(DOMarea, 0._rkind)), max(streamWidth, 0._rkind), is_wetland)
+   newSnowDensity = newSnowDensity + max(lakeSnowDensity - newSnowDensity, 0._rkind)*(1._rkind - exp(-3._rkind*fetch/fullFetch))
+  end if
  else
   newSnowDensity = realMissing
   rainfall = rainfall + snowfall ! in most cases snowfall will be zero here
