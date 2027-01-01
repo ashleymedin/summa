@@ -366,7 +366,7 @@ AFTER tag of v4.0.0-exp-Sundials
      every run now solves the stream columns only for a stream temperature target or output, commit 2d294e42 Dec 3, 2026
      White ice: snow that sinks a lake or stream cover floods into slush above the black ice, frozen at lakeWhiteIceDensity (output scalarLakeWhiteIceThick), commits cdcd1d9b and 5e428c6f Nov 23, 2026
      White ice flooded before a failed substep stays out of the snow balance once the layers change, commit 38c1bbbe Dec 1, 2026
-     Snow on a wetland or stream falls at least at lakeSnowDensity, packed by the wind over open ice, commit 3bc8b2d1 Nov 23, 2026; default 200 kg m-3, commit da66c7f1 Dec 31, 2026
+     New snow on a wetland or stream is denser the wider the open ice, up to lakeSnowDensity (default 300 kg m-3), commits 3bc8b2d1 Nov 23, 2026 and 334d2477 Jan 01, 2027
      Reach water gives its heat above freezing to the base of the ice or snow over it, h = 1622 U^0.8/D^0.2 (Ashton 1986), commits c1fd4411, 68728d52 Dec 1, 2026
      Snow on an open stream melts with the heat of the whole liquid column and joins the reach, commit a08a7fa1 Dec 3, 2026
      Parameter streamShadeFrac hides that share of a stream's sky: blocks that share of the sun, radiates at air temperature in its place, commit a700ac5c Dec 1, 2026
@@ -484,3 +484,5 @@ AFTER tag of v4.0.0-exp-Sundials
 -112) Direct shortwave falls on each domain's slope and aspect (new DOMnet_slope), diffuse kept in shade; glacier aspect update gives the downslope bearing. An aspect of 0 or missing is flat ground, unchanged; due north is 360, commits 19ddb12a and 1d578b88 Dec 23, 2026
 -113) Thermal conductivity funcSoilWet follows Johansen (1975): air pores no longer count as ice, frozen soil's Kersten number is its saturation, commit 362221aa Dec 24, 2026
 -114) Macropore flow starts on the liquid water content and takes the ice impedance, as in groundwatr.f90, commits cfc0fca9 and e4d14e17 Dec 24, 2026
+ 115) New optional attribute downHRUfrac, share of the lateral soil outflow passed to the downslope HRU, the rest to the channel (default 1), commit 8499c879 Dec 29, 2026
+-116) Lateral soil flow drains every layer above field capacity, not only once the bottom layer is wet; debris over ice unchanged, commit c9265ab1 Jan 01, 2027
