@@ -461,7 +461,7 @@ contains
   case('lakeMixingThermalC'       ); get_ixParam = iLookPARAM%lakeMixingThermalC     ! effective thermal conductivity between liquid lake layers (W m-1 K-1)
   case('lakeIceMinThick'          ); get_ixParam = iLookPARAM%lakeIceMinThick        ! ice cover thinner than this breaks up and returns to the water (m)
   case('lakeWhiteIceDensity'      ); get_ixParam = iLookPARAM%lakeWhiteIceDensity    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
-  case('lakeSnowDensity'          ); get_ixParam = iLookPARAM%lakeSnowDensity        ! least density of new snow on a wetland or stream, wind-packed (kg m-3)
+  case('lakeSnowDensity'          ); get_ixParam = iLookPARAM%lakeSnowDensity        ! density of new snow on a wide wetland or stream, wind-packed (kg m-3)
   case('wetlandPoolCooling'       ); get_ixParam = iLookPARAM%wetlandPoolCooling     ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
   case('streamShadeFrac'          ); get_ixParam = iLookPARAM%streamShadeFrac        ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   case('liquidPrecipMultip'       ); get_ixParam = iLookPARAM%liquidPrecipMultip     ! rainfall multiplier (-)

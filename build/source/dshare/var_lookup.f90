@@ -398,7 +398,7 @@ MODULE var_lookup
   integer(i4b)    :: reachOutletElev       = integerMissing    ! elevation of the reach outlet; with a glacier, the reach falls from its front to it, 0 for slope times length (m)
   ! white ice of a lake or stream cover
   integer(i4b)    :: lakeWhiteIceDensity   = integerMissing    ! density of white ice, frozen slush of flooded snow and lake water (kg m-3)
-  integer(i4b)    :: lakeSnowDensity       = integerMissing    ! least density of new snow on a wetland or stream, packed by the wind over open ice (kg m-3)
+  integer(i4b)    :: lakeSnowDensity       = integerMissing    ! density of new snow on a wide wetland or stream, packed by the wind over open ice (kg m-3)
   integer(i4b)    :: wetlandPoolCooling    = integerMissing    ! cold-air pooling over a wetland while its HRU's upland holds snow (K)
   integer(i4b)    :: streamShadeFrac       = integerMissing    ! fraction of a stream's sky hidden by its banks' vegetation and valley walls (-)
   integer(i4b)    :: liquidPrecipMultip    = integerMissing    ! rainfall multiplier (-)
