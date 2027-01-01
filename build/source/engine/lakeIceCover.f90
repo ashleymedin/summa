@@ -98,7 +98,7 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
   real(rkind)                     :: rhoSnow         ! bulk density of the bottom snow layer (kg m-3)
   real(rkind)                     :: massSnowLyr     ! mass of the bottom snow layer (kg m-2)
   real(rkind)                     :: freeboard       ! height of the cover top above the water line (m)
-  logical(lgt)                    :: grounded        ! flag for a wetland's cover that rests on the bed
+  logical(lgt)                    :: grounded        ! flag for a cover held up by the bed or both banks
   real(rkind)                     :: massFlood       ! snow mass that floods (kg m-2)
   real(rkind)                     :: massFill        ! lake water that fills the flooded snow (kg m-2)
   real(rkind)                     :: availFill       ! lake water the flooding can take (kg m-2)
@@ -411,7 +411,8 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
 
   ! ***** white ice: the snow sinks the cover below the water line, the water floods the bottom snow layer from beneath, and
   ! the slush (the snow and the water filling it to the white-ice density) joins the white ice at the top of the cover;
-  ! a wetland's cover holding more water than its outlet depth rests on the bed, so its snow does not flood
+  ! a wetland's cover holding more water than its outlet depth rests on the bed, so its snow does not flood,
+  ! nor does the snow on a stream's cover fast to both banks, which carry its weight
   grounded = .false.
   if(isWetland .and. nLakeFrz > 0)then
     massIceCover = 0._rkind
@@ -419,6 +420,14 @@ subroutine lakeIceCover(forceBreakup,mpar_data,indx_data,prog_data,diag_data,flu
       massIceCover = massIceCover + depth(iLayer)*(ice(iLayer)*iden_ice + liq(iLayer)*iden_water)
     end do
     grounded = massIceCover/iden_water >= wetlandSill(mpar_data,prog_data,diag_data)
+  end if
+  if(isStream .and. nLakeFrz > 0)then
+    iceThick = 0._rkind
+    do iLayer=nSnow+1,nSnow+nLakeFrz
+      iceThick = iceThick + depth(iLayer)
+    end do
+    grounded = diag_data%var(iLookDIAG%scalarStreamWidth)%dat(1) < &
+               bankFastCoef*max(iceThick - prog_data%var(iLookPROG%scalarStreamJamIce)%dat(1)/iden_ice, 0._rkind)**bankFastExp
   end if
   if(nLakeFrz > 0 .and. nSnow > 0 .and. .not.grounded)then
     rhoWhite    = mpar_data%var(iLookPARAM%lakeWhiteIceDensity)%dat(1)
