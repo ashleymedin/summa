@@ -369,6 +369,7 @@ subroutine summa_paramUpdate(summa1_struc, err, message)
   ! initialize glacier geometry update day
   bvarStruct%gru(iGRU)%var(iLookBVAR%updateJulDay)%dat = realMissing ! will be overwritten by initial conditions file values if present
   bvarStruct%gru(iGRU)%var(iLookBVAR%updateJulDayNext)%dat = realMissing
+  bvarStruct%gru(iGRU)%var(iLookBVAR%basin__MassBalGrad)%dat = realMissing
 
   ! loop through local HRUs
   do iHRU=1,gru_struc(iGRU)%hruCount

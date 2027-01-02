@@ -1115,6 +1115,7 @@ contains
   case('glacierRoutedRunoff'           ); get_ixBvar = iLookBVAR%glacierRoutedRunoff             ! lapsed glacier runoff (m s-1)
   case('basin__GlacierMassChange'      ); get_ixBvar = iLookBVAR%basin__GlacierMassChange        ! glacier mass change per unit glacier area (kg m-2 s-1)
   case('basin__AreaWaterDebt'          ); get_ixBvar = iLookBVAR%basin__AreaWaterDebt            ! water the runoff owes to area changes (m)
+  case('basin__MassBalGrad'            ); get_ixBvar = iLookBVAR%basin__MassBalGrad              ! last mass balance gradient between two clean glacier domains (kg m-2 m-1 yr-1)
   ! get to here if cannot find the variable
   case default
    get_ixBvar = integerMissing

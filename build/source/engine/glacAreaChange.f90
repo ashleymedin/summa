@@ -120,6 +120,7 @@ subroutine glacAreaChange(&
                     glenAFactor,             & ! intent(in):    multiplier on Glen's rate factor A (-)
                     mbGradAbove,             & ! intent(in):    mass balance gradient above the highest domain, 0 to extend the fit (mm w.e. m-1 yr-1)
                     mbGradBelow,             & ! intent(in):    mass balance gradient below the lowest domain, 0 to extend the fit (mm w.e. m-1 yr-1)
+                    lastGrad,                & ! intent(inout): last mass balance gradient between two clean domains, used when one is left (kg m-2 m-1 yr-1)
                     ! area
                     glacierAblArea,          & ! intent(inout): per glacier ablation area (m2)
                     glacierAccArea,          & ! intent(inout): per glacier accumulation area (m2)
@@ -161,6 +162,7 @@ subroutine glacAreaChange(&
   real(rkind), intent(in)            :: glenAFactor                     ! multiplier on Glen's rate factor A (-)
   real(rkind), intent(in)            :: mbGradAbove                     ! mass balance gradient above the highest domain (mm w.e. m-1 yr-1)
   real(rkind), intent(in)            :: mbGradBelow                     ! mass balance gradient below the lowest domain (mm w.e. m-1 yr-1)
+  real(rkind), intent(inout)         :: lastGrad                        ! last mass balance gradient between two clean domains (kg m-2 m-1 yr-1)
   ! area
   real(rkind), intent(inout)         :: glacierAblArea(nGlac)           ! per glacier ablation area (m2)
   real(rkind), intent(inout)         :: glacierAccArea(nGlac)           ! per glacier accumulation area (m2)
@@ -176,6 +178,8 @@ subroutine glacAreaChange(&
   real(rkind), allocatable           :: validElev(:,:)                  ! elevation of the valid points (m)
   real(rkind), allocatable           :: validMassChange(:,:)            ! mass change of the valid points (kg m-2)
   real(rkind), allocatable           :: slope(:,:), intercept(:,:)      ! piecewise linear mass change as a function of elevation
+  real(rkind)                        :: gradAbove, gradBelow            ! mass change gradients beyond the domains, 0 to extend the fit (kg m-2 m-1)
+  real(rkind)                        :: nYears                          ! time since last update (years)
   real(rkind)                        :: ELA_elev(2)                     ! ELA elevation for clean and debris ablation (m)
   real(rkind)                        :: ELA_use                         ! ELA used for domain calculations (m)
   real(rkind)                        :: ELA_use_glac                    ! ELA_use clipped to the surface range of the current glacier (m)
@@ -245,12 +249,23 @@ subroutine glacAreaChange(&
   slope = 0._rkind
   intercept = 0._rkind
   ELA_elev = realMissing
+  nYears = t_total/(365.25_rkind*secprday)
   do dbr = 1,2
     if(validCount(dbr)==0) cycle
     validElev(1:validCount(dbr),dbr)       = pack(dom_elev,       isValid(:,dbr))
     validMassChange(1:validCount(dbr),dbr) = pack(dom_massChange, isValid(:,dbr))
+    gradAbove = mbGradAbove*nYears
+    gradBelow = mbGradBelow*nYears
+    ! one clean elevation has no gradient of its own: take the last one, so bare low ground does not gain with the ice above it
+    if(dbr==1 .and. validCount(1)==1 .and. lastGrad>0._rkind)then
+      if(gradAbove<=0._rkind) gradAbove = lastGrad*nYears
+      if(gradBelow<=0._rkind) gradBelow = lastGrad*nYears
+    endif
     call fit_massBalanceCurve(validCount(dbr), validElev(:,dbr), validMassChange(:,dbr), slope(:,dbr), intercept(:,dbr), ELA_elev(dbr), &
-                              mbGradAbove*t_total/(365.25_rkind*secprday), mbGradBelow*t_total/(365.25_rkind*secprday))
+                              gradAbove, gradBelow)
+    if(dbr==1 .and. validCount(1)>1)then
+      if(slope(validCount(1),1)>0._rkind) lastGrad = slope(validCount(1),1)/nYears
+    endif
     if(printFlag)then
       do i = 1, validCount(dbr)
         write(*,'(a,i1,a,2(1x,f7.1),a,2(1x,e9.2))') "Debris presence ", dbr-1, "   Valid sorted elevation, mass change =", &
@@ -522,10 +537,13 @@ subroutine fit_massBalanceCurve(nPts, elev, massChange, slope, intercept, ELA, g
       slope(2) = gradBelow
       intercept(2) = massChange(1) - gradBelow*elev(1)
     endif
+    ! ELA is where the gradient on that side crosses zero, if there is one
     if(massChange(1) > 0._rkind)then
       ELA = allAcc
+      if(slope(2) > 0._rkind) ELA = -intercept(2)/slope(2)
     else
       ELA = allAbl
+      if(slope(1) > 0._rkind) ELA = -intercept(1)/slope(1)
     endif
     return
   endif

@@ -945,6 +945,7 @@ MODULE var_lookup
   integer(i4b)    :: glacierRoutedRunoff        = integerMissing ! lapsed glacier runoff (m s-1)
   integer(i4b)    :: basin__GlacierMassChange   = integerMissing ! glacier mass change per unit glacier area (kg m-2 s-1)
   integer(i4b)    :: basin__AreaWaterDebt       = integerMissing ! water the runoff owes to area changes, negative when owed to the runoff (m)
+  integer(i4b)    :: basin__MassBalGrad         = integerMissing ! last mass balance gradient between two clean glacier domains (kg m-2 m-1 yr-1)
  endtype iLook_bvar
 
  ! ***********************************************************************************************************
@@ -1115,7 +1116,7 @@ MODULE var_lookup
  ! named variables: basin-average variables
  type(iLook_bvar),    public,parameter :: iLookBVAR     =iLook_bvar    (  1,  2,  3,  4,  5,  6,  7,  8,  9, 10,&
                                                                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20,&
-                                                                         21, 22, 23, 24, 25, 26)
+                                                                         21, 22, 23, 24, 25, 26, 27)
  ! named variables: basin-grid variables
  type(iLook_grid),    public,parameter :: iLookGRID     =iLook_grid    (  1,  2,  3,  4,  5)
  ! named variables in variable type structure

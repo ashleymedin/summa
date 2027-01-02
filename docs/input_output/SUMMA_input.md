@@ -307,6 +307,7 @@ If dimension `glac` is greater than zero, the initial conditions will also need 
 | glacSnowRunoffFuture | glac, gru | m s-1 | per  glacier snow reservoir runoff in future time steps |
 | glacFirnRunoffFuture | glac, gru | m s-1 | per glacier firn reservoir runoff in future time steps |
 | updateJulDay| scalarv, gru | day | julian day at which glacier geometry was last updated
+| basin__MassBalGrad | scalarv, gru | kg m-2 m-1 yr-1 | last mass balance gradient between two clean glacier domains, used when one is left (optional) |
 
 If dimension `grid` is greater than zero (currently equal to `glac`), the initial conditions will also need to include dimensions `grid`, `xgrid`, and `ygrid`, and
 | gridId | grid, gru| int | - | ID defining the glaciers (RGI ID) |
