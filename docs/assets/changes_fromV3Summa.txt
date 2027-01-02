@@ -234,6 +234,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Glacier wind and katabatic air cooling apply on clean ice only; debris-covered glacier domains take the forcing unchanged, commit 4eef287c Nov 19, 2026
      Area changes move snow, soil, canopy and bucket water with the area; ground the ice leaves starts saturated at 0 C, what an update
       creates is owed by the runoff (new restart basin__AreaWaterDebt, basin__AreaNrgDebt), commit 47d780c7 Dec 3, 2026
+     A glacier left with one clean band keeps its last mass balance gradient (new restart basin__MassBalGrad), commit bfd405aa Jan 2, 2027
 -58) Groundwater / TOPMODEL baseflow fixes in computBaseflow (decision groundwatr == qTopmodl), commit dca170cc Sep 10, 2026
       1) The transmissivity integrals are written in terms of the hydraulic conductivity at the soil surface, but the code was passing
          mLayerSatHydCondMP(1), which is the macropore conductivity at the first layer midpoint (already scaled by the depth profile).
@@ -475,6 +476,7 @@ AFTER tag of v4.0.0-exp-Sundials
 -106) A buried canopy takes the air temperature, so it re-emerges at the current air temperature, not the one it was buried with, commit dff803aa Dec 7, 2026
  107) IDA fails a solve after idaMaxInternalSteps steps (default 10000, was never reached), and a failure at idaMinStepSize says IDA_MIN_STEP, commits a5a046f1, 8faacc68, 2b27a1f5 and b0990ee6 Dec 8, 2026
 -108) Restarts continue to the last bit; dt_init removed and scalarSfcMeltPond now a diagnostic, old restarts still read; layer heights all from calcHeight, commits feef29ed, 96306f02 and d6d203f7 Dec 9, 2026
+     - Canopy buried by snow keeps its enthalpy in step with its temperature and ice, zero with no canopy, so its restart value is right too, commit eff39ac2 Jan 2, 2027
  109) New decision choice thCondSnow strm1997, Sturm et al. (1997) snow conductivity on density, linear to ice above 600 kg m-3, commit 1e35c5cf Dec 9, 2026
  110) New decision ifcHydCond for the soil interface conductivity: arithMean (default, unchanged), geomMean, or kirchhoff (interface head solved between half-layers, a frozen half-layer keeps its node K), commits c40a61b6 and decb921a Dec 16, 2026
      - Mizoguchi (1990) with kirchhoff fits the lab at f_impede about 4; its trial f_impede 14.4 was set under arithMean and moves too little water to the freezing front.

@@ -889,6 +889,7 @@ subroutine popMetadat(err,message)
   bvar_meta(iLookBVAR%basin__TerminusElev)     = var_info('basin__TerminusElev'    , 'surface elevation of the lowest glacier ice'                   , 'm'     , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bvar_meta(iLookBVAR%basin__AreaWaterDebt)    = var_info('basin__AreaWaterDebt'   , 'water the runoff owes to area changes'                         , 'm'     , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   bvar_meta(iLookBVAR%basin__AreaNrgDebt)      = var_info('basin__AreaNrgDebt'     , 'heat the runoff owes with that water, from 0 K'               , 'J m-2' , get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
+  bvar_meta(iLookBVAR%basin__MassBalGrad)      = var_info('basin__MassBalGrad'     , 'last mass balance gradient between two clean glacier domains'  , 'kg m-2 m-1 yr-1', get_ixVarType('scalarv'), iMissVec, iMissVec, .false.)
   ! -----
   ! * basin glacier grids
   ! -----------------------------------------
