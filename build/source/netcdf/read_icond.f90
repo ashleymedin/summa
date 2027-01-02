@@ -21,6 +21,7 @@
 module read_icond_module
 USE nr_type
 USE netcdf
+USE globalData,only: realMissing             ! missing double precision value
 USE globalData,only:gru_struc         ! gru-hru mapping structures
 USE globalData,only:maxSoilLayers     ! maximum number of soil layers in any domain (file-wide)
 USE globalData,only:maxLakeLayers     ! maximum number of lake layers in any domain (file-wide)
@@ -390,7 +391,7 @@ contains
  integer(i4b)                              :: fileDOM                       ! number of domains in netcdf file
  integer(i4b)                              :: iVar,i,j                      ! loop indices
  integer(i4b),dimension(2)                 :: nrdx                          ! intermediate array of loop indices for basin variables
- integer(i4b),dimension(9)                 :: ngdx                          ! intermediate array of loop indices for glacier variables
+ integer(i4b),dimension(10)                :: ngdx                          ! intermediate array of loop indices for glacier variables
  integer(i4b)                              :: iGRU,iHRU,iDOM,iGlac,iGrid    ! loop indices
  integer(i4b)                              :: dimID                         ! varible dimension ids
  integer(i4b)                              :: ncVarID                       ! variable ID in netcdf file
@@ -509,7 +510,7 @@ else
 
   ! set glacier variables to read
   ngdx = (/iLookBVAR%basin__GlacierStorage,iLookBVAR%updateJulDay,iLookBVAR%glacierAblArea,iLookBVAR%glacierAccArea,iLookBVAR%glacIceRunoffFuture,iLookBVAR%glacSnowRunoffFuture,iLookBVAR%glacFirnRunoffFuture, &
-          iLookBVAR%basin__AreaWaterDebt,iLookBVAR%basin__AreaNrgDebt/)
+          iLookBVAR%basin__AreaWaterDebt,iLookBVAR%basin__AreaNrgDebt,iLookBVAR%basin__MassBalGrad/)
   deallocate(glac_id)
  end if
 
@@ -877,6 +878,12 @@ else
         err=nf90_noerr    ! reset this err
         cycle
       elseif(iVar == iLookBVAR%basin__AreaWaterDebt .or. iVar == iLookBVAR%basin__AreaNrgDebt)then ! older files owe nothing
+        err=nf90_noerr
+        cycle
+      elseif(iVar == iLookBVAR%basin__MassBalGrad)then ! older files have none
+        do iGRU = 1,nGRU_local
+          bvarData%gru(iGRU)%var(iVar)%dat(1) = realMissing
+        enddo
         err=nf90_noerr
         cycle
       elseif(iVar == iLookBVAR%glacIceRunoffFuture)then ! either all glacier runoff variables are in the file or none

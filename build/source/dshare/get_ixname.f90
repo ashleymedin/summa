@@ -1204,6 +1204,7 @@ contains
   case('basin__TerminusElev'           ); get_ixBvar = iLookBVAR%basin__TerminusElev             ! surface elevation of the lowest glacier ice (m)
   case('basin__AreaWaterDebt'          ); get_ixBvar = iLookBVAR%basin__AreaWaterDebt            ! water the runoff owes to area changes (m)
   case('basin__AreaNrgDebt'            ); get_ixBvar = iLookBVAR%basin__AreaNrgDebt              ! heat the runoff owes with that water (J m-2)
+  case('basin__MassBalGrad'            ); get_ixBvar = iLookBVAR%basin__MassBalGrad              ! last mass balance gradient between two clean glacier domains (kg m-2 m-1 yr-1)
   ! get to here if cannot find the variable
   case default
    get_ixBvar = integerMissing

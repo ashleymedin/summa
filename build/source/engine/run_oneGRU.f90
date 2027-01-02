@@ -870,6 +870,7 @@ subroutine run_oneGRU(&
                   bparData%var(iLookBPAR%glenAFactor),        & ! intent(in):    multiplier on Glen's rate factor A (-)
                   bparData%var(iLookBPAR%mbGradAbove),        & ! intent(in):    mass balance gradient above the highest domain (mm w.e. m-1 yr-1)
                   bparData%var(iLookBPAR%mbGradBelow),        & ! intent(in):    mass balance gradient below the lowest domain (mm w.e. m-1 yr-1)
+                  bvarData%var(iLookBVAR%basin__MassBalGrad)%dat(1), & ! intent(inout): last mass balance gradient between two clean domains (kg m-2 m-1 yr-1)
                   ! area
                   bvarData%var(iLookBVAR%glacierAblArea)%dat, & ! intent(inout): per glacier ablation area (m2)
                   bvarData%var(iLookBVAR%glacierAccArea)%dat, & ! intent(inout): per glacier accumulation area (m2)
