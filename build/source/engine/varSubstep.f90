@@ -883,7 +883,7 @@ USE getVectorz_module,only:varExtract                              ! extract var
 
     if(enthalpyStateVec)then ! use state variable as enthalpy
       scalarCanairNrgTrial = scalarCanairEnthalpy
-      scalarCanopyNrgTrial = realMissing ! currently not splitting in ida so no need to update
+      scalarCanopyNrgTrial = scalarCanopyEnthalpyTrial ! kept by a buried canopy, which is not in the state vector
       mLayerNrgTrial       = realMissing ! currently not splitting in ida so no need to update
     else
       scalarCanairNrgTrial = scalarCanairTemp

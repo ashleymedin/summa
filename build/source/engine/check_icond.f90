@@ -378,6 +378,10 @@ contains
        else ! enthalpy is in the icond file
          scalarCanopyEnthTemp = scalarCanopyEnthalpy + LH_fus * scalarCanopyIce/ (heightCanopyTop-heightCanopyBottom)
        end if    
+       if(heightCanopyTop<=heightCanopyBottom)then ! no canopy
+         scalarCanopyEnthTemp = 0._rkind
+         scalarCanopyEnthalpy = 0._rkind
+       end if
      end if
 
      ! number of layers
