@@ -53,6 +53,7 @@ USE mDecisions_module,only: &
  constant,                  & ! constant hydraulic conductivity with depth
  powerLaw_profile,          & ! power-law profile
  expLaw_profile,            & ! exponential profile
+ qbaseTopmodel,             & ! TOPMODEL-ish baseflow parameterization
  modflowCpl                   ! MODFLOW aquifer below a column with no lateral flow
 
 ! privacy
@@ -65,7 +66,7 @@ contains
 ! public subroutine groundwatr: compute the groundwater sink term in Richards' equation
 ! ************************************************************************************************
 ! We assume that water available for shallow groundwater flow is all water above "field capacity".
-! In debris over glacier ice only the layers up to the lowest one below field capacity count.
+! With groundwatr=qTopmodl the soil water is the aquifer, so only the wet layers reaching up from the base of the soil count.
 !
 ! We further assume that transmssivity (m2 s-1) for each layer is defined assuming that the water
 ! available for saturated flow is located at the bottom of the soil profile. Specifically:
@@ -164,13 +165,16 @@ subroutine groundwatr(&
 
     ! get index of the uppermost active layer (NOTE: only compute on the first flux call)
     if (getSatDepth) then
-      ixSaturation = 1 ! every soil layer above field capacity drains, whatever the layers below it hold
-      if (nGlce>0) then ! debris drains only the saturated layers at the base of the profile
+      if (model_decisions(iLookDECISIONS%groundwatr)%iDecision == qbaseTopmodel .and. nGlce==0) then ! a water table built up from the base
         ixSaturation = nSoil+1  ! unsaturated profile when ixSaturation>nSoil
         do iLayer=nSoil,1,-1  ! start at the lowest soil layer and work upwards to the top layer
-          if (mLayerVolFracLiq(iLayer) <= fieldCapacity_use(iLayer)) exit
-          ixSaturation = iLayer
-        end do
+          if (mLayerVolFracLiq(iLayer) > fieldCapacity_use(iLayer)) then; ixSaturation = iLayer  ! index of saturated layer -- keeps getting over-written as move upwards
+          else if (ixSaturation > nSoil .and. &
+                   mLayerVolFracLiq(iLayer) + mLayerVolFracIce(iLayer) > fieldCapacity_use(iLayer)) then; cycle ! ice-held layer below: water perches on it
+          else; exit; end if                                                         ! only consider saturated layer at the bottom of the soil profile
+        end do  ! end looping through soil layers
+      else
+        ixSaturation = 1 ! every soil or debris layer above field capacity drains, whatever the layers below it hold
       end if
     end if
 
