@@ -456,6 +456,9 @@ end subroutine read_dimensionGrid
 subroutine read_attrb(attrFile,nGRU_local,attrStruct,typeStruct,idStruct,gridStruct,err,message)
  ! provide access to subroutines
  USE netcdf
+ USE globalData,only:model_decisions                        ! model decision structure
+ USE var_lookup,only:iLookDECISIONS                         ! named variables for elements of the decision structure
+ USE mDecisions_module,only:qbaseTopmodel                   ! TOPMODEL-ish baseflow parameterization
  USE netcdf_util_module,only:nc_file_open                   ! open netcdf file
  USE netcdf_util_module,only:nc_file_close                  ! close netcdf file
  USE netcdf_util_module,only:netcdf_err                     ! netcdf error handling function
@@ -630,9 +633,9 @@ subroutine read_attrb(attrFile,nGRU_local,attrStruct,typeStruct,idStruct,gridStr
    checkAttr(varIndx) = .true.
  endif
 
- ! ** now handle the optional downHRUfrac variable if it's missing (1 = all the lateral soil outflow goes to the downslope HRU)
+ ! ** downHRUfrac is 1 if missing, and with qTopmodl (1 = all the lateral soil outflow goes to the downslope HRU)
  varIndx = get_ixAttr('downHRUfrac')
- if(.not. checkAttr(varIndx)) then
+ if(.not. checkAttr(varIndx) .or. model_decisions(iLookDECISIONS%groundwatr)%iDecision==qbaseTopmodel) then
    do iGRU=1,nGRU_local
      do iHRU = 1, gru_struc(iGRU)%hruCount
        attrStruct%gru(iGRU)%hru(iHRU)%var(varIndx) = 1._rkind
