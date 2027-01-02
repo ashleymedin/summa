@@ -234,6 +234,7 @@ AFTER tag of v4.0.0-exp-Sundials
      Glacier wind and katabatic air cooling apply on clean ice only; debris-covered glacier domains take the forcing unchanged, commit 4eef287c Nov 19, 2026
      Area changes move snow, soil, canopy and bucket water with the area; ground the ice leaves starts saturated at 0 C, what an update
       creates is owed by the runoff (new restart basin__AreaWaterDebt, basin__AreaNrgDebt), commit 47d780c7 Dec 3, 2026
+     A glacier left with one clean band keeps its last mass balance gradient (new restart basin__MassBalGrad), commit bfd405aa Jan 2, 2027
 -58) Groundwater / TOPMODEL baseflow fixes in computBaseflow (decision groundwatr == qTopmodl), commit dca170cc Sep 10, 2026
       1) The transmissivity integrals are written in terms of the hydraulic conductivity at the soil surface, but the code was passing
          mLayerSatHydCondMP(1), which is the macropore conductivity at the first layer midpoint (already scaled by the depth profile).
