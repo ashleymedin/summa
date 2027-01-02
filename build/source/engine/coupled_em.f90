@@ -674,8 +674,20 @@ subroutine coupled_em(&
     if(.not.noVeg .and. .not.(computeVegFlux .and. computeVegFluxOld))then
       prog_data%var(iLookPROG%scalarCanairTemp)%dat(1) = forc_data%var(iLookFORCE%airtemp)
       prog_data%var(iLookPROG%scalarCanopyTemp)%dat(1) = forc_data%var(iLookFORCE%airtemp)
-      if(enthalpyStateVec .or. computeEnthalpy) &
+      if(enthalpyStateVec .or. computeEnthalpy)then
         call T2enthTemp_cas(forc_data%var(iLookFORCE%airtemp), prog_data%var(iLookPROG%scalarCanairEnthalpy)%dat(1))
+        if(canopyDepth>0._rkind)then
+          call T2enthTemp_veg(&
+                          canopyDepth,                                            & ! intent(in): canopy depth (m)
+                          specificHeatVeg,                                        & ! intent(in): specific heat of vegetation (J kg-1 K-1)
+                          maxMassVegetation,                                      & ! intent(in): maximum mass of vegetation (kg m-2)
+                          snowfrz_scale,                                          & ! intent(in): scaling parameter for the snow freezing curve  (K-1)
+                          prog_data%var(iLookPROG%scalarCanopyTemp)%dat(1),       & ! intent(in): canopy temperature (K)
+                          prog_data%var(iLookPROG%scalarCanopyLiq)%dat(1) + prog_data%var(iLookPROG%scalarCanopyIce)%dat(1), & ! intent(in): canopy water content (kg m-2)
+                          diag_data%var(iLookDIAG%scalarCanopyEnthTemp)%dat(1))     ! intent(out): temperature component of enthalpy of the vegetation canopy (J m-3)
+          prog_data%var(iLookPROG%scalarCanopyEnthalpy)%dat(1) = diag_data%var(iLookDIAG%scalarCanopyEnthTemp)%dat(1) - LH_fus*prog_data%var(iLookPROG%scalarCanopyIce)%dat(1)/canopyDepth
+        end if
+      end if
     end if
 
     ! *** compute wetted canopy area...
@@ -2074,7 +2086,7 @@ subroutine coupled_em(&
       ! ----------------------------
       if(computeEnthalpy)then ! use enthTemp to conserve energy or compute energy balance  
         ! initialize the enthalpy
-        scalarCanopyEnthalpy = scalarCanopyEnthTemp
+        if(computeVegFlux) scalarCanopyEnthalpy = scalarCanopyEnthTemp ! a canopy not in the state vector already has its enthalpy
         mLayerEnthalpy       = mLayerEnthTemp
         ! compute enthalpy for current values
         call enthTemp_or_enthalpy(&
@@ -2095,7 +2107,7 @@ subroutine coupled_em(&
 
       if(enthalpyStateVec)then ! enthalpy as state variable
         ! initialize the temperature component of enthalpy
-        scalarCanopyEnthTemp = scalarCanopyEnthalpy
+        if(computeVegFlux) scalarCanopyEnthTemp = scalarCanopyEnthalpy
         mLayerEnthTemp       = mLayerEnthalpy          
         ! compute temperature component of enthalpy for current values       
         call enthTemp_or_enthalpy(&
